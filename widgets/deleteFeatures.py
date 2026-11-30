@@ -9,12 +9,12 @@ class  DeleteFeatures(DockWidget):
         self.loadIconBtn(
             self.removeByClipBtn, 
             self.getClipperIconPath(), 
-            'Remove feições realizando um clip'
+            'Recortar: remove só a parte da feição que fica dentro da área'
         )
         self.loadIconBtn(
             self.removeByIntersectBtn, 
             self.getIntersectIconPath(), 
-            'Remove feições realizando uma interseção'
+            'Interseção: apaga a feição inteira que tocar a área'
         )
         self.setWindowTitle('Remover Feições em Área')
 
