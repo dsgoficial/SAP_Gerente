@@ -87,6 +87,7 @@ from SAP_Gerente.widgets.mWorkflow import MWorkflow
 from SAP_Gerente.widgets.mWorkflowProfile import MWorkflowProfile
 from SAP_Gerente.widgets.mProfileMonitoring import MProfileMonitoring
 from SAP_Gerente.widgets.mFilaPrioritaria import MFilaPrioritaria
+from SAP_Gerente.widgets.mFilaPrioritariaGrupo import MFilaPrioritariaGrupo
 from SAP_Gerente.widgets.mPIT import MPIT
 from SAP_Gerente.widgets.deleteProductsWithoutUT  import DeleteProductsWithoutUT
 from SAP_Gerente.widgets.deleteUTWithoutActivity  import DeleteUTWithoutActivity
@@ -182,6 +183,10 @@ class DockDirector:
                 {
                     "name" : 'Gerenciar Fila Prioritária',
                     "widget" : lambda: MFilaPrioritaria(controller, qgis, sap)
+                },
+                {
+                    "name" : 'Gerenciar Fila Prioritária de Grupo',
+                    "widget" : lambda: MFilaPrioritariaGrupo(controller, qgis, sap)
                 },
                 {
                     "name" : 'Avançar Atividades para Próxima Etapa',

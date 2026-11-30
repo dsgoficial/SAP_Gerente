@@ -1453,6 +1453,15 @@ class SapHttp:
     def updateFilaPrioritaria(self, data):
         return self._apiUpdate('gerencia/fila_prioritaria', 'fila_prioritaria', data)
 
+    def getFilaPrioritariaGrupo(self):
+        return self._apiGet('gerencia/fila_prioritaria_grupo')
+
+    def updateFilaPrioritariaGrupo(self, data):
+        return self._apiUpdate('gerencia/fila_prioritaria_grupo', 'fila_prioritaria_grupo', data)
+
+    def deleteFilaPrioritariaGrupo(self, ids):
+        return self._apiDelete('gerencia/fila_prioritaria_grupo', 'fila_prioritaria_grupo_ids', ids)
+
     def getAtividadeSubfase(self):
         return self._apiGet('acompanhamento/atividade_subfase')
     
