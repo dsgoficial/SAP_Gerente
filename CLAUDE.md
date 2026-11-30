@@ -19,21 +19,21 @@ SAP_Gerente/
 ├── main.py                  # Entry point do plugin (classFactory)
 ├── config.py                # Constantes de configuração
 ├── controllers/
-│   └── mToolCtrl.py         # Controller principal (~1400 linhas)
+│   └── mToolCtrl.py         # Controller principal (~900 linhas)
 ├── factories/               # Singletons e factories globais
 │   ├── dockDirector.py      # Builder do dock widget
 │   └── widgetFactory.py     # Instanciação de dialogs
 ├── functionsSettings/       # Registro de funções de workflow
 ├── modules/
-│   ├── sap/api/sapHttp.py   # Cliente REST do SAP (~3000 linhas)
+│   ├── sap/api/sapHttp.py   # Cliente REST do SAP (~1800 linhas)
 │   ├── qgis/                # Camada de integração QGIS
 │   ├── fme/                 # Integração FME
 │   ├── databases/           # Abstração PostgreSQL
 │   ├── dsgTools/            # Processing launchers
 │   └── utils/               # Mensagens e utilitários
-├── widgets/                 # 100+ dialogs especializados
+├── widgets/                 # ~160 dialogs (bases em mDialog.py, inputDialog.py e profile*.py)
 ├── uis/                     # Arquivos Qt Designer (.ui)
-└── rules/                   # Templates de regras
+└── tests/                   # Testes sem QGIS gráfico (veja "Testes")
 ```
 
 ## Convenções de Código
@@ -44,7 +44,8 @@ SAP_Gerente/
 - **Interfaces:** prefixo `I` (ex: `IQgisCtrl`, `IMessage`)
 - **Singletons:** sufixo `Singleton` (ex: `LoginSingleton`)
 - **Factories:** sufixo `Factory` (ex: `WidgetFactory`)
-- **Dialogs gerenciais:** prefixo `M` (ex: `MStyles`, `MRules`)
+- **Dialogs gerenciais:** prefixo `M` (ex: `MStyles`, `MRules`), todos herdando de `MDialog`
+- **Formulários de entrada:** prefixo `Add`, herdando de `InputDialog`
 - **Imports:** absolutos com caminho completo (`from SAP_Gerente.modules...`)
 - **Idioma:** português brasileiro em UI, commits e nomes de configuração
 - **Sem type hints** nem docstrings extensivas
@@ -54,8 +55,34 @@ SAP_Gerente/
 - **Factory:** WidgetFactory, MessageFactory, MapFunctionsFactory
 - **Singleton:** Login, API clients, Settings (via factories/)
 - **Builder:** DockDirector + MDockBuilder para dock widget
-- **MVC:** Controllers em controllers/, Views em widgets/, Models em dataModels/
+- **MVC:** Controllers em controllers/, Views em widgets/
 - **Interface contracts:** Classes abstratas com prefixo `I`
+
+## Bases de dialogs (widgets/)
+
+- **`MDialog`** (`mDialog.py`): base única de todos os dialogs gerenciais. Carrega o `.ui`, ordena colunas com widget na célula (`sortWidgetTableWidgetItem.py`), reaplica busca e filtros após ordenar (`hasExtraFilters`/`rowPassesExtraFilters`), mostra o contador no campo de pesquisa e lembra largura e ordenação por tela (`QSettings`).
+- **`InputDialog`** (`inputDialog.py`): base única dos formulários. Modo de edição (`activeEditMode`, `setCurrentId`), `clearInput` ao abrir fora da edição e botão Cancelar.
+- **Perfis (famílias consolidadas, nomes de classe mantidos):**
+  - `profileLotForms.py`: formulários "copiar para outro lote" (`AddProfileLotDialog`; cada um declara `TITULO`, `CRIA` e duas opções).
+  - `profileForms.py`: formulários de perfil (`AddProfileSaveDialog` cria/edita; `AddProfileOkDialog` só cria).
+  - `profileManagers.py`: telas de lista de perfil (`MProfileBase`: colunas específicas, `GET`, `DELETE`).
+  - `profileTables.py`: telas de perfil com tabela editável (`MProfileTableBase`: Colunas Ocultas, Menu, Temas).
+- Atenção: os `create*/update*/delete*` dessas bases são chamados por nome (`getattr(self.sap, self.CRIA)`). Ao procurar métodos do `SapHttp` sem uso, considere esses nomes em texto.
+
+## Testes
+
+Não há CI. Os testes rodam no Python do QGIS, sem interface gráfica:
+
+```bash
+set QT_QPA_PLATFORM=offscreen
+"C:\Program Files\QGIS 4.2.0in\python-qgis.bat" tests/smoke_ui.py          # base de dialogs
+"C:\Program Files\QGIS 4.2.0in\python-qgis.bat" tests/golden_lote.py       # formulários "por lote"
+"C:\Program Files\QGIS 4.2.0in\python-qgis.bat" tests/golden_forms.py      # formulários de perfil
+"C:\Program Files\QGIS 4.2.0in\python-qgis.bat" tests/golden_managers.py   # telas de lista de perfil
+"C:\Program Files\QGIS 4.2.0in\python-qgis.bat" tests/golden_tables.py     # telas de tabela editável
+```
+
+Os `golden_*.py` são testes de "retrato": abrem as telas com um SAP simulado e comparam com o retrato em `tests/golden/*.json`. Ao mudar uma tela de propósito, rode com `--record` depois de revisar as diferenças. Há ainda `test_edicao_metadado.py` e `test_fila_grupo.py` (fluxos de tela com SAP simulado).
 
 ## Comandos Úteis
 
@@ -78,12 +105,13 @@ git checkout master
 - **Branch viva:** `qgis4` (QGIS 4 / Qt6). Todo trabalho novo sai daqui.
 - **`master`:** congelado na 1.31.6 (PyQt5, último commit 2026-02-26). Não corrija bugs nele: parte do que está lá já foi consertado na `qgis4`.
 - **Commits:** em português, com referência a versão (ex: "1.31.6 - alteração fluxo")
-- **Sem CI/CD.** Não há suíte de testes do plugin, mas o núcleo do wizard (`modules/sap/wizard/`) é escrito sem Qt e sem HTTP justamente para poder ser exercitado fora do QGIS.
+- **Sem CI/CD.** Os testes de `tests/` rodam à mão (veja "Testes"). O núcleo do wizard (`modules/sap/wizard/`) é escrito sem Qt e sem HTTP justamente para poder ser exercitado fora do QGIS.
 
 ## Pontos de Atenção
 
 - `sapHttp.py` e `mToolCtrl.py` são os arquivos mais críticos e extensos
 - SSL verification está desabilitado (`SSL_VERIFY=False`)
 - O plugin suporta modo local (SAP Local) para operação offline
-- Widget factory cria 100+ dialogs dinamicamente — verificar `widgetFactory.py` ao adicionar novos
+- Widget factory cria dialogs dinamicamente — verificar `widgetFactory.py` ao adicionar novos
+- Novo dialog gerencial: herde de `MDialog`; novo formulário: herde de `InputDialog`; novo perfil: veja as famílias `profile*.py` antes de copiar uma tela existente
 - `functionsSettings.py` registra todas as funções de workflow — atualizar ao criar novas
