@@ -26,8 +26,9 @@ SAP_Gerente/
 ├── functionsSettings/       # Registro de funções de workflow
 ├── modules/
 │   ├── sap/api/             # Cliente REST do SAP: sapHttp.py (SapHttp, composição), sapHttpCore.py
-│   │                        # (sessão, login, helpers _api*) e mixins por domínio (sapProjetoApi, sapGerenciaApi,
-│   │                        # sapMetadadosApi, sapCampoApi, sapModoLocalApi, sapOutrasApi)
+│   │                        # (sessão, login, helpers _api*) e mixins por domínio (sapGerenciaApi,
+│   │                        # sapMetadadosApi, sapCampoApi, sapModoLocalApi, sapOutrasApi; /projeto em sapEstruturaApi,
+│   │                        # sapBibliotecaApi, sapPerfisApi e sapDominiosApi)
 │   ├── qgis/                # Camada de integração QGIS
 │   ├── fme/                 # Integração FME
 │   ├── databases/           # Abstração PostgreSQL
@@ -112,7 +113,7 @@ git checkout master
 
 ## Pontos de Atenção
 
-- `mToolCtrl.py` e o cliente `SapHttp` (em `modules/sap/api/`) são o coração do plugin. Para um endpoint novo, ponha o método no mixin do domínio (`/projeto` em `sapProjetoApi.py` etc.) usando `_apiGet/_apiCreate/_apiUpdate/_apiDelete`
+- `mToolCtrl.py` e o cliente `SapHttp` (em `modules/sap/api/`) são o coração do plugin. Para um endpoint novo, ponha o método no mixin do domínio (`/projeto` em `sapEstruturaApi.py`, `sapBibliotecaApi.py`, `sapPerfisApi.py` ou `sapDominiosApi.py`; `/gerencia` em `sapGerenciaApi.py` etc.) usando `_apiGet/_apiCreate/_apiUpdate/_apiDelete`
 - SSL verification está desabilitado (`SSL_VERIFY=False`)
 - O plugin suporta modo local (SAP Local) para operação offline
 - Widget factory cria dialogs dinamicamente — verificar `widgetFactory.py` ao adicionar novos
