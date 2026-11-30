@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Adicionar Relatorio de Alteração</string>
+   <string>Adicionar Relatório de Alteração</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
    <item row="0" column="0">

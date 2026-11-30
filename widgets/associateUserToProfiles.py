@@ -19,7 +19,7 @@ class AssociateUserToProfiles(MDialog):
         self.profiles = None
         self.AddUserProfileProduction = AddUserProfileProduction
         self.userProfileDlg = None
-        self.setWindowTitle('Associar Usuários à Perfis de Produção')
+        self.setWindowTitle('Associar Usuários a Perfis de Produção')
         self.setUsers( self.sap.getActiveUsers() )
         self.setProfiles( self.sap.getProductionProfiles() )
         self.fetchData()

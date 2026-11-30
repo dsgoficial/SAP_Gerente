@@ -13,7 +13,7 @@ class AssociateUserToBlocks(MDialog):
         self.sap = sap
         self.userCb.currentIndexChanged.connect(self.updateWidgets)
         self.hiddenColumns([0, 1])
-        self.setWindowTitle('Associar Usuários à Blocos')
+        self.setWindowTitle('Associar Usuários a Blocos')
         self.loadUsers( self.sap.getActiveUsers() )
         self.addUserBlock = None
         self.addUserBlockLot = None

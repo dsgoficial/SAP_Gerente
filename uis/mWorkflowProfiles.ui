@@ -41,7 +41,7 @@
      </column>
      <column>
       <property name="text">
-       <string>Requisito Finalizacao</string>
+       <string>Requisito Finalização</string>
       </property>
      </column>
     </widget>

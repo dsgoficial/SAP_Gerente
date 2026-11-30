@@ -75,7 +75,7 @@
      </column>
      <column>
       <property name="text">
-       <string>Opcoes</string>
+       <string>Opções</string>
       </property>
      </column>
      <column>
@@ -95,7 +95,7 @@
      </column>
      <column>
       <property name="text">
-       <string>Edicao</string>
+       <string>Edição</string>
       </property>
      </column>
      <column>
@@ -140,7 +140,7 @@
      <item>
       <widget class="QPushButton" name="saveBtn">
        <property name="text">
-        <string>Salvar Alteracoes</string>
+        <string>Salvar Alterações</string>
        </property>
       </widget>
      </item>

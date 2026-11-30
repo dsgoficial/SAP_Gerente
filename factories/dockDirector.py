@@ -264,7 +264,7 @@ class DockDirector:
                     "widget" : lambda: RevokePrivileges(databases, controller)
                 },
                 {
-                    "name" : 'Revogar Permissões Usuários',
+                    "name" : 'Revogar Permissões de Usuários',
                     "widget" : lambda: RevokeUserPrivileges(databases, controller, sap)
                 },
                 {
@@ -276,11 +276,11 @@ class DockDirector:
                     "widget": lambda: SetRepositoryPluginURL(sap)
                 },
                 {
-                    "name" : 'Gerenciador Plugins',
+                    "name" : 'Gerenciador de Plugins',
                     "widget" : lambda: MPlugin(controller, qgis, sap)
                 },
                 {
-                    "name" : 'Gerenciador Atalhos',
+                    "name" : 'Gerenciador de Atalhos',
                     "widget" : lambda: MShortcut(controller, qgis, sap)
                 },
                 {
@@ -427,21 +427,21 @@ class DockDirector:
                     )
                 },
                                 {
-                    "name": 'Associar Usuários à Perfis de Produção',
+                    "name": 'Associar Usuários a Perfis de Produção',
                     "widget": lambda: AssociateUserToProfiles(
                         controller, qgis, sap,
                         parent=instance
                     )
                 },
                 {
-                    "name": 'Associar Usuários à Blocos',
+                    "name": 'Associar Usuários a Blocos',
                     "widget": lambda: AssociateUserToBlocks(
                         controller, qgis, sap,
                         parent=instance
                     )
                 },
                 {
-                    "name" : 'Gerenciador Grupo de Estilos',
+                    "name" : 'Gerenciador de Grupos de Estilos',
                     "widget" : lambda: MStyleGroups(controller, qgis, sap)
                 },
                 {

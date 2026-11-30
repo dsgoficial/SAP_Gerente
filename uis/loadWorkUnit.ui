@@ -263,7 +263,7 @@
         </size>
        </property>
        <property name="text">
-        <string>observacao:</string>
+        <string>observação:</string>
        </property>
       </widget>
      </item>
@@ -395,7 +395,7 @@
         </size>
        </property>
        <property name="text">
-        <string>disponivel:</string>
+        <string>disponível:</string>
        </property>
       </widget>
      </item>

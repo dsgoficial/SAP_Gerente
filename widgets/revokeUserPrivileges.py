@@ -7,7 +7,7 @@ class  RevokeUserPrivileges(DockWidget):
 
     def __init__(self, databases, controller, sap):
         super(RevokeUserPrivileges, self).__init__(controller=controller)
-        self.setWindowTitle('Revogar Permissões Usuário')
+        self.setWindowTitle('Revogar Permissões de Usuário')
         self.sap = sap
         self.databases = databases
         self.loadCombo(

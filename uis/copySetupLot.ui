@@ -178,7 +178,7 @@
        <item>
         <widget class="QCheckBox" name="completionRequirementCkb">
          <property name="text">
-          <string>Copiar Requsitos de Finalização</string>
+          <string>Copiar Requisitos de Finalização</string>
          </property>
          <property name="checked">
           <bool>true</bool>
