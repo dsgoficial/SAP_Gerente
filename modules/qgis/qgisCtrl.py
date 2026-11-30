@@ -49,13 +49,6 @@ class QgisCtrl(IQgisCtrl):
         self.getEvents()[event].connect(callback)
         return True
 
-    def off(self, event, callback):
-        try:
-            self.getEvents()[event].disconnect(callback)
-            return True
-        except:
-            return False
-
     def load(self):
         for toolbar in iface.mainWindow().findChildren(QToolBar):
             if toolbar.objectName() == "SAP":
@@ -83,12 +76,6 @@ class QgisCtrl(IQgisCtrl):
 
     def addMenuBar(self, name):
         return self.apiQGis.addMenuBar(name)
-
-    def setProjectVariable(self, key, value):
-        self.apiQGis.setProjectVariable(key, value)
-
-    def getProjectVariable(self, key):
-        return self.apiQGis.getProjectVariable(key)
 
     def setSettingsVariable(self, key, value):
         self.apiQGis.setSettingsVariable(key, value)
@@ -125,14 +112,6 @@ class QgisCtrl(IQgisCtrl):
         if not fieldName:
             return []
         return self.apiQGis.getFieldValuesFromSelections(fieldName)
-
-    def getQmlStyleFromLayersTreeSelection(self):
-        layers = self.apiQGis.getLayersTreeSelection()
-        stylesData = self.getQmlStyleFromLayers(layers)
-        return stylesData
-
-    def getQmlStyleFromLayers(self, layers):
-        return self.apiQGis.getQmlStyleFromLayers(layers)
 
     def applyStylesOnLayers(self, stylesData):
         for styleData in stylesData:

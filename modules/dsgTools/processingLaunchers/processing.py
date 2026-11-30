@@ -14,18 +14,6 @@ class Processing:
         return loadedLayers[layerId].source()
            
 
-    def getLayerUriFromTable(self, layerSchema, layerName):
-        layersUri = []
-        loadedLayers = core.QgsProject.instance().mapLayers().values()
-        for layer in loadedLayers:
-            if not(
-                    layer.dataProvider().uri().schema() == layerSchema
-                    and
-                    layer.dataProvider().uri().table() == layerName
-                ):
-                continue
-            return layer.source()
-
     def isAvailable(self):
         for alg in core.QgsApplication.processingRegistry().algorithms():
             if alg.id() == self.processingId:

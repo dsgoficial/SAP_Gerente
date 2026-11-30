@@ -26,9 +26,6 @@ class Login(QtWidgets.QDialog):
     def showView(self):
         return self.exec()
 
-    def closeView(self):
-        self.close()
-
     def showErrorMessageBox(self, title, text):
         self.loginCtrl.showErrorMessageBox(
             self,

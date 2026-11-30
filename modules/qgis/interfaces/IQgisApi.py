@@ -11,14 +11,6 @@ class IQgisApi(ABC):
         pass
 
     @abstractmethod
-    def setProjectVariable(self, key, value):
-       pass
-
-    @abstractmethod
-    def getProjectVariable(self, key):
-        pass
-
-    @abstractmethod
     def setSettingsVariable(self, key, value):
         pass
 
@@ -27,23 +19,7 @@ class IQgisApi(ABC):
         pass
 
     @abstractmethod
-    def getQmlStyleFromLayers(self, layers):
-        pass
-
-    @abstractmethod
-    def getQmlStyleFromLayer(self, layer):
-        pass
-
-    @abstractmethod
     def setQmlStyleToLayer(self, layer, qml):
-        pass
-
-    @abstractmethod
-    def getSldStyleFromLayer(self, layer):
-        pass
-
-    @abstractmethod
-    def setSldStyleToLayer(self, layer, sld):
         pass
 
     @abstractmethod
@@ -78,10 +54,6 @@ class IQgisApi(ABC):
     def getFieldsNamesFromSelection(self, filterText=""):
         pass
 
-    @abstractmethod
-    def getLayersTreeSelection(self):
-        pass
-    
     @abstractmethod
     def isValidLayer(self, layer, layerSchema, layerName):
         pass

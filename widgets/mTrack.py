@@ -57,19 +57,6 @@ class MTrack(MDialog):
             )
         self.adjustTable()
 
-    def formatarData(self, data_str):
-        """Formata a data para exibição"""
-        if not data_str:
-            return "N/A"
-        
-        try:
-            # Tenta converter para o formato desejado
-            data = datetime.datetime.strptime(data_str, '%Y-%m-%d')
-            return data.strftime('%d/%m/%Y')
-        except (ValueError, TypeError, AttributeError):
-            # Se não conseguir converter, retorna o valor original
-            return data_str
-
     def addRow(self, 
             primaryKey, 
             chefe_vtr,

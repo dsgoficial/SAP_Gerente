@@ -324,10 +324,6 @@ class MDialog(QtWidgets.QDialog):
         button.setIconSize(QtCore.QSize(20, 20))
         return button
 
-    def toTopLevel(self):
-        self.raise_()
-        self.activateWindow()
-
     @QtCore.pyqtSlot(bool)
     def on_addFormBtn_clicked(self):
         self.openAddForm()

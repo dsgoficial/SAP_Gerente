@@ -52,11 +52,6 @@ class MToolCtrl(QObject):
         errorMessageBox = self.messageFactory.createMessage('ErrorMessageBox')
         errorMessageBox.show(parent, title, message)
 
-    def showQuestionMessageBox(self, parent, title, message):
-        parent = self.qgis.getMainWindow() if not parent else parent
-        questionMessageBox = self.messageFactory.createMessage('QuestionMessageBox')
-        return questionMessageBox.show(parent, title, message)
-    
     def showInfoMessageBox(self, parent, title, message):
         parent = self.qgis.getMainWindow() if not parent else parent
         infoMessageBox = self.messageFactory.createMessage('InfoMessageBox')
@@ -132,11 +127,6 @@ class MToolCtrl(QObject):
             self.dockSap.showError('Aviso', str(e))
             return ''
 
-    def createWorkUnit(self, layerName, size, overlay, deplace, onlySelected):
-        self.qgis.generateWorkUnit(
-            layerName, size, overlay, deplace, onlySelected
-        )
-
     def generateFramesFromIndex(self, data):
         """Molduras do mapeamento sistemático a partir de uma lista de MI/INOM.
 
@@ -168,14 +158,8 @@ class MToolCtrl(QObject):
     def applyStylesOnLayers(self, stylesData):
         self.qgis.applyStylesOnLayers(stylesData)
 
-    def createSapStyles(self, data):
-        message = self.sapCtrl.createStyles(data)
-
     def updateSapStyles(self, data):
         self._executeCrud('MStyles', self.sapCtrl.updateStyles, self.sapCtrl.getStyles, data)
-
-    def deleteSapStyles(self, data):
-        self._executeCrud('MStyles', self.sapCtrl.deleteStyles, self.sapCtrl.getStyles, data)
 
     def getSapModels(self):
         try:
@@ -183,23 +167,6 @@ class MToolCtrl(QObject):
         except Exception as e:
             self.dockSap.showError('Aviso', str(e))
             return []
-
-    def addModel(self):
-        mModels = self.widgetFactory.create('MModels', self)
-        addModelForm = self.widgetFactory.create('AddModelForm', mModels)
-        if not addModelForm.exec():
-            return
-        inputModelData = addModelForm.getData()
-        self.createSapModels([inputModelData])
-
-    def createSapModels(self, data):
-        self._executeCrud('MModels', self.sapCtrl.createModels, self.getSapModels, data)
-
-    def updateSapModels(self, data):
-        self._executeCrud('MModels', self.sapCtrl.updateModels, self.getSapModels, data)
-
-    def deleteSapModels(self, ids):
-        self._executeCrud('MModels', self.sapCtrl.deleteModels, self.getSapModels, ids)
 
     def getSapRules(self, parent=None):
         try:
@@ -210,17 +177,6 @@ class MToolCtrl(QObject):
 
     def getSapRuleSet(self, parent=None):
         return self.sapCtrl.getRuleSet()
-
-    def getQgisLineEditExpression(self):
-        return self.qgis.getWidgetByName('lineEditExpression')
-
-    def openMRuleSet(self):
-        mRules = self.widgetFactory.create('MRules', self)
-        mRuleSet = self.widgetFactory.create('MRuleSet', self, mRules)
-        mRuleSet.addRows(
-            self.getSapRuleSet()
-        )
-        mRuleSet.exec()
 
     def addRuleSet(self):
         mRules = self.widgetFactory.create('MRules', self)
@@ -243,36 +199,6 @@ class MToolCtrl(QObject):
     def deleteSapRuleSet(self, ids):
         self._executeCrud('MRuleSet', self.sapCtrl.deleteRuleSet, self.getSapRuleSet, ids)
     
-    def importRulesCsv(self):
-        mRules = self.widgetFactory.create('MRules', self)
-        addRulesCsvForm = self.widgetFactory.create('AddRulesCsvForm', self, parent=mRules)
-        if not addRulesCsvForm.exec():
-            return
-        currentGroupRules = [ d['grupo_regra'].lower() for d in mRules.getGroupData()]
-        rules = self.widgetFactory.create('Rules')
-        newRules = rules.getRulesFromCsv(addRulesCsvForm.getData()['pathRulesCsv'])
-        for groupRule in newRules:
-            if not ( groupRule.lower() in currentGroupRules):
-                groupData = mRules.getGroupData()
-                groupData.append({
-                    'grupo_regra' : groupRule,
-                    'cor_rgb' : newRules[groupRule]['cor_rgb'],
-                    'ordem' : newRules[groupRule]['ordem']
-                })
-                mRules.setGroupData(groupData)
-            for ruleData in newRules[groupRule]['regras']:
-                mRules.addRow(
-                    '', 
-                    groupRule, 
-                    ruleData['schema'], 
-                    ruleData['camada'],
-                    ruleData['atributo'], 
-                    ruleData['regra'], 
-                    ruleData['descricao'],
-                    self.getQgisLineEditExpression()
-                )
-        self.showInfoMessageBox(mRules, 'Aviso', 'Regras carregadas!')
-
     def downloadCsvRulesTemplate(self, destPath):
         rules = self.widgetFactory.create('Rules')
         rules.saveTemplateCsv(destPath)
@@ -420,13 +346,6 @@ class MToolCtrl(QObject):
     def updateUsersPrivileges(self, usersData):
         self._executeCrud('MUsersPrivileges', self.sapCtrl.updateUsersPrivileges, self.sapCtrl.getUsers, usersData)
     
-    def openMImportLayers(self):
-        mImportLayers = self.widgetFactory.create('MImportLayers', self)
-        if mImportLayers.isVisible():
-            mImportLayers.toTopLevel()
-            return
-        mImportLayers.show()
-
     def loadMImportLayers(self, dbHost, dbPort, dbName):
         mImportLayers = self.widgetFactory.create('MImportLayers', self)
         postgresLayers = self.getLayersFromPostgres(dbHost, dbPort, dbName)
@@ -478,14 +397,6 @@ class MToolCtrl(QObject):
         except Exception as e:
             self.showErrorMessageBox(mImportLayers, 'Aviso', str(e))
         return []
-
-    def openMEditLayers(self):
-        mEditLayers = self.widgetFactory.create('MEditLayers', self)
-        if mEditLayers.isVisible():
-            mEditLayers.toTopLevel()
-            return
-        mEditLayers.addRows(self.getSapLayers(parent=mEditLayers))
-        mEditLayers.show()
 
     def updateLayers(self, layersData):
         mEditLayers = self.widgetFactory.create('MEditLayers', self)
@@ -570,16 +481,6 @@ class MToolCtrl(QObject):
             self.showErrorMessageBox(self.dockSap, 'Aviso', 'Erro ao buscar rotinas no servidor do FME. Verifique se o servidor está ativo.')
             return []
 
-    def addFmeProfile(self):
-        mFmeProfiles = self.widgetFactory.create('MFmeProfiles', self)
-        addFmeProfileForm = self.widgetFactory.create('AddFmeProfileForm', self, mFmeProfiles)
-        addFmeProfileForm.loadFmeServers(self.getSapFmeServers())
-        addFmeProfileForm.loadSubphases(self.getSapSubphases())
-        if not addFmeProfileForm.exec():
-            return
-        inputFmeProfileData = addFmeProfileForm.getData()
-        self.createFmeProfiles([inputFmeProfileData])
-
     def createFmeProfiles(self, fmeProfiles):
         self._executeCrud('MFmeProfiles', self.sapCtrl.createFmeProfiles, self.getSapFmeProfiles, fmeProfiles)
 
@@ -607,11 +508,6 @@ class MToolCtrl(QObject):
             step for step in steps \
                 if step['subfase_id'] == subphaseId and step['lote_id'] == loteId
         ]
-
-    def getSapStepsByFieldName(self, featureId, fieldName):
-        value = self.qgis.getActiveLayerAttribute(featureId, fieldName)
-        steps = self.getSapSteps()
-        return [ step for step in steps if step[fieldName] == value ]
 
     def getSapSteps(self):
         return self.sapCtrl.getSteps()
@@ -739,9 +635,6 @@ class MToolCtrl(QObject):
     def copySapWorkUnit(self, workspacesIds, stepIds, associateInputs):
         self.sapCtrl.copyWorkUnit(workspacesIds, stepIds, associateInputs)
 
-    def createSapActivities(self, workspacesIds, stepId):
-        self.sapCtrl.createActivities(workspacesIds, stepId )
-
     def getSapProductionProfiles(self):
         return self.sapCtrl.getProductionProfiles()
 
@@ -751,9 +644,6 @@ class MToolCtrl(QObject):
             priority, 
             profileId
         )
-
-    def getSapProductionLines(self):
-        return self.sapCtrl.getProductionLines()
 
     def deleteSapActivities(self, activityIds):
         self.sapCtrl.deleteActivities(
@@ -775,12 +665,6 @@ class MToolCtrl(QObject):
 
     def getSapCommentsByActivity(self, activityId):
         return self.sapCtrl.getCommentsByActivity(activityId)
-
-    def getSapUsersFromAuthService(self):
-        return self.sapCtrl.getUsersFromAuthService()
-
-    def importSapUsersAuthService(self, usersIds):
-        return self.sapCtrl.importUsersAuthService(usersIds)
 
     def lockSapWorkspace(self, workspacesIds):
         self.sapCtrl.lockWorkspace(workspacesIds)
@@ -839,55 +723,6 @@ class MToolCtrl(QObject):
     def getSapInputGroups(self):
         return self.sapCtrl.getInputGroups()
 
-    def getSapInsumos(self, grupoInsumoId=None, tipoInsumoCode=None):
-        return self.sapCtrl.getInsumos(grupoInsumoId, tipoInsumoCode)
-
-    def updateSapInsumos(self, insumos):
-        self.sapCtrl.updateInsumos(insumos)
-
-    def deleteSapInsumos(self, insumoIds):
-        self.sapCtrl.deleteInsumos(insumoIds)
-
-    def getSapInsumosPorUT(self, unidadeTrabalhoId):
-        return self.sapCtrl.getInsumosPorUT(unidadeTrabalhoId)
-
-    def getSapModelProfiles(self):
-        try:
-            return self.sapCtrl.getModelProfiles()
-        except Exception as e:
-            self.dockSap.showError('Aviso', str(e))
-            return []
-
-    def updateSapModelProfiles(self, data):
-        self._executeCrud('MModelProfiles', self.sapCtrl.updateModelProfiles, self.getSapModelProfiles, data)
-
-    def deleteSapModelProfiles(self, ids):
-        self._executeCrud('MModelProfiles', self.sapCtrl.deleteModelProfiles, self.getSapModelProfiles, ids)
-
-    def addRuleProfile(self):
-        mRuleProfiles = self.widgetFactory.create('MRuleProfiles', self)
-        addRuleProfileForm = self.widgetFactory.create('AddRuleProfileForm', mRuleProfiles)
-        addRuleProfileForm.loadSubphases(self.getSapSubphases())
-        addRuleProfileForm.loadRules(self.getSapRules())
-        addRuleProfileForm.loadLots(self.getSapLots())
-        if not addRuleProfileForm.exec():
-            return
-        inputRuleProfileData = addRuleProfileForm.getData()
-        self.createSapRuleProfiles([inputRuleProfileData])
-        mRuleProfiles.adjustColumns()
-
-    def createSapRuleProfiles(self, data):
-        self._executeCrud('MRuleProfiles', self.sapCtrl.createRuleProfiles, self.sapCtrl.getRuleProfiles, data)
-
-    def updateSapRuleProfiles(self, data):
-        self._executeCrud('MRuleProfiles', self.sapCtrl.updateRuleProfiles, self.sapCtrl.getRuleProfiles, data)
-
-    def deleteSapRuleProfiles(self, ids):
-        self._executeCrud('MRuleProfiles', self.sapCtrl.deleteRuleProfiles, self.sapCtrl.getRuleProfiles, ids)
-
-    def getSapStyleNames(self):
-        return self.sapCtrl.getGroupStyles()
-
     def createGroupStyles(self, data):
         self.sapCtrl.createGroupStyles(data)
 
@@ -897,24 +732,6 @@ class MToolCtrl(QObject):
         except Exception as e:
             self.dockSap.showError('Aviso', str(e))
             return []
-
-    def addStyleProfile(self):
-        mStyleProfiles = self.widgetFactory.create('MStyleProfiles', self, self.qgis, self.sapCtrl)
-        addStyleProfile = self.widgetFactory.create('AddStyleProfileForm', mStyleProfiles)
-        addStyleProfile.loadSubphases(self.getSapSubphases())
-        addStyleProfile.loadGroupStyles(self.sapCtrl.getGroupStyles())
-        addStyleProfile.loadLots(self.getSapLots())
-        if not addStyleProfile.exec():
-            return
-        inputStyleProfileData = addStyleProfile.getData()
-        self.createSapStyleProfiles([inputStyleProfileData])
-        mStyleProfiles.adjustColumns()
-
-    def createSapStyleProfiles(self, data):
-        self._executeCrud('MStyleProfiles', self.sapCtrl.createStyleProfiles, self.getSapStyleProfiles, data)
-
-    def updateSapStyleProfiles(self, data):
-        self._executeCrud('MStyleProfiles', self.sapCtrl.updateStyleProfiles, self.getSapStyleProfiles, data)
 
     def deleteSapStyleProfiles(self, ids):
         self._executeCrud('MStyleProfiles', self.sapCtrl.deleteStyleProfiles, self.getSapStyleProfiles, ids)
@@ -953,39 +770,6 @@ class MToolCtrl(QObject):
         self.assocUserToProfDlg.setProfiles( self.getSapProductionProfiles() )
         self.assocUserToProfDlg.updateTable()
         self.assocUserToProfDlg.show()
-
-    def openAddUserProfileProduction(self, userId, parent, callback):
-        if self.addProfProdDlg and not sip.isdeleted(self.addProfProdDlg):
-            self.addProfProdDlg.close()
-        self.addProfProdDlg = self.widgetFactory.create('AddUserProfileProduction', self, parent)
-        self.addProfProdDlg.setUserId(userId)
-        self.addProfProdDlg.loadProfiles( self.getSapProductionProfiles() )
-        self.addProfProdDlg.save.connect(callback)
-        self.addProfProdDlg.show()
-
-    def openEditUserProfileProduction(self, userId, data, parent, callback):
-        if self.addProfProdDlg and not sip.isdeleted(self.addProfProdDlg):
-            self.addProfProdDlg.close()
-        self.addProfProdDlg = self.widgetFactory.create('AddUserProfileProduction', self, parent)
-        self.addProfProdDlg.setUserId(userId)
-        self.addProfProdDlg.loadProfiles( self.getSapProductionProfiles() )
-        self.addProfProdDlg.activeEditMode(True)
-        self.addProfProdDlg.setCurrentId(data['id'])
-        self.addProfProdDlg.setData(data)
-        self.addProfProdDlg.save.connect(callback)
-        self.addProfProdDlg.show()
-
-    def openProductionProfileRelation(self, parent, callback):
-        if self.userProfManDlg and not sip.isdeleted(self.userProfManDlg):
-            self.userProfManDlg.close()
-        self.userProfManDlg = self.widgetFactory.create(
-            'ProfileProductionSetting', 
-            self, 
-            parent
-        )
-        self.userProfManDlg.loadProfiles( self.getSapProductionProfiles() )
-        self.userProfManDlg.save.connect(callback)
-        self.userProfManDlg.show()
 
     def openAddProfileProductionSetting(self, parent, callback):
         if self.aProfProdRelDlg and not sip.isdeleted(self.aProfProdRelDlg):
@@ -1112,22 +896,6 @@ class MToolCtrl(QObject):
                 d['perfil_producao'] = profile['nome']
         return data
 
-    def createSapUserProfileProduction(self, data, parent):
-        parent = parent if parent else self.qgis.getMainWindow()
-        try:
-            self.sapCtrl.createUserProfileProduction(data)
-            self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento criado com sucesso!')
-        except Exception as e:
-            self.showErrorMessageBox(parent, 'Aviso', str(e))
-
-    def updateSapUserProfileProduction(self, data, parent):
-        parent = parent if parent else self.qgis.getMainWindow()
-        try:
-            self.sapCtrl.updateUserProfileProduction(data)
-            self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento atualizado com sucesso!')
-        except Exception as e:
-            self.showErrorMessageBox(parent, 'Aviso', str(e))
-
     def deleteSapUserProfileProduction(self, data, parent):
         parent = parent if parent else self.qgis.getMainWindow()
         try:
@@ -1187,9 +955,6 @@ class MToolCtrl(QObject):
     def getFotos(self):
         return self.sapCtrl.getFotos()
     
-    def getFotosByCampo(self, campo_id):
-        return self.sapCtrl.getFotosByCampo(campo_id)
-    
     def getFotoById(self, id):
         return self.sapCtrl.getFotoById(id)
 
@@ -1204,9 +969,6 @@ class MToolCtrl(QObject):
     
     def getTracks(self):
         return self.sapCtrl.getTracks()
-    
-    def getTracksByCampo(self, campo_id):
-        return self.sapCtrl.getTracksByCampo(campo_id)
     
     def criaTracker(self, campo_id):
         return self.sapCtrl.criaTracker(campo_id)

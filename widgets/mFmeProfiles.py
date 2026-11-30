@@ -239,22 +239,6 @@ class MFmeProfiles(MDialog):
             'ordem': int(self.tableWidget.model().index(rowIndex, self.COL_ORDEM).data() or 0)
         }
 
-    def getAddedRows(self):
-        # As chaves batem com projeto_schema.js models.perfisFME
-        return [
-            {
-                'gerenciador_fme_id': row['gerenciador_fme_id'],
-                'rotina': row['rotina'],
-                'requisito_finalizacao': row['requisito_finalizacao'],
-                'tipo_rotina_id': row['tipo_rotina_id'],
-                'subfase_id': row['subfase_id'],
-                'lote_id': row['lote_id'],
-                'ordem': int(row['ordem'])
-            }
-            for row in self.getAllTableData()
-            if not row['id']
-        ]
-
     def getUpdatedRows(self):
         # As chaves batem com projeto_schema.js models.perfilFMEAtualizacao
         return [

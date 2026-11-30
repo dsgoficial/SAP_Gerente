@@ -3,14 +3,6 @@ from abc import ABC, abstractmethod
 class IQgisCtrl(ABC):
 
     @abstractmethod
-    def setProjectVariable(self, key, value):
-        pass
-
-    @abstractmethod
-    def getProjectVariable(self, key):
-        pass
-    
-    @abstractmethod
     def setSettingsVariable(self, key, value):
         pass
 
@@ -36,10 +28,6 @@ class IQgisCtrl(ABC):
 
     @abstractmethod
     def getFieldValuesFromLayer(self, layerName, fieldName, allSelection, chooseAttribute):
-        pass
-
-    @abstractmethod
-    def getQmlStyleFromLayersTreeSelection(self):
         pass
 
     @abstractmethod

@@ -187,9 +187,6 @@ class LoadWorkUnit(InputDialogV2):
             'tempo_estimado_minutos': self.timeCb.currentText()
         }
 
-    def getSubphaseId(self):
-        return self.subphasesCb.itemData(self.subphasesCb.currentIndex())
-
     def getLotId(self):
         return self.lotsCb.itemData(self.lotsCb.currentIndex())
 

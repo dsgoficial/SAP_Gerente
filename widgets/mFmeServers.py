@@ -57,15 +57,6 @@ class MFmeServers(MDialog):
             'url': self.tableWidget.model().index(rowIndex, 1).data(),
         }
 
-    def getAddedRows(self):
-        return [
-            {
-                'url': row['url']
-            }
-            for row in self.getAllTableData()
-            if not row['id']
-        ]
-    
     def getUpdatedRows(self):
         return [
             {

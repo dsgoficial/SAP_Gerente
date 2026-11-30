@@ -145,10 +145,6 @@ class NewLotWizardState:
                 return page
         return None
 
-    def isComplete(self):
-        return all(self.isPageDone(p) for p in ALL_PAGES)
-
-
 # ---- regras puras ---------------------------------------------------------
 
 def parseInt(text, minimum=None):

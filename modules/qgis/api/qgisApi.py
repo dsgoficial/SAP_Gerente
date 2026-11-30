@@ -70,9 +70,6 @@ class QgisApi(IQgisApi):
             return [ name for name in feature.fields().names() if filterText in name ]
         return [ name for name in feature.fields().names() ]
 
-    def getLayersTreeSelection(self):
-        return iface.layerTreeView().selectedLayers()
-    
     def isValidLayer(self, layer, layerSchema, layerName):
         return layer.dataProvider().uri().table() == layerName and layer.dataProvider().uri().schema() == layerSchema
 
@@ -127,31 +124,6 @@ class QgisApi(IQgisApi):
         provider = layer.dataProvider()
         provider.addFeature(feat)
     
-    def getQmlStyleFromLayers(self, layers):
-        result = []
-        for layer in layers:
-            result.append({
-                'f_table_schema': layer.dataProvider().uri().schema(),
-                'f_table_name': layer.dataProvider().uri().table(),
-                'styleqml': self.getQmlStyleFromLayer(layer),
-                'stylesld': self.getSldStyleFromLayer(layer),
-                'ui': None,
-                'f_geometry_column': layer.dataProvider().uri().geometryColumn()
-            })
-            
-        return result
-
-    def getQmlStyleFromLayer(self, layer):
-        tmpFilePath = os.path.join( self.tmpFolderPath, '{0}.qml'.format(uuid.uuid4()))
-        layer.saveNamedStyle(
-            tmpFilePath, 
-            categories=core.QgsMapLayer.Symbology | core.QgsMapLayer.Labeling 
-        )
-        with open(tmpFilePath, "r") as f: 
-            qmlData = f.read()
-        os.remove(tmpFilePath)
-        return qmlData
-
     def setQmlStyleToLayer(self, layer, qml):
         doc = QtXml.QDomDocument()
         doc.setContent(qml)
@@ -159,40 +131,6 @@ class QgisApi(IQgisApi):
         if not result[0]:
             raise Exception('Erro estilo qml: {0}'.format(result[1]))
         layer.triggerRepaint()
-
-    def getSldStyleFromLayer(self, layer):
-        tmpFilePath = os.path.join( self.tmpFolderPath, '{0}.sld'.format(uuid.uuid4()))
-        layer.saveSldStyle(
-            tmpFilePath
-        )
-        with open(tmpFilePath, "r") as f:    
-            sldData = f.read()
-        os.remove(tmpFilePath)
-        return sldData
-
-    def setSldStyleToLayer(self, layer, sld):
-        tmpFilePath = os.path.join( self.tmpFolderPath, '{0}.sld'.format(uuid.uuid4()))
-        with open(tmpFilePath, "w") as f:
-            f.write(sld)
-        layer.loadSldStyle(tmpFilePath)
-        os.remove(tmpFilePath)
-        layer.triggerRepaint()
-    
-    def setProjectVariable(self, key, value):
-        chiper_text = base64.b64encode(value.encode('utf-8'))
-        core.QgsExpressionContextUtils.setProjectVariable(
-            core.QgsProject().instance(), 
-            key,
-            chiper_text.decode('utf-8')
-        )
-
-    def getProjectVariable(self, key):
-        current_project  = core.QgsProject().instance()
-        chiper_text = core.QgsExpressionContextUtils.projectScope(current_project).variable(
-            key
-        )
-        value = base64.b64decode(str.encode(chiper_text)).decode('utf-8') if chiper_text else ''
-        return value
 
     def setSettingsVariable(self, key, value):
         qsettings = QtCore.QSettings()
