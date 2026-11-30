@@ -1,6 +1,5 @@
-import json, requests, socket
+import json, requests
 import os
-import re
 import psycopg2
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory

@@ -1,8 +1,6 @@
-from qgis.PyQt import QtGui, QtCore
 from qgis.utils import iface
-from qgis.core import Qgis, QgsWkbTypes, QgsFeature, QgsVectorLayer, QgsProject, QgsCoordinateTransform, QgsCoordinateReferenceSystem, QgsRectangle, QgsGeometry, QgsField
+from qgis.core import QgsField
 from qgis.PyQt.QtCore import QMetaType
-import math
 from SAP_Gerente.modules.dsgTools.processingLaunchers.generateSystematicGridRelatedToLayer import GenerateSystematicGridRelatedToLayer
 import uuid
 

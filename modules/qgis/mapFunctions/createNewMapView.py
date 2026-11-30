@@ -20,9 +20,8 @@
  ***************************************************************************/"""
 
 from qgis.utils import iface
-from qgis import gui, core
+from qgis import core
 from qgis.PyQt import QtWidgets
-import math
 from .mapFunction import MapFunction
 
 class CreateNewMapView(MapFunction):

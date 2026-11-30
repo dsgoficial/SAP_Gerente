@@ -5,7 +5,6 @@ from SAP_Gerente.modules.databases.factories.databasesFactory  import DatabasesF
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.dsgTools.factories.processingQgisFactory import ProcessingQgisFactory
 from qgis.utils import iface
-from qgis import gui, core
 
 from PyQt6 import sip
 import os

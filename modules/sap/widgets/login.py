@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import os, sys
+import os
 from qgis.PyQt import QtCore, uic, QtWidgets
 from SAP_Gerente.config import Config
 

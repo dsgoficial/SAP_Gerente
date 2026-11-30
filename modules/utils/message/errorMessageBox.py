@@ -1,5 +1,4 @@
-import os
-from qgis.PyQt import QtWidgets, uic
+from qgis.PyQt import QtWidgets
 from SAP_Gerente.modules.utils.interfaces.IMessage  import IMessage
 
 class ErrorMessageBox(IMessage):

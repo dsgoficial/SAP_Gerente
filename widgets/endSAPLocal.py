@@ -1,9 +1,7 @@
-import os, sys, copy
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
+from qgis.PyQt import QtCore, uic, QtWidgets
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
-from qgis import core, gui
 from qgis.utils import iface
-import json
 
 class EndSAPLocal(QtWidgets.QDialog):
 

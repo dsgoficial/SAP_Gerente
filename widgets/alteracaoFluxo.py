@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 import os, json
-from datetime import datetime, timezone
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.config import Config
+from datetime import datetime
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog import MDialog
 from qgis.core import QgsGeometry
 from SAP_Gerente.modules.qgis.mapFunctions.createTemporaryLayer import CreateTemporaryLayer

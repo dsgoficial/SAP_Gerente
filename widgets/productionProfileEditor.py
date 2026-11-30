@@ -1,6 +1,5 @@
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+import os
+from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 
 class ProductionProfileEditor(MDialog):

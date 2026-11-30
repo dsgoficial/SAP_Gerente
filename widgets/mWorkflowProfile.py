@@ -1,11 +1,9 @@
 # -*- coding: utf-8 -*-
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.config import Config
+import os
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addWorkflowProfileForm import AddWorkflowProfileForm
 from .addWorkflowProfileLotForm import AddWorkflowProfileLotForm
-from .sortComboTableWidgetItem import SortComboTableWidgetItem
 
 class MWorkflowProfile(MDialog):
     

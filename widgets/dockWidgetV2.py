@@ -1,5 +1,4 @@
-import os, sys, copy
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+from qgis.PyQt import uic, QtWidgets
 
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 

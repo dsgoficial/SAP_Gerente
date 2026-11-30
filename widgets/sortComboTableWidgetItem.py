@@ -1,6 +1,4 @@
-import os, sys, copy
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from qgis.PyQt.QtWidgets import QComboBox, QTableWidgetItem
+from qgis.PyQt.QtWidgets import QTableWidgetItem
 
 class SortComboTableWidgetItem(QTableWidgetItem):
 

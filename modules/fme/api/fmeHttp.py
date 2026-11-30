@@ -1,4 +1,4 @@
-import json, requests, socket
+import requests
 
 from SAP_Gerente.modules.fme.interfaces.IFmeApi import IFmeApi
 

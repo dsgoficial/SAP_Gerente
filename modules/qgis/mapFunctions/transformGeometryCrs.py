@@ -1,9 +1,5 @@
 from qgis.utils import iface
-from qgis import gui, core
-from qgis.PyQt import QtGui, QtCore
-from qgis.core import Qgis, QgsWkbTypes, QgsFeature, QgsVectorLayer, QgsProject, QgsCoordinateTransform, QgsCoordinateReferenceSystem, QgsRectangle, QgsGeometry, QgsField
-from qgis.PyQt.QtCore import QVariant
-import math
+from qgis.core import QgsProject, QgsCoordinateTransform, QgsCoordinateReferenceSystem
 
 from SAP_Gerente.modules.qgis.interfaces.IMapFunction import IMapFunction
 

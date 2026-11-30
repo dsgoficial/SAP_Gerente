@@ -1,5 +1,4 @@
-import os, sys, copy
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
 from SAP_Gerente.widgets.dockWidgetAutoComplete  import DockWidgetAutoComplete
  
 class ReturnActivityToPreviousStep(DockWidgetAutoComplete):

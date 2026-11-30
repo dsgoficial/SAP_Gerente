@@ -1,7 +1,6 @@
-import os, sys, copy, csv
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os, csv
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget import DockWidget
-from itertools import groupby
 
 class RelatorioGeral(DockWidget):
 

@@ -6,7 +6,7 @@ from SAP_Gerente.modules.qgis.factories.mapToolFactory import MapToolFactory
 from SAP_Gerente.modules.qgis.factories.mapFunctionsFactory import MapFunctionsFactory
 from SAP_Gerente.modules.qgis.factories.externalPluginsFactoryMethod import ExternalPluginsFactoryMethod
 
-from qgis import gui, core
+from qgis import core
 from qgis.utils import plugins, iface
 from qgis.PyQt.QtWidgets import QToolBar
 

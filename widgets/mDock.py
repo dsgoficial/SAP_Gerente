@@ -1,6 +1,6 @@
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 
-import os, sys, copy
+import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 
 class MDock(QtWidgets.QDockWidget):

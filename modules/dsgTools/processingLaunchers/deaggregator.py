@@ -1,7 +1,5 @@
 from SAP_Gerente.modules.dsgTools.processingLaunchers.processing import Processing
-from qgis import core, gui
 import processing
-import json
 
 class Deaggregator(Processing):
     

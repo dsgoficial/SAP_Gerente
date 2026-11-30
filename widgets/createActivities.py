@@ -1,7 +1,6 @@
-import os, sys, copy
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
+from qgis.PyQt import QtWidgets
 from SAP_Gerente.widgets.dockWidgetAutoComplete  import DockWidgetAutoComplete
-import json
 
 class CreateActivities(DockWidgetAutoComplete):
 

@@ -1,5 +1,5 @@
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
+from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 import json
 from .addUserProfileProduction import AddUserProfileProduction

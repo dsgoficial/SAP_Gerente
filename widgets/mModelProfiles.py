@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-import os, sys
+import os
 import logging
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.config import Config
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addModelProfileForm import AddModelProfileForm
 from .addModelProfileLotForm import AddModelProfileLotForm
-from .sortComboTableWidgetItem import SortComboTableWidgetItem
 
 logger = logging.getLogger(__name__)
 

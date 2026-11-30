@@ -1,8 +1,8 @@
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget import DockWidget
 from qgis.utils import iface
-from qgis import core, gui
+from qgis import core
 from datetime import datetime
 from qgis.core import QgsWkbTypes, QgsCoordinateReferenceSystem, QgsGeometry, QgsCoordinateTransform, QgsProject
 

@@ -1,10 +1,9 @@
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget import DockWidget
 from qgis.utils import iface
-from qgis import core, gui
 import datetime
-from qgis.core import QgsMapLayerProxyModel, QgsWkbTypes
+from qgis.core import QgsMapLayerProxyModel
 from qgis.gui import QgsMapLayerComboBox
 
 class AdicionarTrack(DockWidget):

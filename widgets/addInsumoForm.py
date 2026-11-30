@@ -1,5 +1,5 @@
 import os
-from qgis.PyQt import QtCore, QtWidgets
+from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.inputDialogV2 import InputDialogV2
 
 class AddInsumoForm(InputDialogV2):

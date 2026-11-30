@@ -1,4 +1,4 @@
-from qgis import core, gui
+from qgis import core
 from qgis.utils import iface
 import processing
 

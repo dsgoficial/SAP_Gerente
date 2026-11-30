@@ -1,5 +1,5 @@
 from qgis.utils import iface
-from qgis import gui, core
+from qgis import core
 
 class MapFunction:
 

@@ -1,6 +1,6 @@
-import os, sys, copy
+import os
 import csv
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget import DockWidget
 
 class RelatorioAtividades(DockWidget):

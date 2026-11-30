@@ -1,5 +1,4 @@
-import os, sys
-from qgis import core, gui
+import os
 from qgis.PyQt.QtCore import QObject
 from qgis.PyQt.QtGui import QAction, QIcon
 

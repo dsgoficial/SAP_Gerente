@@ -1,7 +1,6 @@
-import os, sys, copy
+import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
-from qgis import core, gui
 from qgis.utils import iface
 import json
 from SAP_Gerente.factories.functionsSettingsSingleton import FunctionsSettingsSingleton

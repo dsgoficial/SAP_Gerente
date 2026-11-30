@@ -1,4 +1,3 @@
-from qgis.PyQt import QtCore
 
 from SAP_Gerente.widgets.mDock import MDock
 

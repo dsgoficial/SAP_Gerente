@@ -1,5 +1,5 @@
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets
+import os
+from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
 
 class SetQgisVersion(InputDialogV2):

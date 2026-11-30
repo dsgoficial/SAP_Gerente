@@ -1,6 +1,6 @@
 from SAP_Gerente.modules.qgis.interfaces.IQgisApi import IQgisApi
 
-from qgis import gui, core
+from qgis import core
 from qgis.utils import plugins, iface
 from configparser import ConfigParser
 from qgis.PyQt.QtWidgets import QMenu

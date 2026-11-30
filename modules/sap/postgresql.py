@@ -1,4 +1,4 @@
-import os, sys, psycopg2
+import os, psycopg2
 import json
 
 class Postgresql(object):

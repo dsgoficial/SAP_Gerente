@@ -1,7 +1,7 @@
-import os, sys, copy
+import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
-from qgis import core, gui
+from qgis import core
 from qgis.utils import iface
 
 class MergeUT(QtWidgets.QDialog):

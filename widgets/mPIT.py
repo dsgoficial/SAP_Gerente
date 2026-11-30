@@ -1,7 +1,6 @@
 import os
 import datetime
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.config import Config
+from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addPIT import AddPIT
 import json

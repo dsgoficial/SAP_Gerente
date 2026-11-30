@@ -1,5 +1,5 @@
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
+from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addUserBlock import AddUserBlock
 from .addUserBlockLot import AddUserBlockLot

@@ -1,6 +1,5 @@
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.config import Config
+import os
+from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog import MDialog
 from .addCampo import AdicionarCampo
 import json

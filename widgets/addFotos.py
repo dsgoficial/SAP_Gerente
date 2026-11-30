@@ -1,6 +1,6 @@
-import os, sys, base64, datetime
+import os, base64, datetime
 from qgis.PyQt.QtGui import QPixmap
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+from qgis.PyQt import QtCore, QtWidgets, QtGui
 from SAP_Gerente.widgets.dockWidget import DockWidget
 from PIL import Image  # Usando PIL já que está disponível no QGIS
 from io import BytesIO  # Parte da biblioteca padrão do Python

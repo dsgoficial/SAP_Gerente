@@ -1,4 +1,4 @@
-from qgis.PyQt import QtCore, uic, QtWidgets
+from qgis.PyQt import QtWidgets
 
 class Message:
 

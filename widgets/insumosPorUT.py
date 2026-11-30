@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import os
+from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidgetAutoComplete import DockWidgetAutoComplete
 
 class InsumosPorUT(DockWidgetAutoComplete):
