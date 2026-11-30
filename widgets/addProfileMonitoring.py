@@ -92,7 +92,7 @@ class AddProfileMonitoring(InputDialog):
                 return
             
             if self.isEditMode():
-                message = self.sap.updateWorkflowProfiles([self.getData()])
+                message = self.sap.updateMonitoringProfiles([self.getData()])
             else:
                 message = self.sap.createMonitoringProfiles([self.getData()])
             message and self.showInfo('Aviso', message)
