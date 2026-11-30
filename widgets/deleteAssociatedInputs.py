@@ -3,6 +3,15 @@ from SAP_Gerente.widgets.dockWidgetAutoComplete  import DockWidgetAutoComplete
  
 class DeleteAssociatedInputs(DockWidgetAutoComplete):
 
+    def getConfirmacao(self):
+        try:
+            n = len(self.getWorkspacesIds())
+        except ValueError:
+            return 'Desfazer a associação do grupo de insumos com as unidades de trabalho informadas?'
+        return 'Desfazer a associação do grupo "{}" com {} unidade(s) de trabalho?'.format(
+            self.inputGroupsCb.currentText(), n
+        )
+
     def __init__(self, inputGroups, sapCtrl):
         super(DeleteAssociatedInputs, self).__init__(controller=sapCtrl)
         self.loadInputGroups(inputGroups)

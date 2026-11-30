@@ -3,6 +3,13 @@ from SAP_Gerente.widgets.dockWidgetAutoComplete  import DockWidgetAutoComplete
  
 class DeleteActivities(DockWidgetAutoComplete):
 
+    def getConfirmacao(self):
+        try:
+            n = len(self.getLayersIds())
+        except ValueError:
+            return 'Apagar as atividades informadas?'
+        return 'Apagar {} atividade(s)? As atividades de correção não podem ser apagadas.'.format(n)
+
     def __init__(self, sapCtrl):
         super(DeleteActivities, self).__init__(controller=sapCtrl)
         self.setWindowTitle('Deletar Atividades Não Iniciadas')

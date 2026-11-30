@@ -3,6 +3,13 @@ from SAP_Gerente.widgets.dockWidgetAutoComplete  import DockWidgetAutoComplete
  
 class DeleteWorkUnits(DockWidgetAutoComplete):
 
+    def getConfirmacao(self):
+        try:
+            n = len(self.getWorkspacesIds())
+        except ValueError:
+            return 'Apagar as unidades de trabalho informadas?'
+        return 'Apagar {} unidade(s) de trabalho? O servidor recusa se alguma tiver atividade iniciada.'.format(n)
+
     def __init__(self, sapCtrl):
         super(DeleteWorkUnits, self).__init__(controller=sapCtrl)
         self.setWindowTitle('Deletar Unidades de Trabalho')

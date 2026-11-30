@@ -4,6 +4,11 @@ from SAP_Gerente.widgets.dockWidget  import DockWidget
  
 class  DeleteProductsWithoutUT(DockWidget):
 
+    CONFIRMACAO = (
+        'Apagar TODOS os produtos que não estão ligados a nenhuma unidade de trabalho, '
+        'com os metadados deles (palavras-chave, responsáveis, informações, sensores, imagens e classes)?'
+    )
+
     def __init__(self, sapCtrl):
         super(DeleteProductsWithoutUT, self).__init__(controller=sapCtrl)
         self.setWindowTitle('Deletar Produtos sem Unidade de Trabalho')

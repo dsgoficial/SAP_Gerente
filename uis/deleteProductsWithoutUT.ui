@@ -6,15 +6,25 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>271</width>
-    <height>58</height>
+    <width>420</width>
+    <height>140</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>Form</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
-   <item row="0" column="1">
+   <item row="0" column="0" colspan="2">
+    <widget class="QLabel" name="descricaoLabel">
+     <property name="text">
+      <string>Apaga todos os produtos que não estão ligados a nenhuma unidade de trabalho, com os metadados deles (palavras-chave, responsáveis, informações, sensores, imagens e classes). Não há como desfazer.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="1">
     <spacer name="horizontalSpacer">
      <property name="orientation">
       <enum>Qt::Horizontal</enum>
@@ -27,7 +37,7 @@
      </property>
     </spacer>
    </item>
-   <item row="0" column="0">
+   <item row="1" column="0">
     <widget class="QPushButton" name="okBtn">
      <property name="text">
       <string>Executar</string>

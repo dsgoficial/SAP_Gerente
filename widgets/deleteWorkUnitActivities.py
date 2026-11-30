@@ -3,6 +3,15 @@ from SAP_Gerente.widgets.dockWidgetAutoComplete  import DockWidgetAutoComplete
  
 class DeleteWorkUnitActivities(DockWidgetAutoComplete):
 
+    def getConfirmacao(self):
+        try:
+            n = len(self.getLayersIds())
+        except ValueError:
+            return 'Apagar as atividades das unidades de trabalho informadas?'
+        return (
+            'Apagar as atividades não iniciadas ou não finalizadas de {} unidade(s) de trabalho?'.format(n)
+        )
+
     def __init__(self, controller, sap):
         super(DeleteWorkUnitActivities, self).__init__(controller=controller)
         self.sap = sap

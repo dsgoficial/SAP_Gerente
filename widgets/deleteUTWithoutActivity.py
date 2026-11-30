@@ -4,6 +4,11 @@ from SAP_Gerente.widgets.dockWidget  import DockWidget
  
 class  DeleteUTWithoutActivity(DockWidget):
 
+    CONFIRMACAO = (
+        'Apagar TODAS as unidades de trabalho que não têm nenhuma atividade, '
+        'junto com os vínculos delas com insumos?'
+    )
+
     def __init__(self, sapCtrl):
         super(DeleteUTWithoutActivity, self).__init__(controller=sapCtrl)
         self.setWindowTitle('Deletar Unidade de Trabalho sem Atividade')

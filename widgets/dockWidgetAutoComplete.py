@@ -2,8 +2,13 @@ import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
+from .confirmacao import confirmar, AVISO_PADRAO
 
 class DockWidgetAutoComplete(QtWidgets.QDialog):
+
+    # Texto do "tem certeza?" antes de executar (None = executa direto).
+    CONFIRMACAO = None
+    AVISO_CONFIRMACAO = AVISO_PADRAO
 
     def __init__(self, 
             controller,
@@ -14,6 +19,10 @@ class DockWidgetAutoComplete(QtWidgets.QDialog):
         self.controller = controller
         self.messageFactory = messageFactory
         self.loadIconBtn(self.extractFieldBtn, self.getExtractIconPath(), 'Extrair valores mediante seleções')
+
+    def getConfirmacao(self):
+        """Texto do aviso de confirmação; as telas podem sobrescrever para citar os dados escolhidos."""
+        return self.CONFIRMACAO
 
     def loadIconBtn(self, button, pathIcon, toolTip):
         button.setIcon(QtGui.QIcon(pathIcon))
@@ -52,6 +61,9 @@ class DockWidgetAutoComplete(QtWidgets.QDialog):
     def on_okBtn_clicked(self):
         if not self.validInput():
             self.showErrorMessageBox('Aviso', "<p>Preencha todos os campos!</p>")
+            return
+        texto = self.getConfirmacao()
+        if texto and not confirmar(self, texto, self.AVISO_CONFIRMACAO):
             return
         self.runFunction()
         self.showInfo('Aviso', 'Executado com sucesso!')

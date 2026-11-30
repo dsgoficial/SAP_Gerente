@@ -4,6 +4,11 @@ from SAP_Gerente.widgets.dockWidget  import DockWidget
  
 class  DeleteLoteWithoutProduct(DockWidget):
 
+    CONFIRMACAO = (
+        'Apagar TODOS os lotes que não têm nenhum produto, junto com as unidades de trabalho, '
+        'etapas, blocos e o PIT deles?'
+    )
+
     def __init__(self, sapCtrl):
         super(DeleteLoteWithoutProduct, self).__init__(controller=sapCtrl)
         self.setWindowTitle('Deletar Lote sem Produto')

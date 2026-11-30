@@ -3,6 +3,16 @@ from SAP_Gerente.widgets.dockWidget  import DockWidget
  
 class  RevokePrivileges(DockWidget):
 
+    AVISO_CONFIRMACAO = (
+        'Para devolver o acesso, use "Redefinir Permissões" (vale só para atividades em execução).'
+    )
+
+    def getConfirmacao(self):
+        return (
+            'Revogar as permissões de TODOS os usuários no banco "{}"? Quem estiver trabalhando '
+            'nele perde o acesso.'.format(self.getCurrentDatabase())
+        )
+
     def __init__(self, databases, sapCtrl):
         super(RevokePrivileges, self).__init__(controller=sapCtrl)
         self.setWindowTitle('Revogar Permissões')

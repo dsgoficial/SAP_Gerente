@@ -3,6 +3,12 @@ from SAP_Gerente.widgets.dockWidget  import DockWidget
  
 class ClearUserActivities(DockWidget):
 
+    def getConfirmacao(self):
+        return (
+            'Devolver ao início TODAS as atividades de {}? Elas ficam sem usuário e sem datas, e voltam '
+            'para "Não iniciada", inclusive as já finalizadas.'.format(self.usersCb.currentText())
+        )
+
     def __init__(self, users, sapCtrl):
         super(ClearUserActivities, self).__init__(controller=sapCtrl)
         self.loadUsers( users )

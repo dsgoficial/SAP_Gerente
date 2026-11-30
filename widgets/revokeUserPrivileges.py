@@ -1,6 +1,7 @@
 import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.dockWidget  import DockWidget
+from .confirmacao import confirmar
  
 class  RevokeUserPrivileges(DockWidget):
 
@@ -52,6 +53,14 @@ class  RevokeUserPrivileges(DockWidget):
                 data['usuario_id']
             ):
             self.showError('Aviso', 'Preencha os dados!')
+            return
+        if not confirmar(
+                self,
+                'Revogar as permissões de {} no banco "{}"? O usuário perde o acesso a ele.'.format(
+                    self.usersCb.currentText(), self.databasesCb.currentText()
+                ),
+                'Para devolver o acesso, use "Redefinir Permissões" (vale só para atividades em execução).'
+            ):
             return
         message = self.sap.revokeUserPrivileges(data)
         message and self.showInfo('Aviso', message)

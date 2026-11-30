@@ -6,15 +6,25 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>325</width>
-    <height>82</height>
+    <width>400</width>
+    <height>170</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>Form</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
-   <item row="1" column="0" colspan="2">
+   <item row="0" column="0" colspan="3">
+    <widget class="QLabel" name="descricaoLabel">
+     <property name="text">
+      <string>Devolve ao início todas as atividades do usuário escolhido: elas ficam sem usuário e sem datas de início e fim, e voltam para "Não iniciada", em qualquer situação em que estejam (inclusive as finalizadas). Serve para liberar as atividades de quem saiu do projeto. Não há como desfazer.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="0" colspan="2">
     <spacer name="horizontalSpacer">
      <property name="orientation">
       <enum>Qt::Horizontal</enum>
@@ -27,17 +37,17 @@
      </property>
     </spacer>
    </item>
-   <item row="0" column="1" colspan="2">
+   <item row="1" column="1" colspan="2">
     <widget class="QComboBox" name="usersCb"/>
    </item>
-   <item row="0" column="0">
+   <item row="1" column="0">
     <widget class="QLabel" name="label">
      <property name="text">
       <string>Usuário:</string>
      </property>
     </widget>
    </item>
-   <item row="1" column="2">
+   <item row="2" column="2">
     <widget class="QPushButton" name="okBtn">
      <property name="text">
       <string>OK</string>
