@@ -2,7 +2,7 @@ import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 import json
-from .addProfileFinalization import AddProfileFinalization
+from .profileForms import AddProfileFinalization
 from .profileLotForms import AddProfileFinalizationLot
 
 class MProfileFinalization(MDialog):

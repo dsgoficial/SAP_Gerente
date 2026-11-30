@@ -2,7 +2,7 @@ import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 import json
-from .addAliasProfile import AddAliasProfile
+from .profileForms import AddAliasProfile
 from .profileLotForms import AddAliasProfileLot
 
 class MAliasProfile(MDialog):

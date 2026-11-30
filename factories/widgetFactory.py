@@ -10,7 +10,7 @@ from SAP_Gerente.widgets.createProfileProduction import CreateProfileProduction
 from SAP_Gerente.widgets.productionProfileEditor import ProductionProfileEditor
 from SAP_Gerente.widgets.importUsersAuthServiceDlg  import ImportUsersAuthServiceDlg
 from SAP_Gerente.widgets.addMenuForm  import AddMenuForm
-from SAP_Gerente.widgets.addMenuProfileForm  import AddMenuProfileForm
+from SAP_Gerente.widgets.profileForms import AddMenuProfileForm
 
 class WidgetFactory:
 

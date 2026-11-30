@@ -2,7 +2,7 @@ import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 import json
-from .addProfileMonitoring import AddProfileMonitoring
+from .profileForms import AddProfileMonitoring
 from .profileLotForms import AddProfileMonitoringLot
 
 class MProfileMonitoring(MDialog):

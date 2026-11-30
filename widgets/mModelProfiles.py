@@ -3,7 +3,7 @@ import os
 import logging
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
-from .addModelProfileForm import AddModelProfileForm
+from .profileForms import AddModelProfileForm
 from .profileLotForms import AddModelProfileLotForm
 
 logger = logging.getLogger(__name__)

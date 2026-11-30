@@ -1,0 +1,6037 @@
+{
+ "AddAliasProfile/edicao": {
+  "abrir": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "apos_setdata": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "updateAliasProfile",
+     [
+      [
+       {
+        "alias_id": 1,
+        "id": 9,
+        "lote_id": 1,
+        "subfase_id": 10
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddAliasProfile/falha": {
+  "abrir": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "preenchido": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createAliasProfile",
+     [
+      [
+       {
+        "alias_id": 1,
+        "lote_id": 1,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createAliasProfile"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddAliasProfile/preenchido": {
+  "abrir": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "preenchido": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createAliasProfile",
+     [
+      [
+       {
+        "alias_id": 1,
+        "lote_id": 1,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddAliasProfile/vazio": {
+  "abrir": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddHiddenColumnsProfileForm/falha": {
+  "abrir": {
+   "classe": "AddHiddenColumnsProfileForm",
+   "controles": {
+    "columnSetsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Colunas Ocultas:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Colunas Ocultas"
+  },
+  "preenchido": {
+   "classe": "AddHiddenColumnsProfileForm",
+   "controles": {
+    "columnSetsCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Colunas Ocultas:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Colunas Ocultas"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createHiddenColumnsProfile",
+     [
+      [
+       {
+        "colunas_ocultas_id": 1,
+        "lote_id": 1,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createHiddenColumnsProfile"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddHiddenColumnsProfileForm/preenchido": {
+  "abrir": {
+   "classe": "AddHiddenColumnsProfileForm",
+   "controles": {
+    "columnSetsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Colunas Ocultas:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Colunas Ocultas"
+  },
+  "preenchido": {
+   "classe": "AddHiddenColumnsProfileForm",
+   "controles": {
+    "columnSetsCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Colunas Ocultas:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Colunas Ocultas"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createHiddenColumnsProfile",
+     [
+      [
+       {
+        "colunas_ocultas_id": 1,
+        "lote_id": 1,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddHiddenColumnsProfileForm/vazio": {
+  "abrir": {
+   "classe": "AddHiddenColumnsProfileForm",
+   "controles": {
+    "columnSetsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Colunas Ocultas:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Colunas Ocultas"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddMenuProfileForm/falha": {
+  "abrir": {
+   "classe": "AddMenuProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Menu:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "menusCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "revCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Revisão",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "preenchido": {
+   "classe": "AddMenuProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Menu:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "menusCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "revCkb": {
+     "habilitado": true,
+     "marcado": true,
+     "texto": "Revisão",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createMenuProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "menu_id": 1,
+        "menu_revisao": true,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createMenuProfiles"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddMenuProfileForm/preenchido": {
+  "abrir": {
+   "classe": "AddMenuProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Menu:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "menusCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "revCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Revisão",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "preenchido": {
+   "classe": "AddMenuProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Menu:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "menusCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "revCkb": {
+     "habilitado": true,
+     "marcado": true,
+     "texto": "Revisão",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createMenuProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "menu_id": 1,
+        "menu_revisao": true,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddMenuProfileForm/vazio": {
+  "abrir": {
+   "classe": "AddMenuProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Menu:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "menusCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "revCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Revisão",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddModelProfileForm/falha": {
+  "abrir": {
+   "classe": "AddModelProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Modelo:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_5": {
+     "habilitado": true,
+     "texto": "Parâmetros:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_6": {
+     "habilitado": true,
+     "texto": "Tipo Rotina:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "modelsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "parametersLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "routinesCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "preenchido": {
+   "classe": "AddModelProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": true,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Modelo:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_5": {
+     "habilitado": true,
+     "texto": "Parâmetros:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_6": {
+     "habilitado": true,
+     "texto": "Tipo Rotina:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "modelsCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "5",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "parametersLe": {
+     "habilitado": true,
+     "texto": "x",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "routinesCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createModelProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "ordem": 5,
+        "parametros": "x",
+        "qgis_model_id": 1,
+        "requisito_finalizacao": true,
+        "subfase_id": 11,
+        "tipo_rotina_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createModelProfiles"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddModelProfileForm/preenchido": {
+  "abrir": {
+   "classe": "AddModelProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Modelo:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_5": {
+     "habilitado": true,
+     "texto": "Parâmetros:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_6": {
+     "habilitado": true,
+     "texto": "Tipo Rotina:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "modelsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "parametersLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "routinesCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "preenchido": {
+   "classe": "AddModelProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": true,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Modelo:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_5": {
+     "habilitado": true,
+     "texto": "Parâmetros:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_6": {
+     "habilitado": true,
+     "texto": "Tipo Rotina:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "modelsCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "5",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "parametersLe": {
+     "habilitado": true,
+     "texto": "x",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "routinesCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createModelProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "ordem": 5,
+        "parametros": "x",
+        "qgis_model_id": 1,
+        "requisito_finalizacao": true,
+        "subfase_id": 11,
+        "tipo_rotina_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddModelProfileForm/vazio": {
+  "abrir": {
+   "classe": "AddModelProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Modelo:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_5": {
+     "habilitado": true,
+     "texto": "Parâmetros:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_6": {
+     "habilitado": true,
+     "texto": "Tipo Rotina:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "modelsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "parametersLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "routinesCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileDifficulty/edicao": {
+  "abrir": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "apos_setdata": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "updateProfileDifficulty",
+     [
+      [
+       {
+        "id": 9,
+        "lote_id": 1,
+        "subfase_id": 10,
+        "tipo_perfil_dificuldade_id": 1,
+        "usuario_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddProfileDifficulty/falha": {
+  "abrir": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "preenchido": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createProfileDifficulty",
+     [
+      [
+       {
+        "lote_id": 1,
+        "subfase_id": 11,
+        "tipo_perfil_dificuldade_id": 1,
+        "usuario_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createProfileDifficulty"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileDifficulty/preenchido": {
+  "abrir": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "preenchido": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createProfileDifficulty",
+     [
+      [
+       {
+        "lote_id": 1,
+        "subfase_id": 11,
+        "tipo_perfil_dificuldade_id": 1,
+        "usuario_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddProfileDifficulty/vazio": {
+  "abrir": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileFinalization/edicao": {
+  "abrir": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "apos_setdata": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "3",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "updateProfileFinalization",
+     [
+      [
+       {
+        "descricao": "desc",
+        "id": 9,
+        "lote_id": 1,
+        "ordem": 3,
+        "subfase_id": 10
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddProfileFinalization/falha": {
+  "abrir": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "preenchido": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "5",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createProfileFinalization",
+     [
+      [
+       {
+        "descricao": "descricao",
+        "lote_id": 1,
+        "ordem": 5,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createProfileFinalization"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileFinalization/preenchido": {
+  "abrir": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "preenchido": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "5",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createProfileFinalization",
+     [
+      [
+       {
+        "descricao": "descricao",
+        "lote_id": 1,
+        "ordem": 5,
+        "subfase_id": 11
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddProfileFinalization/vazio": {
+  "abrir": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "invalid literal for int() with base 10: ''"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileMonitoring/edicao": {
+  "abrir": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "apos_setdata": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "updateMonitoringProfiles",
+     [
+      [
+       {
+        "id": 9,
+        "lote_id": 1,
+        "subfase_id": 10,
+        "tipo_monitoramento_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddProfileMonitoring/falha": {
+  "abrir": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "preenchido": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createMonitoringProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "subfase_id": 11,
+        "tipo_monitoramento_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createMonitoringProfiles"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileMonitoring/preenchido": {
+  "abrir": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "preenchido": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createMonitoringProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "subfase_id": 11,
+        "tipo_monitoramento_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddProfileMonitoring/vazio": {
+  "abrir": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddThemesProfileForm/falha": {
+  "abrir": {
+   "classe": "AddThemesProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Tema:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "themesCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Tema"
+  },
+  "preenchido": {
+   "classe": "AddThemesProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Tema:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "themesCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Tema"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createThemesProfile",
+     [
+      [
+       {
+        "lote_id": 1,
+        "subfase_id": 11,
+        "tema_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createThemesProfile"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddThemesProfileForm/preenchido": {
+  "abrir": {
+   "classe": "AddThemesProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Tema:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "themesCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Tema"
+  },
+  "preenchido": {
+   "classe": "AddThemesProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Tema:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "themesCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Tema"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createThemesProfile",
+     [
+      [
+       {
+        "lote_id": 1,
+        "subfase_id": 11,
+        "tema_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddThemesProfileForm/vazio": {
+  "abrir": {
+   "classe": "AddThemesProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Tema:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "themesCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Tema"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddWorkflowProfileForm/falha": {
+  "abrir": {
+   "classe": "AddWorkflowProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Workflow:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "workflowCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "preenchido": {
+   "classe": "AddWorkflowProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": true,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Workflow:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "workflowCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createWorkflowProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "requisito_finalizacao": true,
+        "subfase_id": 11,
+        "workflow_dsgtools_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createWorkflowProfiles"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ },
+ "AddWorkflowProfileForm/preenchido": {
+  "abrir": {
+   "classe": "AddWorkflowProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Workflow:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "workflowCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "preenchido": {
+   "classe": "AddWorkflowProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": true,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Workflow:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "workflowCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "resultado": {
+   "chamadas": [
+    [
+     "createWorkflowProfiles",
+     [
+      [
+       {
+        "lote_id": 1,
+        "requisito_finalizacao": true,
+        "subfase_id": 11,
+        "workflow_dsgtools_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ],
+   "result": 1,
+   "visivel": false
+  }
+ },
+ "AddWorkflowProfileForm/vazio": {
+  "abrir": {
+   "classe": "AddWorkflowProfileForm",
+   "controles": {
+    "completionCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Requisito para Finalização",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Workflow:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_7": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "workflowCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil de Modelo"
+  },
+  "resultado": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "result": 0,
+   "visivel": true
+  }
+ }
+}

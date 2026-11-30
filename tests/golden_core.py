@@ -81,7 +81,7 @@ class FakeSap:
 
         def f(*args, **kwargs):
             self.calls.append([name, norm(args), norm(kwargs)])
-            if name in self.falhar_em:
+            if name in self.falhar_em or ('*' in self.falhar_em and not name.startswith('get')):
                 raise Exception('falha simulada em ' + name)
             if name in self.listas:
                 v = self.listas[name]

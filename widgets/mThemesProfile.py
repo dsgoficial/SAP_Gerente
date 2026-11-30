@@ -2,7 +2,7 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
-from .addThemesProfileForm import AddThemesProfileForm
+from .profileForms import AddThemesProfileForm
 from .profileLotForms import AddThemesProfileLotForm
 import json
 
