@@ -4,9 +4,15 @@ import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 import logging
 
+from SAP_Gerente.factories.dockOrganizacao import GERENCIA, CRIACAO, PERIGO, CAMPOS, METADADOS, posicao
+
 logger = logging.getLogger(__name__)
 
 class MDock(QtWidgets.QDockWidget):
+
+    # Papéis dos itens da árvore: posição de exibição e título do grupo.
+    ORDER_ROLE = QtCore.Qt.ItemDataRole.UserRole
+    GROUP_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
 
     dialog_path = os.path.join(
         os.path.abspath(os.path.dirname(__file__)), 
@@ -88,6 +94,8 @@ class MDock(QtWidgets.QDockWidget):
     def onItemClicked(self, it, col):
         try:
             self.active.close() if self.active else None
+            if it.text(col) not in self.widgets:
+                return  # título de grupo: o próprio Qt abre/fecha
             self.active = self.widgets[it.text(col)]()
             self.active.show()
         except Exception as e:
@@ -124,53 +132,65 @@ class MDock(QtWidgets.QDockWidget):
         )
 
     def handleItemExpanded(self, item):
-        treeWidget = self.sender()
-        treeWidget.collapseAll()
-        self.disconnectQtreeWidgetSignals(treeWidget)
-        item.setExpanded(True)
-        self.connectQtreeWidgetSignals(treeWidget)
+        """Acordeão: ao expandir um grupo, recolhe os outros do mesmo nível."""
+        parent = item.parent()
+        tree = item.treeWidget()
+        count = parent.childCount() if parent else tree.topLevelItemCount()
+        for idx in range(count):
+            other = parent.child(idx) if parent else tree.topLevelItem(idx)
+            if other is not item:
+                other.setExpanded(False)
 
     def addProjectManagementWidget(self, name, widget):
-        self.widgets[name] = widget
-        topLevelItem = QtWidgets.QTreeWidgetItem([name])
-        topLevelItem.setIcon(0, QtGui.QIcon(self.item_icon_path))
-        # childItem = QtWidgets.QTreeWidgetItem()
-        # topLevelItem.addChild(childItem)
-        self.treeWidgetManagement.addTopLevelItem(topLevelItem)
-        #self.treeWidgetManagement.setItemWidget(childItem, 0, widget)
+        self._addTool(GERENCIA, self.treeWidgetManagement, name, widget)
 
     def addProjectCreationWidget(self, name, widget):
-        self.widgets[name] = widget
-        topLevelItem = QtWidgets.QTreeWidgetItem([name])
-        topLevelItem.setIcon(0, QtGui.QIcon(self.item_icon_path))
-        # childItem = QtWidgets.QTreeWidgetItem()
-        # topLevelItem.addChild(childItem)
-        self.treeWidgetCreation.addTopLevelItem(topLevelItem)
-        #self.treeWidgetCreation.setItemWidget(childItem, 0, widget)
+        self._addTool(CRIACAO, self.treeWidgetCreation, name, widget)
 
     def addDangerZoneWidget(self, name, widget):
-        self.widgets[name] = widget
-        topLevelItem = QtWidgets.QTreeWidgetItem([name])
-        topLevelItem.setIcon(0, QtGui.QIcon(self.item_icon_path))
-        # childItem = QtWidgets.QTreeWidgetItem()
-        # topLevelItem.addChild(childItem)
-        self.treeWidgetDanger.addTopLevelItem(topLevelItem)
-        #self.treeWidgetDanger.setItemWidget(childItem, 0, widget)
+        self._addTool(PERIGO, self.treeWidgetDanger, name, widget)
 
     def addFieldsWidget(self, name, widget):
-        self.widgets[name] = widget
-        topLevelItem = QtWidgets.QTreeWidgetItem([name])
-        topLevelItem.setIcon(0, QtGui.QIcon(self.item_icon_path))
-        # childItem = QtWidgets.QTreeWidgetItem()
-        # topLevelItem.addChild(childItem)
-        self.treeWidgetFields.addTopLevelItem(topLevelItem)
-        #self.treeWidgetFields.setItemWidget(childItem, 0, widget)
+        self._addTool(CAMPOS, self.treeWidgetFields, name, widget)
 
     def addMetadataWidget(self, name, widget):
+        self._addTool(METADADOS, self.treeWidgetMetadata, name, widget)
+
+    def _addTool(self, tab, tree, name, widget):
+        """Registra a ferramenta no grupo e na posição definidos em dockOrganizacao."""
         self.widgets[name] = widget
-        topLevelItem = QtWidgets.QTreeWidgetItem([name])
-        topLevelItem.setIcon(0, QtGui.QIcon(self.item_icon_path))
-        self.treeWidgetMetadata.addTopLevelItem(topLevelItem)
+        titulo, grupoIdx, itemIdx = posicao(tab, name)
+        toolItem = QtWidgets.QTreeWidgetItem([name])
+        toolItem.setIcon(0, QtGui.QIcon(self.item_icon_path))
+        if titulo is None:
+            toolItem.setData(0, self.ORDER_ROLE, grupoIdx * 1000 + itemIdx)
+            self._insertOrdered(tree.invisibleRootItem(), toolItem)
+            return
+        toolItem.setData(0, self.ORDER_ROLE, itemIdx)
+        self._insertOrdered(self._groupItem(tree, titulo, grupoIdx), toolItem)
+
+    def _groupItem(self, tree, titulo, grupoIdx):
+        root = tree.invisibleRootItem()
+        for idx in range(root.childCount()):
+            if root.child(idx).data(0, self.GROUP_ROLE) == titulo:
+                return root.child(idx)
+        groupItem = QtWidgets.QTreeWidgetItem([titulo])
+        font = groupItem.font(0)
+        font.setBold(True)
+        groupItem.setFont(0, font)
+        groupItem.setData(0, self.GROUP_ROLE, titulo)
+        groupItem.setData(0, self.ORDER_ROLE, grupoIdx)
+        self._insertOrdered(root, groupItem)
+        return groupItem
+
+    def _insertOrdered(self, parent, item):
+        order = item.data(0, self.ORDER_ROLE)
+        pos = parent.childCount()
+        for idx in range(parent.childCount()):
+            if parent.child(idx).data(0, self.ORDER_ROLE) > order:
+                pos = idx
+                break
+        parent.insertChild(pos, item)
 
     def showError(self, title, text):
         errorMessageBox = self.messageFactory.createMessage('ErrorMessageBox')
@@ -201,9 +221,21 @@ class MDock(QtWidgets.QDockWidget):
         self.searchItems(text, self.treeWidgetMetadata)
 
     def searchItems(self, text, tree):
+        needle = (text or '').lower()
         for idx in range(tree.topLevelItemCount()):
             item = tree.topLevelItem(idx)
-            if text and not( text.lower() in item.text(0).lower()):
-                item.setHidden(True)
-            else:
-                item.setHidden(False)
+            if item.childCount() == 0:
+                item.setHidden(bool(needle) and needle not in item.text(0).lower())
+                continue
+            matches = [not needle or needle in item.child(c).text(0).lower() for c in range(item.childCount())]
+            # Se alguma ferramenta combina, mostra só elas; se só o título combina, mostra o grupo inteiro.
+            if needle and not any(matches) and needle in item.text(0).lower():
+                matches = [True] * len(matches)
+            for cidx, visible in enumerate(matches):
+                item.child(cidx).setHidden(not visible)
+            anyChild = any(matches)
+            item.setHidden(not anyChild)
+            if needle and anyChild:
+                tree.blockSignals(True)  # sem o acordeão: a busca pode abrir vários grupos
+                item.setExpanded(True)
+                tree.blockSignals(False)
