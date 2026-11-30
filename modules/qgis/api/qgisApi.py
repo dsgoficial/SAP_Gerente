@@ -8,7 +8,6 @@ from qgis.PyQt import QtCore, QtXml
 from qgis.PyQt.QtGui import QAction, QIcon
 import os
 
-import uuid
 
 class QgisApi(IQgisApi):
 
