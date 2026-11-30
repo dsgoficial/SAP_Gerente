@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from .inputDialogV2  import InputDialogV2 
+from .inputDialog  import InputDialog 
 
-class CreateAllActivities(InputDialogV2):
+class CreateAllActivities(InputDialog):
 
     def __init__(self, sapCtrl, sap):
         super(CreateAllActivities, self).__init__(controller=sapCtrl)

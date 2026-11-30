@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddProfileMonitoringLot(InputDialogV2):
+class AddProfileMonitoringLot(InputDialog):
 
     def __init__(self, sap, selected, parent=None):
         super(AddProfileMonitoringLot, self).__init__(parent=parent)

@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from .inputDialogV2  import InputDialogV2 
+from .inputDialog  import InputDialog 
  
-class CreateDefaultSteps(InputDialogV2):
+class CreateDefaultSteps(InputDialog):
 
     def __init__(self, sapCtrl):
         super(CreateDefaultSteps, self).__init__(controller=sapCtrl)

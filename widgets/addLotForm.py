@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddLotForm(InputDialogV2):
+class AddLotForm(InputDialog):
 
     save = QtCore.pyqtSignal()
 

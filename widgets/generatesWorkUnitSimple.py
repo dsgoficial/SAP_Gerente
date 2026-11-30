@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from .inputDialogV2  import InputDialogV2 
+from .inputDialog  import InputDialog 
 
-class GeneratesWorkUnitSimple(InputDialogV2):
+class GeneratesWorkUnitSimple(InputDialog):
 
     def __init__(
             self, 

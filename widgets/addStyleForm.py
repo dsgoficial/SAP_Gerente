@@ -1,9 +1,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 import os
 
-class AddStyleForm(InputDialogV2):
+class AddStyleForm(InputDialog):
 
     def __init__(self, sap, parent=None):
         super(AddStyleForm, self).__init__(parent=parent)

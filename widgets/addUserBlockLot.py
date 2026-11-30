@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddUserBlockLot(InputDialogV2):
+class AddUserBlockLot(InputDialog):
 
     def __init__(self, blocks, controller, sap, parent):
         super(AddUserBlockLot, self).__init__(

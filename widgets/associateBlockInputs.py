@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
  
-class AssociateBlockInputs(InputDialogV2):
+class AssociateBlockInputs(InputDialog):
 
     def __init__(self, inputGroups, controller, qgis, sap):
         super(AssociateBlockInputs, self).__init__(controller=controller)

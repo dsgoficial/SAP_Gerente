@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddProfileDifficultyLot(InputDialogV2):
+class AddProfileDifficultyLot(InputDialog):
 
     def __init__(self, sap, selected, parent=None):
         super(AddProfileDifficultyLot, self).__init__(parent=parent)

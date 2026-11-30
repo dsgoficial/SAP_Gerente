@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class CreateProductModel(InputDialogV2):
+class CreateProductModel(InputDialog):
 
     create = QtCore.pyqtSignal(dict)
 

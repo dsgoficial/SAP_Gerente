@@ -1,8 +1,8 @@
 import os, json
 from qgis.PyQt import QtCore, QtWidgets
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddHiddenColumnsForm(InputDialogV2):
+class AddHiddenColumnsForm(InputDialog):
 
     def __init__(self, sap, parent=None):
         super(AddHiddenColumnsForm, self).__init__(parent=parent)

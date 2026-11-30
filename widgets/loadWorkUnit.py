@@ -1,9 +1,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
-from .inputDialogV2  import InputDialogV2 
+from .inputDialog  import InputDialog 
 from functools import cmp_to_key
 
-class LoadWorkUnit(InputDialogV2):
+class LoadWorkUnit(InputDialog):
 
     def __init__(self, comboBoxPolygonLayer, sapCtrl):
         super(LoadWorkUnit, self).__init__(controller=sapCtrl)

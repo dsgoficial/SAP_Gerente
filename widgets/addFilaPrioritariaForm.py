@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore, QtGui
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddFilaPrioritariaForm(InputDialogV2):
+class AddFilaPrioritariaForm(InputDialog):
 
     save = QtCore.pyqtSignal()
 

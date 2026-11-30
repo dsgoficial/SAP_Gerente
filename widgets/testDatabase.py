@@ -1,9 +1,9 @@
 import os
 from qgis.PyQt import QtCore
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 import psycopg2
 
-class TestDatabase(InputDialogV2):
+class TestDatabase(InputDialog):
 
     save = QtCore.pyqtSignal()
 

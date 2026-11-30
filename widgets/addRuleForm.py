@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets, QtGui
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddRuleForm(InputDialogV2):
+class AddRuleForm(InputDialog):
 
     def __init__(self, sap, parent=None):
         super(AddRuleForm, self).__init__(parent=parent)

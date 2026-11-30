@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddMenuForm(InputDialogV2):
+class AddMenuForm(InputDialog):
 
     def __init__(self, sap, parent=None):
         super(AddMenuForm, self).__init__(parent=parent)

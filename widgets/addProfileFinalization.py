@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddProfileFinalization(InputDialogV2):
+class AddProfileFinalization(InputDialog):
 
     def __init__(
             self, 

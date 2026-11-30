@@ -1,9 +1,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 import json
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddProductionLine(InputDialogV2):
+class AddProductionLine(InputDialog):
 
     def __init__(self, controller, qgis, sap, parent=None):
         super(AddProductionLine, self).__init__(parent=parent)

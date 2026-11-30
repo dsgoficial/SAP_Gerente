@@ -1,10 +1,10 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 from .testDatabase  import TestDatabase
 import re
 
-class AddProductionDataForm(InputDialogV2):
+class AddProductionDataForm(InputDialog):
 
     save = QtCore.pyqtSignal()
 

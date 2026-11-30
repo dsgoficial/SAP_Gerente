@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class SetRepositoryPluginURL(InputDialogV2):
+class SetRepositoryPluginURL(InputDialog):
 
     def __init__(self, sap, parent=None):
         super(SetRepositoryPluginURL, self).__init__(parent=parent)

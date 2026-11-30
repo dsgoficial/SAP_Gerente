@@ -1,8 +1,8 @@
 import os
 from qgis.PyQt import QtCore, QtGui
-from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
+from SAP_Gerente.widgets.inputDialog  import InputDialog
 
-class AddProfileProductionSetting(InputDialogV2):
+class AddProfileProductionSetting(InputDialog):
 
     save = QtCore.pyqtSignal(dict)
 
