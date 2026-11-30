@@ -3,7 +3,6 @@ import os
 import psycopg2
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
-from SAP_Gerente.modules.sap.factories.dataModelFactory import DataModelFactory
 from SAP_Gerente.modules.sap.postgresql import Postgresql
 
 SSL_VERIFY=False
@@ -16,14 +15,12 @@ class SapHttp:
             qgis, 
             fmeCtrl,
             loginSingleton=LoginSingleton,
-            messageFactory=UtilsFactory().createMessageFactory(),
-            dataModelFactory=DataModelFactory()
+            messageFactory=UtilsFactory().createMessageFactory()
         ):
         super(SapHttp, self).__init__()
         self.qgis = qgis
         self.fmeCtrl = fmeCtrl
         self.messageFactory = messageFactory
-        self.activityDataModel = dataModelFactory.createDataModel('SapActivity')
         self.loginView = loginSingleton.getInstance(loginCtrl=self)
         self.server = None
         self.token = None
@@ -41,10 +38,6 @@ class SapHttp:
         errorMessageBox = self.messageFactory.createMessage('ErrorMessageBox')
         errorMessageBox.show(parent, title, message)
 
-    def showQuestionMessageBox(self, parent, title, message):
-        questionMessageBox = self.messageFactory.createMessage('QuestionMessageBox')
-        return questionMessageBox.show(parent, title, message)
-    
     def showInfoMessageBox(self, parent, title, message):
         infoMessageBox = self.messageFactory.createMessage('InfoMessageBox')
         infoMessageBox.show(parent, title, message)
@@ -92,9 +85,6 @@ class SapHttp:
         acitivityData['user'] = self.qgis.getSettingsVariable('sapmanager:user')
         acitivityData['password'] = self.qgis.getSettingsVariable('sapmanager:password')
         return acitivityData
-
-    def getActivity(self):
-        return self.activityDataModel     
 
     def downloadQgisProject(self, destPath):
         try:
@@ -463,9 +453,6 @@ class SapHttp:
     def updateGroupStyles(self, data):
         return self._apiUpdate('projeto/grupo_estilos', 'grupo_estilos', data)
 
-    def getStyleNames(self):
-        return self._apiGet('projeto/estilos')
-
     def createStyles(self, data):
         return self._apiCreate('projeto/estilos', 'estilos', data)
 
@@ -542,14 +529,6 @@ class SapHttp:
         if response:
             return response.json()['dados']
         return []
-
-    def updateBlockedActivities(self):
-        response = self.httpPut(
-            url="{0}/gerencia/atividades_bloqueadas".format(self.getServer())
-        )
-        if response:
-            return response.json()['message']
-        return None
 
     def synchronizeUserInformation(self):
         response = self.httpPut(
@@ -1196,9 +1175,6 @@ class SapHttp:
     def deleteHiddenColumnsProfile(self, data):
         return self._apiDelete('projeto/configuracao/perfil_colunas_ocultas', 'perfil_colunas_ocultas_ids', data)
 
-    def getLastCompletedActivities(self):
-        return self._apiGet('acompanhamento/ultimas_atividades_finalizadas')
-
     def getRunningActivities(self):
         return self._apiGet('acompanhamento/atividades_em_execucao')
 
@@ -1777,12 +1753,8 @@ class SapHttp:
         return self._apiGet('campo/fotos')
     
     def getFotosByCampo(self, campo_id):
-        response = self.httpGet(
-            url=f"{self.getServer()}/campo/fotos/{campo_id}"
-        )
-        if response:
-            return response.json()['dados']
-        return
+        # Rota do servidor: GET /api/campo/fotos/campos/:uuid (as fotos de um campo).
+        return self._apiGet('campo/fotos/campos/{0}'.format(campo_id))
     
     def getFotoById(self, id):
         response = self.httpGet(url="{0}/campo/fotos/{1}".format(self.getServer(), id))
@@ -1809,12 +1781,8 @@ class SapHttp:
         return self._apiGet('campo/tracks')
     
     def getTracksByCampo(self, campo_id):
-        response = self.httpGet(
-            url=f"{self.getServer()}/campo/tracks/{campo_id}"
-        )  
-        if response:
-            return response.json()['message']
-        return []
+        # Rota do servidor: GET /api/campo/tracks/campos/:uuid (os tracks de um campo).
+        return self._apiGet('campo/tracks/campos/{0}'.format(campo_id))
     
     def criaTracker(self, track_data):
         response = self.httpPostJson(

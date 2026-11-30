@@ -161,20 +161,6 @@ class MToolCtrl(QObject):
     def updateSapStyles(self, data):
         self._executeCrud('MStyles', self.sapCtrl.updateStyles, self.sapCtrl.getStyles, data)
 
-    def getSapModels(self):
-        try:
-            return self.sapCtrl.getModels()
-        except Exception as e:
-            self.dockSap.showError('Aviso', str(e))
-            return []
-
-    def getSapRules(self, parent=None):
-        try:
-            return self.sapCtrl.getRules()
-        except Exception as e:
-            self.showErrorMessageBox(parent, 'Aviso', str(e))
-        return []
-
     def getSapRuleSet(self, parent=None):
         return self.sapCtrl.getRuleSet()
 
@@ -407,39 +393,6 @@ class MToolCtrl(QObject):
         mEditLayers = self.widgetFactory.create('MEditLayers', self)
         self.sapCtrl.deleteLayers(deletedLayersIds)
         mEditLayers.addRows(self.getSapLayers(parent=mEditLayers))
-
-    def copySapSettingsToLocalMode(self,
-            dbHost,
-            dbPort,
-            dbName,
-            copyStyles,
-            copyModels,
-            copyRules,
-            copyMenus
-        ):
-        try:
-            postgres = self.databasesFactory.getDatabase('Postgresql')
-            auth = self.sapCtrl.getAuthDatabase()
-            postgres.setConnection(dbName, dbHost, dbPort, auth['login'], auth['senha'])
-            if copyStyles:
-                postgres.insertStyles(self.getSapStyles(parent=self.dockSap))
-            if copyModels:
-                postgres.insertModels(self.getSapModels(parent=self.dockSap))
-            if copyRules:
-                postgres.insertRuleGroups( self.getSapRuleSet(parent=self.dockSap) )
-                postgres.insertRules( self.getSapRules(parent=self.dockSap) )
-            if copyMenus:
-                postgres.insertMenus(self.getSapMenus(parent=self.dockSap))
-            self.showInfoMessageBox(self.dockSap, 'Aviso', "Dados copiados!")
-        except Exception as e:
-            self.dockSap.showError('Aviso', str(e))
-
-    def getSapMenus(self, parent=None):
-        try:
-            return self.sapCtrl.getMenus()
-        except Exception as e:
-            self.showErrorMessageBox(parent, 'Aviso', str(e))
-        return []
 
     def getSapFmeServers(self, parent=None):
         try:
@@ -714,9 +667,6 @@ class MToolCtrl(QObject):
     def unlockSapWorkspace(self, workspacesIds):
         self.sapCtrl.unlockWorkspace(workspacesIds)
     
-    def updateSapBlockedActivities(self):
-        self.sapCtrl.updateBlockedActivities()
-
     def getSapDatabases(self):
         return self.sapCtrl.getDatabases()
 

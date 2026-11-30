@@ -14,7 +14,6 @@ from SAP_Gerente.widgets.mModels  import MModels
 from SAP_Gerente.widgets.mRules  import MRules
 from SAP_Gerente.widgets.generatesWorkUnit  import GeneratesWorkUnit
 from SAP_Gerente.widgets.generatesWorkUnitSimple  import GeneratesWorkUnitSimple
-from SAP_Gerente.widgets.updateBlockedActivities  import UpdateBlockedActivities
 from SAP_Gerente.widgets.downloadQgisProject  import DownloadQgisProject
 from SAP_Gerente.widgets.editProductionLine  import EditProductionLine
 from SAP_Gerente.widgets.loadLayersQgisProject  import LoadLayersQgisProject
@@ -29,7 +28,6 @@ from SAP_Gerente.widgets.revokePrivileges  import RevokePrivileges
 from SAP_Gerente.widgets.mEditLayers  import MEditLayers
 from SAP_Gerente.widgets.mImportLayers  import MImportLayers
 from SAP_Gerente.widgets.alterBlock  import AlterBlock
-from SAP_Gerente.widgets.copySetupToLocalMode  import CopySetupToLocalMode
 from SAP_Gerente.widgets.createScreens  import CreateScreens
 from SAP_Gerente.widgets.mFmeServers  import MFmeServers
 from SAP_Gerente.widgets.mFmeProfiles  import MFmeProfiles
@@ -75,8 +73,6 @@ from SAP_Gerente.widgets.mThemes  import MThemes
 from SAP_Gerente.widgets.mThemesProfile import MThemesProfile
 from SAP_Gerente.widgets.mHiddenColumns import MHiddenColumns
 from SAP_Gerente.widgets.mHiddenColumnsProfile import MHiddenColumnsProfile
-from SAP_Gerente.widgets.mLastCompletedActivities import MLastCompletedActivities
-from SAP_Gerente.widgets.mRunningActivities import MRunningActivities
 from SAP_Gerente.widgets.reshapeUT import ReshapeUT
 from SAP_Gerente.widgets.cutUT import CutUT
 from SAP_Gerente.widgets.mergeUT import MergeUT
