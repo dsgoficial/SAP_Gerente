@@ -2,12 +2,12 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
-from SAP_Gerente.widgets.mDialogV2 import MDialogV2
+from SAP_Gerente.widgets.mDialog import MDialog
 from .addTrack import AdicionarTrack
 import json
 import datetime
 
-class MTrack(MDialogV2):
+class MTrack(MDialog):
 
     # ver comentário equivalente em MFields.SITUACAO_IDS_PADRAO
     SITUACAO_IDS_PADRAO = (1, 2)
@@ -67,7 +67,7 @@ class MTrack(MDialogV2):
             # Tenta converter para o formato desejado
             data = datetime.datetime.strptime(data_str, '%Y-%m-%d')
             return data.strftime('%d/%m/%Y')
-        except:
+        except (ValueError, TypeError, AttributeError):
             # Se não conseguir converter, retorna o valor original
             return data_str
 
@@ -164,6 +164,6 @@ class MTrack(MDialogV2):
             data = datetime.datetime.fromisoformat(data_str)
             data.strftime("%Y-%m-%d %H:%M")
             return data.strftime("%Y-%m-%d")
-        except:
+        except (ValueError, TypeError, AttributeError):
             # Se falhar, usa o valor original
             return data_str

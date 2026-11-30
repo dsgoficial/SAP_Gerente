@@ -2,11 +2,11 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
-from SAP_Gerente.widgets.mDialogV2  import MDialogV2
+from SAP_Gerente.widgets.mDialog  import MDialog
 from .addPluginForm import AddPluginForm
 import json
 
-class MPlugin(MDialogV2):
+class MPlugin(MDialog):
     
     def __init__(self, controller, qgis, sap):
         super(MPlugin, self).__init__(controller=controller)
@@ -96,6 +96,12 @@ class MPlugin(MDialogV2):
             'nome': self.tableWidget.model().index(rowIndex, 2).data(),
             'versao_minima': self.tableWidget.model().index(rowIndex, 3).data(),   
         }
+
+    @QtCore.pyqtSlot(bool)
+    def on_delBtn_clicked(self):
+        # Mantém o comportamento anterior: a exclusão é feita pelo botão da linha
+        # (handleDeleteBtn); o botão geral não remove nada localmente.
+        pass
 
     @QtCore.pyqtSlot(bool)
     def on_addFormBtn_clicked(self):

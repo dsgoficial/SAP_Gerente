@@ -1,10 +1,10 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.widgets.mDialogV2  import MDialogV2
+from SAP_Gerente.widgets.mDialog  import MDialog
 from .addUserBlock import AddUserBlock
 from .addUserBlockLot import AddUserBlockLot
 
-class AssociateUserToBlocks(MDialogV2):
+class AssociateUserToBlocks(MDialog):
 
     save = QtCore.pyqtSignal(dict)
 

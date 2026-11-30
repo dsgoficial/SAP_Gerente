@@ -1,11 +1,11 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
-from SAP_Gerente.widgets.mDialogV2 import MDialogV2
+from SAP_Gerente.widgets.mDialog import MDialog
 from .addCampo import AdicionarCampo
 import json
 
-class MFields(MDialogV2):
+class MFields(MDialog):
 
     # codes de controle_campo.situacao: 1=Previsto, 2=Em Execução, 3=Finalizado, 4=Cancelado.
     # Filtra por situacao_id (como o status_id em MProjects) em vez do nome, que é texto

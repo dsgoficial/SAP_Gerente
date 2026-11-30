@@ -3,13 +3,13 @@ import os, json
 from datetime import datetime, timezone
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
-from SAP_Gerente.widgets.mDialogV2 import MDialogV2
+from SAP_Gerente.widgets.mDialog import MDialog
 from qgis.core import QgsGeometry
 from SAP_Gerente.modules.qgis.mapFunctions.createTemporaryLayer import CreateTemporaryLayer
 from SAP_Gerente.modules.qgis.factories.qgisApiSingleton import QgisApiSingleton
 
 
-class AlteracaoFluxo(MDialogV2):
+class AlteracaoFluxo(MDialog):
 
     def __init__(self, controller, qgis, sap):
         super(AlteracaoFluxo, self).__init__(controller=controller)

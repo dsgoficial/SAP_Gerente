@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 import os, sys
+import logging
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addModelProfileForm import AddModelProfileForm
 from .addModelProfileLotForm import AddModelProfileLotForm
 from .sortComboTableWidgetItem import SortComboTableWidgetItem
+
+logger = logging.getLogger(__name__)
 
 class MModelProfiles(MDialog):
     
@@ -271,7 +274,7 @@ class MModelProfiles(MDialog):
                     rowsIds.append(int(rowData['id']))
                 self.tableWidget.removeRow(rowIndex)
             except Exception as e:
-                print(f"Error removing row {rowIndex}: {str(e)}")
+                logger.error("Erro ao remover a linha %s: %s", rowIndex, e)
         if not rowsIds:
             return
         try:

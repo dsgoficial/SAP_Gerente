@@ -2,11 +2,11 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
-from SAP_Gerente.widgets.mDialogV3  import MDialogV3
+from SAP_Gerente.widgets.mDialog  import MDialog
 from .addBlockForm import AddBlockForm
 import json
 
-class MBlocks(MDialogV3):
+class MBlocks(MDialog):
     
     def __init__(self, 
                 controller,

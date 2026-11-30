@@ -3,7 +3,7 @@ import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
 from SAP_Gerente.widgets.mDialog  import MDialog
-from .addRuleFormV2 import AddRuleFormV2
+from .addRuleForm import AddRuleForm
 
 class MRules(MDialog):
     
@@ -12,7 +12,7 @@ class MRules(MDialog):
         self.tableWidget.setColumnHidden(3, True)
         self.groupData = {}
         self.sap = sap
-        self.addRuleFormV2 = None
+        self.addRuleForm = None
         self.addRows(self.sap.getRules())
 
     def getUiPath(self):
@@ -89,18 +89,18 @@ class MRules(MDialog):
 
     def handleEdit(self, row):   
         currentData = self.getRowData(row)
-        self.addRuleFormV2.close() if self.addRuleFormV2 else None
-        self.addRuleFormV2 = AddRuleFormV2(
+        self.addRuleForm.close() if self.addRuleForm else None
+        self.addRuleForm = AddRuleForm(
             self.sap,
             self
         )
-        self.addRuleFormV2.setData(
+        self.addRuleForm.setData(
             currentData['id'],
             currentData['nome'],
             currentData['regra']
         )
-        self.addRuleFormV2.accepted.connect(self.fetchData)
-        self.addRuleFormV2.show()
+        self.addRuleForm.accepted.connect(self.fetchData)
+        self.addRuleForm.show()
 
     def handleDownloadBtn(self, row):
         filePath = QtWidgets.QFileDialog.getSaveFileName(self, 
@@ -143,10 +143,10 @@ class MRules(MDialog):
         
     @QtCore.pyqtSlot(bool)
     def on_addBtn_clicked(self):
-        self.addRuleFormV2.close() if self.addRuleFormV2 else None
-        self.addRuleFormV2 = AddRuleFormV2(
+        self.addRuleForm.close() if self.addRuleForm else None
+        self.addRuleForm = AddRuleForm(
             self.sap,
             self
         )
-        self.addRuleFormV2.accepted.connect(self.fetchData)
-        self.addRuleFormV2.show()
+        self.addRuleForm.accepted.connect(self.fetchData)
+        self.addRuleForm.show()

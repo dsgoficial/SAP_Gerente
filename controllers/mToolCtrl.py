@@ -418,14 +418,6 @@ class MToolCtrl(QObject):
     def activeRemoveByIntersect(self):
         self.qgis.activeMapToolByToolName('removeByIntersect')
 
-    def openMUsersPrivileges(self):
-        mUsersPrivileges = self.widgetFactory.create('MUsersPrivileges', self)
-        if mUsersPrivileges.isVisible():
-            mUsersPrivileges.toTopLevel()
-            return
-        mUsersPrivileges.addRows( self.sapCtrl.getUsers() )
-        mUsersPrivileges.show()
-
     def updateUsersPrivileges(self, usersData):
         self._executeCrud('MUsersPrivileges', self.sapCtrl.updateUsersPrivileges, self.sapCtrl.getUsers, usersData)
     
@@ -539,14 +531,6 @@ class MToolCtrl(QObject):
             self.showErrorMessageBox(parent, 'Aviso', str(e))
         return []
 
-    def openMFmeServers(self):
-        mFmeServers = self.widgetFactory.create('MFmeServers', self)
-        if mFmeServers.isVisible():
-            mFmeServers.toTopLevel()
-            return
-        mFmeServers.addRows(self.getSapFmeServers())
-        mFmeServers.show()
-
     def getSapFmeServers(self, parent=None):
         try:
             return self.sapCtrl.getFmeServers()
@@ -562,17 +546,6 @@ class MToolCtrl(QObject):
 
     def updateFmeServers(self, fmeServers):
         self._executeCrud('MFmeServers', self.sapCtrl.updateFmeServers, self.getSapFmeServers, fmeServers)
-
-    def openMFmeProfiles(self):
-        mFmeProfiles = self.widgetFactory.create('MFmeProfiles', self)
-        mFmeServers = self.widgetFactory.create('MFmeServers', self)
-        mFmeProfiles.setFmeServers(self.getSapFmeServers(mFmeServers))
-        mFmeProfiles.setSubphases(self.getSapSubphases())
-        if mFmeProfiles.isVisible():
-            mFmeProfiles.toTopLevel()
-            return
-        mFmeProfiles.addRows(self.getSapFmeProfiles())
-        mFmeProfiles.show()
 
     def getSapSubphases(self):
         return self.sapCtrl.getSubphases()
@@ -891,17 +864,6 @@ class MToolCtrl(QObject):
 
     def deleteSapModelProfiles(self, ids):
         self._executeCrud('MModelProfiles', self.sapCtrl.deleteModelProfiles, self.getSapModelProfiles, ids)
-
-    def openMRuleProfiles(self):
-        mRuleProfiles = self.widgetFactory.create('MRuleProfiles', self)
-        mRuleProfiles.setSubphases(self.getSapSubphases())
-        mRuleProfiles.setRules(self.getSapRules())
-        mRuleProfiles.setLots(self.getSapLots())
-        if mRuleProfiles.isVisible():
-            mRuleProfiles.toTopLevel()
-            return
-        mRuleProfiles.addRows(self.sapCtrl.getRuleProfiles())
-        mRuleProfiles.show()
 
     def addRuleProfile(self):
         mRuleProfiles = self.widgetFactory.create('MRuleProfiles', self)

@@ -2,12 +2,12 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
-from SAP_Gerente.widgets.mDialogV2 import MDialogV2
+from SAP_Gerente.widgets.mDialog import MDialog
 from .addProdutoCampo import AdicionarProdutoCampo
 import json
 from collections import defaultdict
 
-class MProdutoCampo(MDialogV2):
+class MProdutoCampo(MDialog):
 
     # ver comentário equivalente em MFields.SITUACAO_IDS_PADRAO
     SITUACAO_IDS_PADRAO = (1, 2)

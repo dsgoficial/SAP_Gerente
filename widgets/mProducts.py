@@ -2,10 +2,10 @@ import os, json, re
 from qgis.PyQt import QtCore, QtWidgets
 
 _UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
-from SAP_Gerente.widgets.mDialogV3 import MDialogV3
+from SAP_Gerente.widgets.mDialog import MDialog
 
 
-class MProducts(MDialogV3):
+class MProducts(MDialog):
 
     def __init__(self, controller, qgis, sap, parent=None):
         super(MProducts, self).__init__(controller, parent=parent)

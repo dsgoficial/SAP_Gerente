@@ -1,11 +1,11 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.widgets.mDialogV2  import MDialogV2
+from SAP_Gerente.widgets.mDialog  import MDialog
 import json
 from .addProfileDifficulty import AddProfileDifficulty
 from .addProfileDifficultyLot import AddProfileDifficultyLot
 
-class MProfileDifficulty(MDialogV2):
+class MProfileDifficulty(MDialog):
 
     def __init__(
             self, 
@@ -33,6 +33,9 @@ class MProfileDifficulty(MDialogV2):
             'uis',
             'mProfileDifficulty.ui'
         )
+
+    def getColumnsIndexToSearch(self):
+        return [1, 2, 3, 4]
 
     def fetchData(self):
         self.tableWidget.setSortingEnabled(False)

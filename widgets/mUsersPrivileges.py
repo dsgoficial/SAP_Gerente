@@ -56,14 +56,41 @@ class MUsersPrivileges(MDialog):
 
     def addRows(self, users):
         self.clearAllItems()
-        for userData in users:  
-            self.addRow(
-                userData['uuid'], 
-                '{} {}'.format(userData['tipo_posto_grad'], userData['nome_guerra']), 
-                userData['administrador'], 
-                userData['ativo']
-            )
+        # Ordenação desligada durante o preenchimento para não reordenar linhas incompletas.
+        header = self.tableWidget.horizontalHeader()
+        sortColumn = header.sortIndicatorSection()
+        sortOrder = header.sortIndicatorOrder()
+        self.tableWidget.setSortingEnabled(False)
+        try:
+            for userData in users:
+                self.addRow(
+                    userData['uuid'],
+                    '{} {}'.format(userData['tipo_posto_grad'], userData['nome_guerra']),
+                    userData['administrador'],
+                    userData['ativo']
+                )
+        finally:
+            self.tableWidget.setSortingEnabled(True)
+            if sortColumn >= 0:
+                self.tableWidget.sortByColumn(sortColumn, sortOrder)
         self.adjustColumns()
+        self.applyFilters()
+
+    def isRowActive(self, rowIndex):
+        cell = self.tableWidget.cellWidget(rowIndex, 3)
+        if cell is None:
+            return True
+        return cell.layout().itemAt(0).widget().isChecked()
+
+    def hasExtraFilters(self):
+        return self.hideInactiveCb.isChecked()
+
+    def rowPassesExtraFilters(self, rowIdx):
+        return not self.hideInactiveCb.isChecked() or self.isRowActive(rowIdx)
+
+    @QtCore.pyqtSlot(bool)
+    def on_hideInactiveCb_toggled(self, checked):
+        self.applyFilters()
 
     def getRowIndex(self, userId):
         if not userId:

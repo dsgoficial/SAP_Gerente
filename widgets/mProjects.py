@@ -2,11 +2,11 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
-from SAP_Gerente.widgets.mDialogV2  import MDialogV2
+from SAP_Gerente.widgets.mDialog  import MDialog
 from .addProjectForm import AddProjectForm
 import json
 
-class MProjects(MDialogV2):
+class MProjects(MDialog):
     
     def __init__(self, 
                 controller,

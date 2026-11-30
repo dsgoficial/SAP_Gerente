@@ -1,10 +1,10 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from SAP_Gerente.widgets.mDialogV2  import MDialogV2
+from SAP_Gerente.widgets.mDialog  import MDialog
 import json
 from .addUserProfileProduction import AddUserProfileProduction
 
-class AssociateUserToProfiles(MDialogV2):
+class AssociateUserToProfiles(MDialog):
 
     def __init__(
             self, 

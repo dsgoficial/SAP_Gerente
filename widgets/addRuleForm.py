@@ -1,13 +1,15 @@
 import os, sys
-from qgis.PyQt import QtCore, uic, QtWidgets
-from SAP_Gerente.widgets.inputDialog  import InputDialog
+from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
 
-class AddRuleForm(InputDialog):
+class AddRuleForm(InputDialogV2):
 
-    def __init__(self, widgetExpression, parent=None):
+    def __init__(self, sap, parent=None):
         super(AddRuleForm, self).__init__(parent=parent)
-        self.widgetExpression = widgetExpression
-        self.expressionLayout.addWidget(self.widgetExpression)
+        self.selectedRgbColor = ''
+        self.currentId = None
+        self.currentRule = None
+        self.sap = sap
 
     def getUiPath(self):
         return os.path.join(
@@ -17,48 +19,71 @@ class AddRuleForm(InputDialog):
             'addRuleForm.ui'
         )
 
-    def clearInput(self):
-        self.attributeLe.setText('')
-        self.descriptionTe.setPlainText('')
-        self.widgetExpression.setExpression('')
-    
+    def getFileData(self):
+        filePath = self.pathFileLe.text()
+        if not filePath:
+            return self.currentRule
+        data = ''
+        with open(filePath, 'r') as f:
+            data = f.read()
+        return data
+
     def validInput(self):
-        return (
-            self.groupCb.currentText()
-            and
-            self.layerCb.currentText()
-            and
-            self.attributeLe.text()
-            and
-            self.descriptionTe.toPlainText()
-            and
-            self.widgetExpression.expression()
-        )
-
-    def setGroupList(self, ruleSetData):
-        self.groupCb.clear()
-        for ruleSet in ruleSetData:
-            self.groupCb.addItem(ruleSet['grupo_regra'], ruleSet['id'])
-
-    def setLayerList(self, layers):
-        self.layerCb.clear()
-        layersSorted = sorted(layers, key=lambda k: k['nome']) 
-        for layer in layersSorted:
-            self.layerCb.addItem('{}.{}'.format(layer['schema'], layer['nome']), layer)
+        return True
 
     def getData(self):
-        return {
-            'grupo_regra_id': self.groupCb.itemData(self.groupCb.currentIndex()),
-            'schema': self.layerCb.itemData(self.layerCb.currentIndex())['schema'],
-            'camada': self.layerCb.itemData(self.layerCb.currentIndex())['nome'],
-            'atributo': self.attributeLe.text(),
-            'descricao': self.descriptionTe.toPlainText(),
-            'regra': self.widgetExpression.expression()
+        data = {
+            'nome' : self.nameLe.text(),
+            'regra' : self.getFileData(),
+            # 'cor_rgb': self.selectedRgbColor,
+            # 'atributo': self.attrLe.text(),
+            # 'ordem': int(self.orderLe.text())
         }
+        if self.currentId:
+            data['id'] = self.currentId
+        return data
+
+    def setData(self, currentId, name, rule):
+        self.currentId = currentId
+        self.currentRule = rule
+        self.nameLe.setText(name)
+
+    @QtCore.pyqtSlot(bool)
+    def on_colorBtn_clicked(self):
+        colorDlg = QtWidgets.QColorDialog()
+        if self.selectedRgbColor:
+            r, g, b = self.selectedRgbColor.split(',')
+            colorDlg.setCurrentColor(QtGui.QColor(int(r), int(g), int(b)))
+        if not colorDlg.exec():
+            return
+        r, g, b, _ = colorDlg.selectedColor().getRgb()
+        self.selectedRgbColor = "{0},{1},{2}".format(r, g, b)
+        self.colorBtn.setStyleSheet("QPushButton {background-color: rgb("+self.selectedRgbColor+")}")
 
     @QtCore.pyqtSlot(bool)
     def on_okBtn_clicked(self):
         if not self.validInput():
-            self.showError('Aviso', 'Preencha todos os campos!')
+            self.showError('Aviso', 'Preencha todos os campos e selecione um arquivo de modelo!')
             return
+        if self.currentId:
+            message = self.sap.updateRules(
+                [self.getData()]
+            )
+        else:
+            message = self.sap.createRules(
+                [self.getData()]
+            )
+        message and self.showInfo('Aviso', message)
         self.accept()
+
+    @QtCore.pyqtSlot(bool)
+    def on_fileBtn_clicked(self):
+        filePath = QtWidgets.QFileDialog.getOpenFileName(self, 
+                                                   '',
+                                                   "Desktop",
+                                                  '*.json')
+        self.pathFileLe.setText(filePath[0])
+
+    @QtCore.pyqtSlot(bool)
+    def on_cancelBtn_clicked(self):
+        self.close()

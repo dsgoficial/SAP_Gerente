@@ -8,7 +8,7 @@ from SAP_Gerente.widgets.profileProductionSetting import ProfileProductionSettin
 from SAP_Gerente.widgets.addProfileProductionSetting import AddProfileProductionSetting
 from SAP_Gerente.widgets.createProfileProduction import CreateProfileProduction
 from SAP_Gerente.widgets.productionProfileEditor import ProductionProfileEditor
-from SAP_Gerente.widgets.addRuleFormV2  import AddRuleFormV2
+from SAP_Gerente.widgets.addRuleForm  import AddRuleForm
 from SAP_Gerente.widgets.importUsersAuthServiceDlg  import ImportUsersAuthServiceDlg
 from SAP_Gerente.widgets.addMenuForm  import AddMenuForm
 from SAP_Gerente.widgets.addMenuProfileForm  import AddMenuProfileForm

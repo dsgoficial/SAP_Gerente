@@ -79,7 +79,7 @@ class AdicionarFotos(DockWidget):
                 data_imagem = data_imagem.replace('Z', '')
                 data = datetime.datetime.fromisoformat(data_imagem)
                 self.dataImagemLe.setText(data.strftime("%Y-%m-%d %H:%M"))
-            except:
+            except (ValueError, TypeError, AttributeError):
                 # Se falhar, usa o valor original
                 self.dataImagemLe.setText(data_imagem)
         
