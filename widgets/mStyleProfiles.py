@@ -105,11 +105,11 @@ class MStyleProfiles(MDialog):
             idx = self.tableWidget.rowCount()
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(profileId))
-        self.tableWidget.setCellWidget(idx, 1, self.createComboboxV2(idx, 1, self.getLots(), loteId) )
+        self.tableWidget.setCellWidget(idx, 1, self.createCombobox(idx, 1, self.getLots(), loteId) )
 
         subphases = [ s for s in self.subphases if s['lote_id'] == loteId ]
         subphases.sort(key=lambda item: int(item['subfase_id']), reverse=True) 
-        self.tableWidget.setCellWidget(idx, 2, self.createComboboxV2(
+        self.tableWidget.setCellWidget(idx, 2, self.createCombobox(
                 idx, 
                 2, 
                 [
@@ -123,7 +123,7 @@ class MStyleProfiles(MDialog):
             ) 
         )
 
-        self.tableWidget.setCellWidget(idx, 3, self.createComboboxV2(idx, 3, self.getStyles(), groupStyleId) )
+        self.tableWidget.setCellWidget(idx, 3, self.createCombobox(idx, 3, self.getStyles(), groupStyleId) )
 
     def addRows(self, profiles):
         self.clearAllItems()

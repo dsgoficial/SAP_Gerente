@@ -33,7 +33,6 @@ class MToolCtrl(QObject):
         self.sapCtrl = sapCtrl
         self.dockSap = None
         self.assocUserToProjDlg = None
-        self.assocUserToProfDlg = None
         self.addProjDlg = None
         self.addProfProdDlg = None
         self.userProfManDlg = None
@@ -711,15 +710,6 @@ class MToolCtrl(QObject):
 
     def getSapProjects(self):
         return self.sapCtrl.getProjects()
-
-    def openAssociateUserToProfiles(self, parent):
-        if self.assocUserToProfDlg and not sip.isdeleted(self.assocUserToProfDlg):
-            self.assocUserToProfDlg.close()
-        self.assocUserToProfDlg = self.widgetFactory.create('AssociateUserToProfiles', self, parent)
-        self.assocUserToProfDlg.setUsers( self.sapCtrl.getActiveUsers() )
-        self.assocUserToProfDlg.setProfiles( self.getSapProductionProfiles() )
-        self.assocUserToProfDlg.updateTable()
-        self.assocUserToProfDlg.show()
 
     def openAddProfileProductionSetting(self, parent, callback):
         if self.aProfProdRelDlg and not sip.isdeleted(self.aProfProdRelDlg):

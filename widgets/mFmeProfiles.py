@@ -3,7 +3,6 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addFmeProfileForm import AddFmeProfileForm
-from .sortComboTableWidgetItem import SortComboTableWidgetItem
 
 class MFmeProfiles(MDialog):
 
@@ -176,19 +175,14 @@ class MFmeProfiles(MDialog):
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, self.COL_ID, self.createNotEditableItemNumber(profileId))
 
-        self.tableWidget.setItem(idx, self.COL_LOTE, SortComboTableWidgetItem())
         self.tableWidget.setCellWidget(idx, self.COL_LOTE, self.createCombobox(idx, self.COL_LOTE, self.getLots(), lotId, self.handleLotCombo))
 
-        self.tableWidget.setItem(idx, self.COL_SUBFASE, SortComboTableWidgetItem())
         self.tableWidget.setCellWidget(idx, self.COL_SUBFASE, self.createCombobox(idx, self.COL_SUBFASE, self.getSubphasesByLotId(lotId), subphase))
 
-        self.tableWidget.setItem(idx, self.COL_SERVIDOR, SortComboTableWidgetItem())
         self.tableWidget.setCellWidget(idx, self.COL_SERVIDOR, self.createCombobox(idx, self.COL_SERVIDOR, self.getFmeServers(), profileFmeServerId, self.handleServerCombo))
 
-        self.tableWidget.setItem(idx, self.COL_ROTINA, SortComboTableWidgetItem())
         self.tableWidget.setCellWidget(idx, self.COL_ROTINA, self.createCombobox(idx, self.COL_ROTINA, self.getFmeRoutinesByServerId(profileFmeServerId), fmeRoutineId))
 
-        self.tableWidget.setItem(idx, self.COL_TIPO_ROTINA, SortComboTableWidgetItem())
         self.tableWidget.setCellWidget(idx, self.COL_TIPO_ROTINA, self.createCombobox(idx, self.COL_TIPO_ROTINA, self.getRoutineTypes(), routineTypeId))
 
         self.tableWidget.setCellWidget(idx, self.COL_FINALIZACAO, self.createCheckBox(completion))

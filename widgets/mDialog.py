@@ -4,8 +4,6 @@ import json
 import logging
 import textwrap
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
-from .sortLabelTableWidgetItem import SortLabelTableWidgetItem
-from .sortComboTableWidgetItem import SortComboTableWidgetItem
 from .sortWidgetTableWidgetItem import installWidgetSorting, cellDisplayText
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 
@@ -134,10 +132,6 @@ class MDialog(QtWidgets.QDialog):
         layout.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         layout.setContentsMargins(0,0,0,0)
         return wd
-
-    def createComboboxV2(self, row, col, mapValues, currentValue, handle=None ):
-        self.tableWidget.setItem(row, col, SortComboTableWidgetItem())
-        return self.createCombobox(row, col, mapValues, currentValue, handle)
 
     # ------------------------------------------------------------------ ícones
     def getIconsDir(self):
@@ -407,10 +401,6 @@ class MDialog(QtWidgets.QDialog):
         layout.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         layout.setContentsMargins(0,0,0,0)
         return wd
-
-    def createLabelV2(self, text, row, col):
-        self.tableWidget.setItem(row, col, SortLabelTableWidgetItem())
-        return self.createLabel(text)
 
     def setController(self, controller):
         self.controller = controller

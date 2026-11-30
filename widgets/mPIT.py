@@ -74,9 +74,9 @@ class MPIT(MDialog):
             idx = self.tableWidget.rowCount()
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(primaryKey))
-        self.tableWidget.setCellWidget(idx, 2, self.createLabelV2(str(ano), idx, 2))
-        self.tableWidget.setCellWidget(idx, 3, self.createLabelV2(lote, idx, 3))
-        self.tableWidget.setCellWidget(idx, 4, self.createLabelV2(str(meta), idx, 4))
+        self.tableWidget.setCellWidget(idx, 2, self.createLabel(str(ano)))
+        self.tableWidget.setCellWidget(idx, 3, self.createLabel(lote))
+        self.tableWidget.setCellWidget(idx, 4, self.createLabel(str(meta)))
         self.tableWidget.setItem(idx, 5, self.createNotEditableItem(dump))
         optionColumn = 1
         self.tableWidget.setCellWidget(

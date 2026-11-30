@@ -138,23 +138,23 @@ class MModelProfiles(MDialog):
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(profileId))
         
-        modelCombo = self.createComboboxV2(idx, 3, self.getModels(), modelId)
+        modelCombo = self.createCombobox(idx, 3, self.getModels(), modelId)
         self.tableWidget.setCellWidget(idx, 3, modelCombo)
         self.tableWidget.setItem(idx, 8, self.createNotEditableItem(modelCombo.layout().itemAt(0).widget().currentText()))
         
         self.tableWidget.setCellWidget(idx, 5, self.createCheckBox(completion) )
         
-        lotCombo = self.createComboboxV2(idx, 1, self.getLots(), loteId)
+        lotCombo = self.createCombobox(idx, 1, self.getLots(), loteId)
         self.tableWidget.setCellWidget(idx, 1, lotCombo )
         self.tableWidget.setItem(idx, 9, self.createNotEditableItem(lotCombo.layout().itemAt(0).widget().currentText()))
 
-        routineCombo = self.createComboboxV2(idx, 4, self.getRoutines(), routineId)
+        routineCombo = self.createCombobox(idx, 4, self.getRoutines(), routineId)
         self.tableWidget.setCellWidget(idx, 4, routineCombo )
         self.tableWidget.setItem(idx, 11, self.createNotEditableItem(routineCombo.layout().itemAt(0).widget().currentText()))
 
         subphases = [ s for s in self.subphases if s['lote_id'] == loteId ]
         subphases.sort(key=lambda item: int(item['subfase_id']), reverse=True) 
-        subphaseCombo = self.createComboboxV2(
+        subphaseCombo = self.createCombobox(
             idx, 
             2, 
             [

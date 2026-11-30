@@ -66,12 +66,12 @@ class MFilaPrioritaria(MDialog):
             idx = self.tableWidget.rowCount()
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(primaryKey))
-        self.tableWidget.setCellWidget(idx, 2, self.createLabelV2(lote, idx, 2))
-        self.tableWidget.setCellWidget(idx, 3, self.createLabelV2(bloco, idx, 3))
-        self.tableWidget.setCellWidget(idx, 4, self.createLabelV2(subfase, idx, 4))
-        self.tableWidget.setCellWidget(idx, 5, self.createLabelV2(str(atividade_id), idx, 5))
-        self.tableWidget.setCellWidget(idx, 6, self.createLabelV2(usuario, idx, 6))
-        self.tableWidget.setCellWidget(idx, 7, self.createLabelV2(str(prioridade), idx, 7))
+        self.tableWidget.setCellWidget(idx, 2, self.createLabel(lote))
+        self.tableWidget.setCellWidget(idx, 3, self.createLabel(bloco))
+        self.tableWidget.setCellWidget(idx, 4, self.createLabel(subfase))
+        self.tableWidget.setCellWidget(idx, 5, self.createLabel(str(atividade_id)))
+        self.tableWidget.setCellWidget(idx, 6, self.createLabel(usuario))
+        self.tableWidget.setCellWidget(idx, 7, self.createLabel(str(prioridade)))
         self.tableWidget.setItem(idx, 8, self.createNotEditableItem(dump))
         optionColumn = 1
         self.tableWidget.setCellWidget(

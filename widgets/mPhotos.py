@@ -86,7 +86,7 @@ class MPhotos(MDialog):
             idx = self.tableWidget.rowCount()
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(primaryKey))
-        self.tableWidget.setCellWidget(idx, 2, self.createLabelV2(descricao, idx, 2))
+        self.tableWidget.setCellWidget(idx, 2, self.createLabel(descricao))
         self.tableWidget.setItem(idx, 3, self.createNotEditableItem(data_imagem))
         self.tableWidget.setItem(idx, 4, self.createNotEditableItem(campo_nome))
         self.tableWidget.setItem(idx, 5, self.createNotEditableItem(dump))

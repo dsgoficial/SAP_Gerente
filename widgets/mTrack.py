@@ -70,7 +70,7 @@ class MTrack(MDialog):
             idx = self.tableWidget.rowCount()
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(primaryKey))
-        self.tableWidget.setCellWidget(idx, 2, self.createLabelV2(chefe_vtr, idx, 2))
+        self.tableWidget.setCellWidget(idx, 2, self.createLabel(chefe_vtr))
         self.tableWidget.setItem(idx, 3, self.createNotEditableItem(dia))
         self.tableWidget.setItem(idx, 4, self.createNotEditableItem(campo_nome))
         self.tableWidget.setItem(idx, 5, self.createNotEditableItem(placa_vtr))

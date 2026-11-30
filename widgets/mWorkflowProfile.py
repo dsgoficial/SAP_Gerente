@@ -38,18 +38,18 @@ class MWorkflowProfile(MDialog):
             idx = self.tableWidget.rowCount()
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(profileId))
-        lotCombo = self.createComboboxV2(idx, 1, self.getLots(), loteId)
+        lotCombo = self.createCombobox(idx, 1, self.getLots(), loteId)
         self.tableWidget.setCellWidget(idx, 1, lotCombo )
         subphases = [ s for s in self.getSubphases() if s['data']['lote_id'] == loteId ]
         subphases.sort(key=lambda item: int(item['value']), reverse=True) 
-        subphaseCombo = self.createComboboxV2(
+        subphaseCombo = self.createCombobox(
             idx, 
             2, 
             subphases, 
             subphaseId
         ) 
         self.tableWidget.setCellWidget(idx, 2, subphaseCombo)
-        workflowCombo = self.createComboboxV2(idx, 3, self.getWorkflows(), workflowId)
+        workflowCombo = self.createCombobox(idx, 3, self.getWorkflows(), workflowId)
         self.tableWidget.setCellWidget(idx, 3, workflowCombo)
         self.tableWidget.setCellWidget(idx, 4, self.createCheckBox(completion) )
 

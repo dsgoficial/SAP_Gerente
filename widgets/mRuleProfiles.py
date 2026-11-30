@@ -119,13 +119,13 @@ class MRuleProfiles(MDialog):
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(profileId))
         
 
-        self.tableWidget.setCellWidget(idx, 1, self.createComboboxV2(idx, 1, self.getLots(), lotId) )
+        self.tableWidget.setCellWidget(idx, 1, self.createCombobox(idx, 1, self.getLots(), lotId) )
 
         subphases = [ s for s in self.subphases if s['lote_id'] == lotId ]
         subphases.sort(key=lambda item: int(item['subfase_id']), reverse=True) 
 
         wrapper = textwrap.TextWrapper(width=40)
-        self.tableWidget.setCellWidget(idx, 2, self.createComboboxV2(
+        self.tableWidget.setCellWidget(idx, 2, self.createCombobox(
                 idx, 
                 2, 
                 [
@@ -139,7 +139,7 @@ class MRuleProfiles(MDialog):
             ) 
         )
 
-        self.tableWidget.setCellWidget(idx, 3, self.createComboboxV2(idx, 3, self.getRules(), layerRulesId) )
+        self.tableWidget.setCellWidget(idx, 3, self.createCombobox(idx, 3, self.getRules(), layerRulesId) )
 
 
 
