@@ -1,7 +1,13 @@
 # -*- coding: utf-8 -*-
 import os
+import logging
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
+
+logger = logging.getLogger(__name__)
+
+COL_LOGIN = 4
+COL_PERFIL = 5
 
 class MUsersPrivileges(MDialog):
     
@@ -10,10 +16,37 @@ class MUsersPrivileges(MDialog):
         self.tableWidget.setColumnHidden(0, True)
         self.groupData = {}
         self.sap = sap
+        self.ultimosLogin = {}
+        self.semPerfil = {}
         self.fetchData()
 
     def fetchData(self):
+        self.loadExtras()
         self.addRows( self.sap.getUsers() )
+
+    def loadExtras(self):
+        """Último login e situação do perfil. São informações de apoio: se o servidor falhar,
+        a tela continua funcionando só com as permissões."""
+        try:
+            self.ultimosLogin = {r['usuario_id']: r.get('data_login') for r in (self.sap.getUltimosLogin() or [])}
+        except Exception:
+            logger.warning('Falha ignorada em MUsersPrivileges.loadExtras (último login)', exc_info=True)
+            self.ultimosLogin = {}
+        try:
+            self.semPerfil = {r['usuario_id']: r.get('situacao') for r in (self.sap.getUsuariosSemPerfil() or [])}
+        except Exception:
+            logger.warning('Falha ignorada em MUsersPrivileges.loadExtras (sem perfil)', exc_info=True)
+            self.semPerfil = {}
+
+    @staticmethod
+    def formatLogin(value):
+        """Data do login no horário local, no formato aaaa-mm-dd hh:mm (que ordena como texto)."""
+        if not value:
+            return ''
+        dt = QtCore.QDateTime.fromString(str(value), QtCore.Qt.DateFormat.ISODate)
+        if not dt.isValid():
+            return str(value)
+        return dt.toLocalTime().toString('yyyy-MM-dd HH:mm')
 
     def getUiPath(self):
         return os.path.join(
@@ -42,7 +75,9 @@ class MUsersPrivileges(MDialog):
             userId, 
             userName,
             userIsAdmin,
-            userIsActive
+            userIsActive,
+            lastLogin='',
+            profileSituation=''
         ):
         idx = self.getRowIndex(userId)
         if idx < 0:
@@ -52,6 +87,8 @@ class MUsersPrivileges(MDialog):
         self.tableWidget.setItem(idx, 1, self.createNotEditableItem(userName))
         self.tableWidget.setCellWidget(idx, 2, self.createCheckBox(userIsAdmin))
         self.tableWidget.setCellWidget(idx, 3, self.createCheckBox(userIsActive))
+        self.tableWidget.setItem(idx, COL_LOGIN, self.createNotEditableItem(lastLogin))
+        self.tableWidget.setItem(idx, COL_PERFIL, self.createNotEditableItem(profileSituation))
 
     def addRows(self, users):
         self.clearAllItems()
@@ -66,7 +103,9 @@ class MUsersPrivileges(MDialog):
                     userData['uuid'],
                     '{} {}'.format(userData['tipo_posto_grad'], userData['nome_guerra']),
                     userData['administrador'],
-                    userData['ativo']
+                    userData['ativo'],
+                    self.formatLogin(self.ultimosLogin.get(userData.get('id'))),
+                    self.semPerfil.get(userData.get('id'), 'Completo')
                 )
         finally:
             self.tableWidget.setSortingEnabled(True)
@@ -82,10 +121,19 @@ class MUsersPrivileges(MDialog):
         return cell.layout().itemAt(0).widget().isChecked()
 
     def hasExtraFilters(self):
-        return self.hideInactiveCb.isChecked()
+        return self.hideInactiveCb.isChecked() or self.semPerfilCb.isChecked()
 
     def rowPassesExtraFilters(self, rowIdx):
-        return not self.hideInactiveCb.isChecked() or self.isRowActive(rowIdx)
+        if self.hideInactiveCb.isChecked() and not self.isRowActive(rowIdx):
+            return False
+        if self.semPerfilCb.isChecked():
+            item = self.tableWidget.item(rowIdx, COL_PERFIL)
+            return item is not None and item.text() != 'Completo'
+        return True
+
+    @QtCore.pyqtSlot(bool)
+    def on_semPerfilCb_toggled(self, checked):
+        self.applyFilters()
 
     @QtCore.pyqtSlot(bool)
     def on_hideInactiveCb_toggled(self, checked):

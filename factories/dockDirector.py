@@ -94,6 +94,9 @@ from SAP_Gerente.widgets.deleteUTWithoutActivity  import DeleteUTWithoutActivity
 from SAP_Gerente.widgets.deleteLoteWithoutProduct  import DeleteLoteWithoutProduct
 from SAP_Gerente.widgets.relatorioAtividades import RelatorioAtividades
 from SAP_Gerente.widgets.relatorioGeral import RelatorioGeral
+from SAP_Gerente.widgets.mSituacaoLote import MSituacaoLote
+from SAP_Gerente.widgets.mResumoProducao import MResumoProducao
+from SAP_Gerente.widgets.limparLogsServidor import LimparLogsServidor
 from SAP_Gerente.widgets.exportarProducaoDetalhada import ExportarProducaoDetalhada
 from SAP_Gerente.widgets.exportarProdutosGeoJson import ExportarProdutosGeoJson
 from SAP_Gerente.widgets.statusOperadores import StatusOperadores
@@ -135,6 +138,14 @@ class DockDirector:
                 {
                     "name" : 'Relatório Geral',
                     "widget" : lambda: RelatorioGeral(controller, sap)
+                },
+                {
+                    "name" : 'Situação do Lote',
+                    "widget" : lambda: MSituacaoLote(controller, qgis, sap)
+                },
+                {
+                    "name" : 'Resumo de Produção',
+                    "widget" : lambda: MResumoProducao(controller, qgis, sap)
                 },
                 {
                     "name" : 'Status dos Operadores',
@@ -636,6 +647,10 @@ class DockDirector:
             {
                 "name" : 'Deletar Lote sem Produto',
                 "widget" : lambda: DeleteLoteWithoutProduct(controller)
+            },
+            {
+                "name" : 'Limpar Logs do Servidor',
+                "widget" : lambda: LimparLogsServidor(controller, sap)
             }
         ]:
             dockSapBuilder.addDangerZoneWidget(functionWidget['name'], functionWidget['widget'])

@@ -173,3 +173,21 @@ class SapOutrasApi(object):
         if response:
             return response.json().get('dados', [])
         return []
+
+    def getUltimosLogin(self):
+        return self._apiGet('acompanhamento/ultimos_login')
+
+    def getUsuariosSemPerfil(self):
+        return self._apiGet('acompanhamento/usuarios_sem_perfil')
+
+    def getResumoFeicao(self, loteId=None, dataInicio=None, dataFim=None):
+        return self._apiGetQuery('microcontrole/feicao/resumo', lote_id=loteId, data_inicio=dataInicio, data_fim=dataFim)
+
+    def getAproveitamentoTela(self, usuarioId, dataInicio=None, dataFim=None):
+        return self._apiGetQuery('microcontrole/tela/aproveitamento', usuario_id=usuarioId, data_inicio=dataInicio, data_fim=dataFim)
+
+    def deleteLogsAntigos(self):
+        response = self.httpDelete(url="{0}/perigo/log".format(self.getServer()))
+        if response:
+            return response.json()['message']
+        return None

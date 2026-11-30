@@ -160,3 +160,9 @@ class SapMetadadosApi(object):
 
     def getMetadadoTipoPalavraChave(self):
         return self._apiGet('metadados/tipo_palavra_chave')
+
+    def updatePalavraChaveProduto(self, data):
+        return self._apiUpdate('metadados/palavra_chave_produto', 'palavras_chave_produto', data)
+
+    def updateResponsavelFaseProduto(self, data):
+        return self._apiUpdate('metadados/responsavel_fase_produto', 'responsavel_fase_produto', data)

@@ -354,3 +354,6 @@ class SapEstruturaApi(object):
 
     def deleteProducts(self, productsIds):
         return self._apiDelete('projeto/produto', 'produto_ids', productsIds)
+
+    def getSituacaoSubfasesLote(self, loteId):
+        return self._apiGet('projeto/lote/{0}/subfases'.format(int(loteId)))

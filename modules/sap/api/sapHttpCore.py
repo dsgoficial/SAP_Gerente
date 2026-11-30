@@ -3,6 +3,7 @@
 _apiGet/_apiCreate/_apiUpdate/_apiDelete usados pelos mixins por dominio."""
 import json
 import requests
+from urllib.parse import urlencode
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 import logging
@@ -204,6 +205,11 @@ class SapHttpCore(object):
         if response:
             return response.json()['dados']
         return []
+
+    def _apiGetQuery(self, endpoint, **params):
+        """GET com parametros de consulta; os vazios (None ou '') sao omitidos."""
+        query = urlencode({k: v for k, v in params.items() if v not in (None, '')})
+        return self._apiGet(endpoint + ('?' + query if query else ''))
 
     def _apiCreate(self, endpoint, key, data, timeout=TIMEOUT):
         response = self.httpPostJson(

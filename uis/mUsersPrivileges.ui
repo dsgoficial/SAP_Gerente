@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>722</width>
+    <width>900</width>
     <height>396</height>
    </rect>
   </property>
@@ -43,6 +43,16 @@
        <string>Ativo</string>
       </property>
      </column>
+     <column>
+      <property name="text">
+       <string>Último login</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Perfil</string>
+      </property>
+     </column>
     </widget>
    </item>
    <item row="2" column="0">
@@ -54,6 +64,13 @@
        </property>
        <property name="checked">
         <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QCheckBox" name="semPerfilCb">
+       <property name="text">
+        <string>Só usuários sem perfil</string>
        </property>
       </widget>
      </item>

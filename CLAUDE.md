@@ -86,7 +86,7 @@ set QT_QPA_PLATFORM=offscreen
 "C:\Program Files\QGIS 4.2.0\bin\python-qgis.bat" tests/golden_sap.py         # cliente REST (356 métodos)
 ```
 
-Os `golden_*.py` são testes de "retrato": abrem as telas com um SAP simulado e comparam com o retrato em `tests/golden/*.json`. Ao mudar uma tela de propósito, rode com `--record` depois de revisar as diferenças. Há ainda `test_edicao_metadado.py` e `test_fila_grupo.py` (fluxos de tela com SAP simulado).
+Os `golden_*.py` são testes de "retrato": abrem as telas com um SAP simulado e comparam com o retrato em `tests/golden/*.json`. Ao mudar uma tela de propósito, rode com `--record` depois de revisar as diferenças. Há ainda `test_edicao_metadado.py` `test_fila_grupo.py` e `test_novas_rotas.py` (Situação do Lote, Resumo de Produção, último login/perfil em Permissões, edição de palavra-chave/responsável e limpeza de logs; fluxos de tela com SAP simulado).
 
 ## Comandos Úteis
 

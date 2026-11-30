@@ -18,6 +18,7 @@ class MPalavraChave(MLoteComboDialog):
         self.sap = sap
         self.tipos = []
         self.registros = []
+        self.editandoId = None
         self.setWindowTitle('Palavras-chave do Produto (por produto)')
         self.setMinimumWidth(640)
         self._loadAux()
@@ -67,6 +68,7 @@ class MPalavraChave(MLoteComboDialog):
         self.tabela.setColumnHidden(0, True)
         self.tabela.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabela.doubleClicked.connect(lambda *args: self._editar())
         layout.addWidget(self.tabela)
 
         addForm = QtWidgets.QFormLayout()
@@ -81,9 +83,16 @@ class MPalavraChave(MLoteComboDialog):
         btnLayout = QtWidgets.QHBoxLayout()
         self.adicionarBtn = QtWidgets.QPushButton('Adicionar')
         self.adicionarBtn.clicked.connect(self._adicionar)
+        self.editarBtn = QtWidgets.QPushButton('Editar selecionado')
+        self.editarBtn.clicked.connect(self._editar)
+        self.cancelarEdicaoBtn = QtWidgets.QPushButton('Cancelar edição')
+        self.cancelarEdicaoBtn.clicked.connect(self._cancelarEdicao)
+        self.cancelarEdicaoBtn.setVisible(False)
         self.removerBtn = QtWidgets.QPushButton('Remover selecionado')
         self.removerBtn.clicked.connect(self._remover)
         btnLayout.addWidget(self.adicionarBtn)
+        btnLayout.addWidget(self.editarBtn)
+        btnLayout.addWidget(self.cancelarEdicaoBtn)
         btnLayout.addWidget(self.removerBtn)
         btnLayout.addStretch()
         self.fecharBtn = QtWidgets.QPushButton('Fechar')
@@ -122,14 +131,61 @@ class MPalavraChave(MLoteComboDialog):
             return
         campos = {'nome': nome, 'tipo_palavra_chave_id': tipoId, 'produto_id': alvoId}
         try:
-            message = self.sap.criaPalavraChaveProduto([campos])
+            if self.editandoId is not None:
+                campos['id'] = self.editandoId
+                message = self.sap.updatePalavraChaveProduto([campos])
+            else:
+                message = self.sap.criaPalavraChaveProduto([campos])
             if message:
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
-            self.nomeLe.clear()
+            self._limparFormulario()
+            self._sairEdicao()
             self._fetch()
         except Exception as e:
             logger.exception('Falha em MPalavraChave._adicionar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
+
+    def _limparFormulario(self):
+        self.nomeLe.clear()
+
+    def _editar(self):
+        row = self.tabela.currentRow()
+        if row < 0:
+            QtWidgets.QMessageBox.warning(self, 'Aviso', 'Selecione uma palavra-chave na tabela.')
+            return
+        item = self.tabela.item(row, 0)
+        if not item or not item.text():
+            return
+        registroId = int(item.text())
+        registro = next((r for r in self.registros if r.get('id') == registroId), None)
+        if registro is None:
+            return
+        self.nomeLe.setText(registro.get('nome') or '')
+        idx = self.tipoCombo.findData(registro.get('tipo_palavra_chave_id'))
+        if idx >= 0:
+            self.tipoCombo.setCurrentIndex(idx)
+        self._entrarEdicao(registroId)
+
+    def _entrarEdicao(self, registroId):
+        self.editandoId = registroId
+        self.adicionarBtn.setText('Salvar alterações')
+        self.cancelarEdicaoBtn.setVisible(True)
+        self._travarSelecao(True)
+
+    def _sairEdicao(self):
+        self.editandoId = None
+        self.adicionarBtn.setText('Adicionar')
+        self.cancelarEdicaoBtn.setVisible(False)
+        self._travarSelecao(False)
+
+    def _cancelarEdicao(self):
+        self._limparFormulario()
+        self._sairEdicao()
+
+    def _travarSelecao(self, travar):
+        # Durante a edição o alvo não pode mudar: o registro pertence ao alvo exibido.
+        for w in (self.loteCombo, self.showFinishedCheckBox, self.alvoCombo, self.editarBtn, self.removerBtn):
+            w.setEnabled(not travar)
 
     def _remover(self):
         row = self.tabela.currentRow()

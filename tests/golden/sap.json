@@ -69,6 +69,30 @@
    }
   ]
  },
+ "_apiGetQuery": {
+  "assinatura": "(self, endpoint, **params)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/x",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
  "_apiUpdate": {
   "assinatura": "(self, endpoint, key, data, timeout=120)",
   "requisicoes": [
@@ -2435,6 +2459,23 @@
   ],
   "retorno": "ok"
  },
+ "deleteLogsAntigos": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/perigo/log",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
  "deleteLoteWithoutProduct": {
   "assinatura": "(self)",
   "requisicoes": [
@@ -3369,6 +3410,30 @@
    [
     "get",
     "https://srv/api/gerencia/alteracao_fluxo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAproveitamentoTela": {
+  "assinatura": "(self, usuarioId, dataInicio=None, dataFim=None)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/microcontrole/tela/aproveitamento?usuario_id=1",
     null,
     [
      [
@@ -5159,6 +5224,30 @@
    }
   ]
  },
+ "getResumoFeicao": {
+  "assinatura": "(self, loteId=None, dataInicio=None, dataFim=None)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/microcontrole/feicao/resumo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
  "getResumoUsuario": {
   "assinatura": "(self)",
   "requisicoes": [
@@ -5338,6 +5427,30 @@
    [
     "get",
     "https://srv/api/projeto/tipo_exibicao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getSituacaoSubfasesLote": {
+  "assinatura": "(self, loteId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/lote/1/subfases",
     null,
     [
      [
@@ -5625,6 +5738,30 @@
    }
   ]
  },
+ "getUltimosLogin": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/acompanhamento/ultimos_login",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
  "getUserBlocks": {
   "assinatura": "(self)",
   "requisicoes": [
@@ -5703,6 +5840,30 @@
    [
     "get",
     "https://srv/api/usuarios/servico_autenticacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getUsuariosSemPerfil": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/acompanhamento/usuarios_sem_perfil",
     null,
     [
      [
@@ -6911,6 +7072,27 @@
   ],
   "retorno": "ok"
  },
+ "updatePalavraChaveProduto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/palavra_chave_produto",
+    "{\"palavras_chave_produto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
  "updatePlugins": {
   "assinatura": "(self, data)",
   "requisicoes": [
@@ -7128,6 +7310,27 @@
     "put",
     "https://srv/api/gerencia/plugin_path",
     "{\"plugin_path\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateResponsavelFaseProduto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/responsavel_fase_produto",
+    "{\"responsavel_fase_produto\": [{\"k\": 1}]}",
     [
      [
       "authorization",
