@@ -24,6 +24,9 @@ logger = logging.getLogger('golden')
 
 def bootstrap(timeout=120):
     """Prepara o ambiente: pacote falso do plugin, QApplication e diálogos modais neutros."""
+    faulthandler.enable()
+    # PyQt6 aborta o processo se um slot lança exceção; registra em vez de abortar.
+    sys.excepthook = lambda tipo, valor, tb: EVENTOS.append(['excecao_em_slot', tipo.__name__, str(valor)[:120]])
     faulthandler.dump_traceback_later(timeout, exit=True)
     logging.basicConfig(level=logging.DEBUG if '--debug' in sys.argv else logging.WARNING)
     if PLUGINS not in sys.path:

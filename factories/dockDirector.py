@@ -45,7 +45,7 @@ from SAP_Gerente.widgets.associateUserToBlocks import AssociateUserToBlocks
 from SAP_Gerente.widgets.associateUserToProfiles import AssociateUserToProfiles
 from SAP_Gerente.widgets.mStyleGroups import MStyleGroups
 from SAP_Gerente.widgets.mMenu  import MMenu
-from SAP_Gerente.widgets.mMenuProfile  import MMenuProfile
+from SAP_Gerente.widgets.profileTables import MMenuProfile
 from SAP_Gerente.widgets.mInputGroup  import MInputGroup
 from SAP_Gerente.widgets.mInsumos  import MInsumos
 from SAP_Gerente.widgets.insumosPorUT  import InsumosPorUT
@@ -70,9 +70,9 @@ from SAP_Gerente.widgets.mShortcut  import MShortcut
 from SAP_Gerente.widgets.mLineage  import MLineage
 from SAP_Gerente.widgets.mProblemActivity  import MProblemActivity
 from SAP_Gerente.widgets.mThemes  import MThemes
-from SAP_Gerente.widgets.mThemesProfile import MThemesProfile
+from SAP_Gerente.widgets.profileTables import MThemesProfile
 from SAP_Gerente.widgets.mHiddenColumns import MHiddenColumns
-from SAP_Gerente.widgets.mHiddenColumnsProfile import MHiddenColumnsProfile
+from SAP_Gerente.widgets.profileTables import MHiddenColumnsProfile
 from SAP_Gerente.widgets.reshapeUT import ReshapeUT
 from SAP_Gerente.widgets.cutUT import CutUT
 from SAP_Gerente.widgets.mergeUT import MergeUT

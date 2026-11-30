@@ -1,0 +1,2857 @@
+{
+ "MHiddenColumnsProfile/abrir": {
+  "abrir": {
+   "classe": "MHiddenColumnsProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Colunas Ocultas",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Colunas Ocultas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"colunas_ocultas_id\": 1, \"colunas_ocultas\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"colunas_ocultas_id\": 2, \"colunas_ocultas\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"colunas_ocultas_id\": 3, \"colunas_ocultas\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "colunas_ocultas_id": 1,
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Colunas Ocultas"
+ },
+ "MHiddenColumnsProfile/adicionar": {
+  "abrir": {
+   "classe": "MHiddenColumnsProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Colunas Ocultas",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Colunas Ocultas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"colunas_ocultas_id\": 1, \"colunas_ocultas\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"colunas_ocultas_id\": 2, \"colunas_ocultas\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"colunas_ocultas_id\": 3, \"colunas_ocultas\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "colunas_ocultas_id": 1,
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10
+  },
+  "dialogo": {
+   "classe": "AddHiddenColumnsProfileForm",
+   "controles": {
+    "columnSetsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Item1",
+       1
+      ],
+      [
+       "Item2",
+       2
+      ],
+      [
+       "Item3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Colunas Ocultas:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "pai": "MHiddenColumnsProfile",
+   "selected": null,
+   "titulo": "Adicionar Perfil de Colunas Ocultas"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Colunas Ocultas"
+ },
+ "MHiddenColumnsProfile/buscar": {
+  "abrir": {
+   "classe": "MHiddenColumnsProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Colunas Ocultas",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Colunas Ocultas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"colunas_ocultas_id\": 1, \"colunas_ocultas\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"colunas_ocultas_id\": 2, \"colunas_ocultas\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"colunas_ocultas_id\": 3, \"colunas_ocultas\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "colunas_ocultas_id": 1,
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "ocultas": [
+   true,
+   true,
+   true
+  ],
+  "titulo": "Configurar Perfis de Colunas Ocultas"
+ },
+ "MHiddenColumnsProfile/copiar": {
+  "erro": "AttributeError: 'MHiddenColumnsProfile' object has no attribute 'copyBtn'"
+ },
+ "MHiddenColumnsProfile/copiar_sem_selecao": {
+  "erro": "AttributeError: 'MHiddenColumnsProfile' object has no attribute 'copyBtn'"
+ },
+ "MHiddenColumnsProfile/finalizados": {
+  "abrir": {
+   "classe": "MHiddenColumnsProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Colunas Ocultas",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Colunas Ocultas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"colunas_ocultas_id\": 1, \"colunas_ocultas\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"colunas_ocultas_id\": 2, \"colunas_ocultas\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"colunas_ocultas_id\": 3, \"colunas_ocultas\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "colunas_ocultas_id": 1,
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Colunas Ocultas"
+ },
+ "MHiddenColumnsProfile/remover": {
+  "abrir": {
+   "classe": "MHiddenColumnsProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Colunas Ocultas",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Colunas Ocultas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"colunas_ocultas_id\": 1, \"colunas_ocultas\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"colunas_ocultas_id\": 2, \"colunas_ocultas\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"colunas_ocultas_id\": 3, \"colunas_ocultas\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "colunas_ocultas_id": 1,
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "deleteHiddenColumnsProfile",
+     [
+      [
+       1
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "linhas_apos": 2,
+  "titulo": "Configurar Perfis de Colunas Ocultas"
+ },
+ "MHiddenColumnsProfile/salvar": {
+  "abrir": {
+   "classe": "MHiddenColumnsProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Colunas Ocultas",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Colunas Ocultas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"colunas_ocultas_id\": 1, \"colunas_ocultas\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"colunas_ocultas_id\": 2, \"colunas_ocultas\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"colunas_ocultas_id\": 3, \"colunas_ocultas\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "colunas_ocultas_id": 1,
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "updateHiddenColumnsProfile",
+     [
+      [
+       {
+        "colunas_ocultas_id": 1,
+        "id": 1,
+        "lote_id": 1,
+        "subfase_id": 10
+       },
+       {
+        "colunas_ocultas_id": 2,
+        "id": 2,
+        "lote_id": 2,
+        "subfase_id": 20
+       },
+       {
+        "colunas_ocultas_id": 3,
+        "id": 3,
+        "lote_id": 3,
+        "subfase_id": 30
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Colunas Ocultas"
+ },
+ "MHiddenColumnsProfile/salvar_editado": {
+  "abrir": {
+   "classe": "MHiddenColumnsProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Colunas Ocultas",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Colunas Ocultas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"colunas_ocultas_id\": 1, \"colunas_ocultas\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"colunas_ocultas_id\": 2, \"colunas_ocultas\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"colunas_ocultas_id\": 3, \"colunas_ocultas\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "colunas_ocultas_id": 1,
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "updateHiddenColumnsProfile",
+     [
+      [
+       {
+        "colunas_ocultas_id": 2,
+        "id": 1,
+        "lote_id": 1,
+        "subfase_id": 10
+       },
+       {
+        "colunas_ocultas_id": 2,
+        "id": 2,
+        "lote_id": 2,
+        "subfase_id": 20
+       },
+       {
+        "colunas_ocultas_id": 3,
+        "id": 3,
+        "lote_id": 3,
+        "subfase_id": 30
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Colunas Ocultas"
+ },
+ "MMenuProfile/abrir": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/adicionar": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "dialogo": {
+   "classe": "AddMenuProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Menu:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "menusCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Item1",
+       1
+      ],
+      [
+       "Item2",
+       2
+      ],
+      [
+       "Item3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "revCkb": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Revisão",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "pai": "MMenuProfile",
+   "selected": null,
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/buscar": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "ocultas": [
+   true,
+   true
+  ],
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/copiar": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "dialogo": {
+   "classe": "AddMenuProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "pai": "MMenuProfile",
+   "selected": [
+    {
+     "id": 1,
+     "lote_id": 1,
+     "menu_id": 1,
+     "menu_revisao": true,
+     "subfase_id": 10
+    },
+    {
+     "id": 2,
+     "lote_id": 2,
+     "menu_id": 2,
+     "menu_revisao": false,
+     "subfase_id": 20
+    }
+   ],
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/copiar_sem_selecao": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "Selecione as linhas!"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/finalizados": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "celulas_apos": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ],
+   [
+    "3",
+    "combo:",
+    "combo:S30",
+    "combo:Item3",
+    "check:True",
+    "3"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/remover": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "deleteMenuProfiles",
+     [
+      [
+       1
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "linhas_apos": 1,
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/salvar": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "updateMenuProfiles",
+     [
+      [
+       {
+        "id": 1,
+        "lote_id": 1,
+        "menu_id": 1,
+        "menu_revisao": true,
+        "subfase_id": 10
+       },
+       {
+        "id": 2,
+        "lote_id": 2,
+        "menu_id": 2,
+        "menu_revisao": false,
+        "subfase_id": 20
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MMenuProfile/salvar_editado": {
+  "abrir": {
+   "classe": "MMenuProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "showFinishedCheckBox": {
+     "habilitado": true,
+     "marcado": false,
+     "texto": "Exibir lotes finalizados/abandonados",
+     "tipo": "QCheckBox",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Menu",
+      "Revisão",
+      "Menu Id"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Menu"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "check:True",
+    "1"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "check:False",
+    "2"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "menu_id": 1,
+   "menu_revisao": true,
+   "subfase_id": 10
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "updateMenuProfiles",
+     [
+      [
+       {
+        "id": 1,
+        "lote_id": 1,
+        "menu_id": 2,
+        "menu_revisao": false,
+        "subfase_id": 10
+       },
+       {
+        "id": 2,
+        "lote_id": 2,
+        "menu_id": 2,
+        "menu_revisao": false,
+        "subfase_id": 20
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Menu"
+ },
+ "MThemesProfile/abrir": {
+  "abrir": {
+   "classe": "MThemesProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Tema",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Temas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tema_id\": 1, \"tema\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tema_id\": 2, \"tema\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"tema_id\": 3, \"tema\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10,
+   "tema_id": 1
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Temas"
+ },
+ "MThemesProfile/adicionar": {
+  "abrir": {
+   "classe": "MThemesProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Tema",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Temas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tema_id\": 1, \"tema\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tema_id\": 2, \"tema\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"tema_id\": 3, \"tema\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10,
+   "tema_id": 1
+  },
+  "dialogo": {
+   "classe": "AddThemesProfileForm",
+   "controles": {
+    "label_2": {
+     "habilitado": true,
+     "texto": "Tema:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "themesCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Item1",
+       1
+      ],
+      [
+       "Item2",
+       2
+      ],
+      [
+       "Item3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "pai": "MThemesProfile",
+   "selected": null,
+   "titulo": "Adicionar Perfil Tema"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Temas"
+ },
+ "MThemesProfile/buscar": {
+  "abrir": {
+   "classe": "MThemesProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Tema",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Temas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tema_id\": 1, \"tema\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tema_id\": 2, \"tema\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"tema_id\": 3, \"tema\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10,
+   "tema_id": 1
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "ocultas": [
+   true,
+   true,
+   true
+  ],
+  "titulo": "Configurar Perfis de Temas"
+ },
+ "MThemesProfile/copiar": {
+  "erro": "AttributeError: 'MThemesProfile' object has no attribute 'copyBtn'"
+ },
+ "MThemesProfile/copiar_sem_selecao": {
+  "erro": "AttributeError: 'MThemesProfile' object has no attribute 'copyBtn'"
+ },
+ "MThemesProfile/finalizados": {
+  "abrir": {
+   "classe": "MThemesProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Tema",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Temas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tema_id\": 1, \"tema\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tema_id\": 2, \"tema\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"tema_id\": 3, \"tema\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10,
+   "tema_id": 1
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Temas"
+ },
+ "MThemesProfile/remover": {
+  "abrir": {
+   "classe": "MThemesProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Tema",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Temas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tema_id\": 1, \"tema\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tema_id\": 2, \"tema\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"tema_id\": 3, \"tema\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10,
+   "tema_id": 1
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "deleteThemesProfile",
+     [
+      [
+       1
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "linhas_apos": 2,
+  "titulo": "Configurar Perfis de Temas"
+ },
+ "MThemesProfile/salvar": {
+  "abrir": {
+   "classe": "MThemesProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Tema",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Temas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tema_id\": 1, \"tema\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tema_id\": 2, \"tema\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"tema_id\": 3, \"tema\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10,
+   "tema_id": 1
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "updateThemesProfile",
+     [
+      [
+       {
+        "id": 1,
+        "lote_id": 1,
+        "subfase_id": 10,
+        "tema_id": 1
+       },
+       {
+        "id": 2,
+        "lote_id": 2,
+        "subfase_id": 20,
+        "tema_id": 2
+       },
+       {
+        "id": 3,
+        "lote_id": 3,
+        "subfase_id": 30,
+        "tema_id": 3
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Temas"
+ },
+ "MThemesProfile/salvar_editado": {
+  "abrir": {
+   "classe": "MThemesProfile",
+   "controles": {
+    "addBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "clearSelectionBtn": {
+     "habilitado": true,
+     "texto": "Limpar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "delBtn": {
+     "habilitado": true,
+     "texto": "Deletar Selecionados",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Atualizar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Lote",
+      "Subfase",
+      "Tema",
+      "DUMP"
+     ],
+     "habilitado": true,
+     "linhas": 3,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Temas"
+  },
+  "busca": [
+   0,
+   1
+  ],
+  "celulas": [
+   [
+    "1",
+    "combo:Lote1",
+    "combo:S10",
+    "combo:Item1",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tema_id\": 1, \"tema\": \"Item1\"}"
+   ],
+   [
+    "2",
+    "combo:Lote2",
+    "combo:S20",
+    "combo:Item2",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tema_id\": 2, \"tema\": \"Item2\"}"
+   ],
+   [
+    "3",
+    "combo:Lote3",
+    "combo:S30",
+    "combo:Item3",
+    "{\"id\": 3, \"lote_id\": 3, \"subfase_id\": 30, \"tema_id\": 3, \"tema\": \"Item3\"}"
+   ]
+  ],
+  "dados_linha0": {
+   "id": 1,
+   "lote_id": 1,
+   "subfase_id": 10,
+   "tema_id": 1
+  },
+  "evento": {
+   "chamadas": [
+    [
+     "updateThemesProfile",
+     [
+      [
+       {
+        "id": 1,
+        "lote_id": 1,
+        "subfase_id": 10,
+        "tema_id": 2
+       },
+       {
+        "id": 2,
+        "lote_id": 2,
+        "subfase_id": 20,
+        "tema_id": 2
+       },
+       {
+        "id": 3,
+        "lote_id": 3,
+        "subfase_id": 30,
+        "tema_id": 3
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Temas"
+ }
+}
