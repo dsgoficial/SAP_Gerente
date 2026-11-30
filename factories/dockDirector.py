@@ -62,9 +62,9 @@ from SAP_Gerente.widgets.mProductionData  import MProductionData
 from SAP_Gerente.widgets.associateBlockInputs  import AssociateBlockInputs
 from SAP_Gerente.widgets.revokeUserPrivileges  import RevokeUserPrivileges
 from SAP_Gerente.widgets.setQgisVersion  import SetQgisVersion
-from SAP_Gerente.widgets.mProfileFinalization  import MProfileFinalization
+from SAP_Gerente.widgets.profileManagers import MProfileFinalization
 from SAP_Gerente.widgets.mAlias  import MAlias
-from SAP_Gerente.widgets.mAliasProfile  import MAliasProfile
+from SAP_Gerente.widgets.profileManagers import MAliasProfile
 from SAP_Gerente.widgets.mPlugin  import MPlugin
 from SAP_Gerente.widgets.mShortcut  import MShortcut
 from SAP_Gerente.widgets.mLineage  import MLineage
@@ -81,11 +81,11 @@ from SAP_Gerente.widgets.endSAPLocal import EndSAPLocal
 from SAP_Gerente.widgets.mChangeReport import MChangeReport
 from SAP_Gerente.widgets.resetPropertiesUT import ResetPropertiesUT
 from SAP_Gerente.widgets.setRepositoryPluginURL import SetRepositoryPluginURL
-from SAP_Gerente.widgets.mProfileDifficulty import MProfileDifficulty
+from SAP_Gerente.widgets.profileManagers import MProfileDifficulty
 from SAP_Gerente.widgets.copySetupLot import CopySetupLot
 from SAP_Gerente.widgets.mWorkflow import MWorkflow
 from SAP_Gerente.widgets.mWorkflowProfile import MWorkflowProfile
-from SAP_Gerente.widgets.mProfileMonitoring import MProfileMonitoring
+from SAP_Gerente.widgets.profileManagers import MProfileMonitoring
 from SAP_Gerente.widgets.mFilaPrioritaria import MFilaPrioritaria
 from SAP_Gerente.widgets.mFilaPrioritariaGrupo import MFilaPrioritariaGrupo
 from SAP_Gerente.widgets.mPIT import MPIT

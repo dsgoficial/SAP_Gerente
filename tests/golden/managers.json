@@ -1,0 +1,3510 @@
+{
+ "MAliasProfile/abrir": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MAliasProfile/adicionar": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "AliasA",
+       1
+      ],
+      [
+       "AliasB",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MAliasProfile",
+   "selected": null,
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MAliasProfile/buscar": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "ocultas": [
+   true,
+   false
+  ],
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MAliasProfile/copiar": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddAliasProfileLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MAliasProfile",
+   "selected": [
+    {
+     "alias_id": 1,
+     "id": 1,
+     "lote_id": 1,
+     "subfase_id": 10
+    },
+    {
+     "alias_id": 2,
+     "id": 2,
+     "lote_id": 2,
+     "subfase_id": 20
+    }
+   ],
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MAliasProfile/copiar_sem_selecao": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "Selecione as linhas!"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MAliasProfile/editar": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddAliasProfile",
+   "controles": {
+    "aliasCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "AliasA",
+       1
+      ],
+      [
+       "AliasB",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Alias:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": true,
+   "pai": "MAliasProfile",
+   "selected": null,
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MAliasProfile/excluir": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [
+    [
+     "deleteAliasProfile",
+     [
+      [
+       2
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MAliasProfile/ordenar": {
+  "abrir": {
+   "classe": "MAliasProfile",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Alias",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Alias"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "celulas_ordenadas": [
+   [
+    "2",
+    "AliasB",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"alias_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "1",
+    "AliasA",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"alias_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Alias"
+ },
+ "MProfileDifficulty/abrir": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileDifficulty/adicionar": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MProfileDifficulty",
+   "selected": null,
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileDifficulty/buscar": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "ocultas": [
+   true,
+   false
+  ],
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileDifficulty/copiar": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileDifficultyLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MProfileDifficulty",
+   "selected": [
+    {
+     "id": 1,
+     "lote_id": 1,
+     "subfase_id": 10,
+     "tipo_perfil_dificuldade_id": 1,
+     "usuario_id": 1
+    },
+    {
+     "id": 2,
+     "lote_id": 2,
+     "subfase_id": 20,
+     "tipo_perfil_dificuldade_id": 2,
+     "usuario_id": 2
+    }
+   ],
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileDifficulty/copiar_sem_selecao": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "Selecione as linhas!"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileDifficulty/editar": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileDifficulty",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Perfil Dificuldade",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Usuário:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Facil",
+       1
+      ],
+      [
+       "Dificil",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "userCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Cap - Ana",
+       1
+      ],
+      [
+       "Ten - Bia",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": true,
+   "pai": "MProfileDifficulty",
+   "selected": null,
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileDifficulty/excluir": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [
+    [
+     "deleteProfileDifficulty",
+     [
+      [
+       2
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileDifficulty/ordenar": {
+  "abrir": {
+   "classe": "MProfileDifficulty",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Usuário",
+      "Tipo Perfil Dificuldade",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Dificuldade"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "celulas_ordenadas": [
+   [
+    "2",
+    "Ten - Bia",
+    "Dificil",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"usuario_id\": 2, \"tipo_perfil_dificuldade_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "1",
+    "Cap - Ana",
+    "Facil",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"usuario_id\": 1, \"tipo_perfil_dificuldade_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Dificuldade"
+ },
+ "MProfileFinalization/abrir": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileFinalization/adicionar": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MProfileFinalization",
+   "selected": null,
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileFinalization/buscar": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "ocultas": [
+   true,
+   false
+  ],
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileFinalization/copiar": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileFinalizationLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MProfileFinalization",
+   "selected": [
+    {
+     "descricao": "Desc1",
+     "id": 1,
+     "lote_id": 1,
+     "ordem": 10,
+     "subfase_id": 10
+    },
+    {
+     "descricao": "Desc2",
+     "id": 2,
+     "lote_id": 2,
+     "ordem": 20,
+     "subfase_id": 20
+    }
+   ],
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileFinalization/copiar_sem_selecao": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "Selecione as linhas!"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileFinalization/editar": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileFinalization",
+   "controles": {
+    "descriptionTe": {
+     "habilitado": true,
+     "tipo": "QTextEdit",
+     "visivel": true
+    },
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_3": {
+     "habilitado": true,
+     "texto": "Descrição:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Ordem:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "orderLe": {
+     "habilitado": true,
+     "texto": "10",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": true,
+   "pai": "MProfileFinalization",
+   "selected": null,
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileFinalization/excluir": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [
+    [
+     "deleteProfileFinalization",
+     [
+      [
+       2
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileFinalization/ordenar": {
+  "abrir": {
+   "classe": "MProfileFinalization",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Descrição",
+      "Ordem",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      5
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Finalização"
+  },
+  "busca": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "celulas": [
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "celulas_ordenadas": [
+   [
+    "2",
+    "Desc2",
+    "20",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"descricao\": \"Desc2\", \"ordem\": 20}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "1",
+    "Desc1",
+    "10",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"descricao\": \"Desc1\", \"ordem\": 10}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Finalização"
+ },
+ "MProfileMonitoring/abrir": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Monitoramento"
+ },
+ "MProfileMonitoring/adicionar": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": -1,
+     "itens": [],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MProfileMonitoring",
+   "selected": null,
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Monitoramento"
+ },
+ "MProfileMonitoring/buscar": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "ocultas": [
+   true,
+   false
+  ],
+  "titulo": "Configurar Perfis de Monitoramento"
+ },
+ "MProfileMonitoring/copiar": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileMonitoringLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "modo_edicao": false,
+   "pai": "MProfileMonitoring",
+   "selected": [
+    {
+     "id": 1,
+     "lote_id": 1,
+     "subfase_id": 10,
+     "tipo_monitoramento": "Tipo1",
+     "tipo_monitoramento_id": 1
+    },
+    {
+     "id": 2,
+     "lote_id": 2,
+     "subfase_id": 20,
+     "tipo_monitoramento": "Tipo2",
+     "tipo_monitoramento_id": 2
+    }
+   ],
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Monitoramento"
+ },
+ "MProfileMonitoring/copiar_sem_selecao": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "Selecione as linhas!"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Monitoramento"
+ },
+ "MProfileMonitoring/editar": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "dialogo": {
+   "classe": "AddProfileMonitoring",
+   "controles": {
+    "label": {
+     "habilitado": true,
+     "texto": "Subfase:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_2": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "label_4": {
+     "habilitado": true,
+     "texto": "Tipo monitoramento:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "profileCb": {
+     "habilitado": true,
+     "indice": 1,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Nome1",
+       1
+      ],
+      [
+       "Nome2",
+       2
+      ],
+      [
+       "Nome3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "saveBtn": {
+     "habilitado": true,
+     "texto": "Salvar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "subphaseCb": {
+     "habilitado": true,
+     "indice": 2,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "F1 - S11",
+       11
+      ],
+      [
+       "F1 - S10",
+       10
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    }
+   },
+   "modo_edicao": true,
+   "pai": "MProfileMonitoring",
+   "selected": null,
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Monitoramento"
+ },
+ "MProfileMonitoring/excluir": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [
+    [
+     "deleteMonitoringProfiles",
+     [
+      [
+       2
+      ]
+     ],
+     {}
+    ]
+   ],
+   "msgs": [
+    [
+     "msgbox",
+     "information",
+     "ok"
+    ]
+   ]
+  },
+  "titulo": "Configurar Perfis de Monitoramento"
+ },
+ "MProfileMonitoring/ordenar": {
+  "abrir": {
+   "classe": "MProfileMonitoring",
+   "controles": {
+    "addProfileBtn": {
+     "habilitado": true,
+     "texto": "Adicionar",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "copyBtn": {
+     "habilitado": true,
+     "texto": "Copiar Seleção",
+     "tipo": "QPushButton",
+     "visivel": true
+    },
+    "searchLe": {
+     "habilitado": true,
+     "texto": "",
+     "tipo": "QLineEdit",
+     "visivel": true
+    },
+    "tableWidget": {
+     "colunas": [
+      "Id",
+      "Tipo Monitoramento",
+      "Lote",
+      "Subfase",
+      "Dump",
+      "Opções"
+     ],
+     "habilitado": true,
+     "linhas": 2,
+     "ocultas": [
+      0,
+      4
+     ],
+     "tipo": "QTableWidget",
+     "visivel": true
+    }
+   },
+   "titulo": "Configurar Perfis de Monitoramento"
+  },
+  "busca": [
+   1,
+   2,
+   3
+  ],
+  "celulas": [
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "celulas_ordenadas": [
+   [
+    "2",
+    "Tipo2",
+    "L2",
+    "F2 - S20",
+    "{\"id\": 2, \"lote_id\": 2, \"subfase_id\": 20, \"tipo_monitoramento\": \"Tipo2\", \"tipo_monitoramento_id\": 2}",
+    "botao:Editar|botao:Deletar"
+   ],
+   [
+    "1",
+    "Tipo1",
+    "L1",
+    "F1 - S10",
+    "{\"id\": 1, \"lote_id\": 1, \"subfase_id\": 10, \"tipo_monitoramento\": \"Tipo1\", \"tipo_monitoramento_id\": 1}",
+    "botao:Editar|botao:Deletar"
+   ]
+  ],
+  "evento": {
+   "chamadas": [],
+   "msgs": []
+  },
+  "titulo": "Configurar Perfis de Monitoramento"
+ }
+}
