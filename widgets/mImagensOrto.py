@@ -15,6 +15,7 @@ class MImagensOrto(MMetadadoLoteAlvo):
         self.qgis = qgis
         self.sap = sap
         self.imagens = []
+        self.editandoId = None
         self.setWindowTitle('Imagens da Carta Ortoimagem (por lote ou produto)')
         self.setMinimumWidth(720)
         self._buildUi()
@@ -48,6 +49,7 @@ class MImagensOrto(MMetadadoLoteAlvo):
         self.tabela.setColumnHidden(0, True)
         self.tabela.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabela.doubleClicked.connect(lambda *args: self._editar())
         layout.addWidget(self.tabela)
 
         addForm = QtWidgets.QFormLayout()
@@ -76,9 +78,16 @@ class MImagensOrto(MMetadadoLoteAlvo):
         btnLayout = QtWidgets.QHBoxLayout()
         self.adicionarBtn = QtWidgets.QPushButton('Adicionar')
         self.adicionarBtn.clicked.connect(self._adicionar)
+        self.editarBtn = QtWidgets.QPushButton('Editar selecionada')
+        self.editarBtn.clicked.connect(self._editar)
+        self.cancelarEdicaoBtn = QtWidgets.QPushButton('Cancelar edição')
+        self.cancelarEdicaoBtn.clicked.connect(self._cancelarEdicao)
+        self.cancelarEdicaoBtn.setVisible(False)
         self.removerBtn = QtWidgets.QPushButton('Remover selecionado')
         self.removerBtn.clicked.connect(self._remover)
         btnLayout.addWidget(self.adicionarBtn)
+        btnLayout.addWidget(self.editarBtn)
+        btnLayout.addWidget(self.cancelarEdicaoBtn)
         btnLayout.addWidget(self.removerBtn)
         btnLayout.addStretch()
         self.fecharBtn = QtWidgets.QPushButton('Fechar')
@@ -125,15 +134,59 @@ class MImagensOrto(MMetadadoLoteAlvo):
         else:
             campos['lote_id'] = alvoId
         try:
-            message = self.sap.criaImagensCartaOrtoimagem([campos])
+            if self.editandoId is not None:
+                campos['id'] = self.editandoId
+                message = self.sap.atualizaImagensCartaOrtoimagem([campos])
+            else:
+                message = self.sap.criaImagensCartaOrtoimagem([campos])
             if message:
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
-            self.caminhoImagemLe.clear()
-            self.caminhoEstiloLe.clear()
-            self.epsgLe.setCurrentText('')
+            self._limparFormulario()
+            self._sairEdicao()
             self._loadImagens()
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
+
+    def _limparFormulario(self):
+        self.caminhoImagemLe.clear()
+        self.caminhoEstiloLe.clear()
+        self.epsgLe.setCurrentText('')
+
+    def _editar(self):
+        row = self.tabela.currentRow()
+        if row < 0:
+            QtWidgets.QMessageBox.warning(self, 'Aviso', 'Selecione uma imagem na tabela.')
+            return
+        item = self.tabela.item(row, 0)
+        if not item or not item.text():
+            return
+        imagemId = int(item.text())
+        imagem = next((i for i in self.imagens if i.get('id') == imagemId), None)
+        if imagem is None:
+            return
+        self.caminhoImagemLe.setText(imagem.get('caminho_imagem') or '')
+        self.caminhoEstiloLe.setText(imagem.get('caminho_estilo') or '')
+        self.epsgLe.setCurrentText(str(imagem.get('epsg') or ''))
+        self.editandoId = imagemId
+        self.adicionarBtn.setText('Salvar alterações')
+        self.cancelarEdicaoBtn.setVisible(True)
+        self._travarSelecao(True)
+
+    def _sairEdicao(self):
+        self.editandoId = None
+        self.adicionarBtn.setText('Adicionar')
+        self.cancelarEdicaoBtn.setVisible(False)
+        self._travarSelecao(False)
+
+    def _cancelarEdicao(self):
+        self._limparFormulario()
+        self._sairEdicao()
+
+    def _travarSelecao(self, travar):
+        # Durante a edição o alvo não pode mudar: o registro pertence ao alvo exibido.
+        for w in (self.loteCombo, self.showFinishedCheckBox, self.destinoCombo,
+                  self.alvoCombo, self.editarBtn, self.removerBtn):
+            w.setEnabled(not travar)
 
     def _procurarImagem(self):
         caminho, _ = QtWidgets.QFileDialog.getOpenFileName(

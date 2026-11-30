@@ -15,6 +15,7 @@ class MUsuarioMetadado(QtWidgets.QDialog):
         self.usuariosSap = []
         self.organizacoes = []
         self.registros = []
+        self.editandoId = None
         self.setWindowTitle('Usuários de Metadado')
         self.setMinimumWidth(640)
         self._loadAux()
@@ -39,6 +40,7 @@ class MUsuarioMetadado(QtWidgets.QDialog):
         self.tabela.setColumnHidden(0, True)
         self.tabela.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabela.doubleClicked.connect(lambda *args: self._editar())
         layout.addWidget(self.tabela)
 
         form = QtWidgets.QFormLayout()
@@ -59,9 +61,16 @@ class MUsuarioMetadado(QtWidgets.QDialog):
         btnLayout = QtWidgets.QHBoxLayout()
         self.adicionarBtn = QtWidgets.QPushButton('Adicionar')
         self.adicionarBtn.clicked.connect(self._adicionar)
+        self.editarBtn = QtWidgets.QPushButton('Editar selecionado')
+        self.editarBtn.clicked.connect(self._editar)
+        self.cancelarEdicaoBtn = QtWidgets.QPushButton('Cancelar edição')
+        self.cancelarEdicaoBtn.clicked.connect(self._cancelarEdicao)
+        self.cancelarEdicaoBtn.setVisible(False)
         self.removerBtn = QtWidgets.QPushButton('Remover selecionado')
         self.removerBtn.clicked.connect(self._remover)
         btnLayout.addWidget(self.adicionarBtn)
+        btnLayout.addWidget(self.editarBtn)
+        btnLayout.addWidget(self.cancelarEdicaoBtn)
         btnLayout.addWidget(self.removerBtn)
         btnLayout.addStretch()
         self.fecharBtn = QtWidgets.QPushButton('Fechar')
@@ -98,14 +107,59 @@ class MUsuarioMetadado(QtWidgets.QDialog):
             'organizacao_id': organizacaoId
         }]
         try:
-            message = self.sap.criaMetadadoUsuarios(data)
+            if self.editandoId is not None:
+                data[0]['id'] = self.editandoId
+                message = self.sap.atualizaMetadadoUsuarios(data)
+            else:
+                message = self.sap.criaMetadadoUsuarios(data)
             if message:
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
-            self.nomeLe.clear()
-            self.funcaoLe.clear()
+            self._limparFormulario()
+            self._sairEdicao()
             self._fetch()
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
+
+    def _limparFormulario(self):
+        self.nomeLe.clear()
+        self.funcaoLe.clear()
+
+    def _editar(self):
+        row = self.tabela.currentRow()
+        if row < 0:
+            QtWidgets.QMessageBox.warning(self, 'Aviso', 'Selecione um usuário na tabela.')
+            return
+        item = self.tabela.item(row, 0)
+        if not item or not item.text():
+            return
+        registroId = int(item.text())
+        registro = next((r for r in self.registros if r.get('id') == registroId), None)
+        if registro is None:
+            return
+        idxUsuario = self.usuarioSapCombo.findData(registro.get('usuario_sap_id'))
+        if idxUsuario >= 0:
+            self.usuarioSapCombo.setCurrentIndex(idxUsuario)
+        idxOrg = self.organizacaoCombo.findData(registro.get('organizacao_id'))
+        if idxOrg >= 0:
+            self.organizacaoCombo.setCurrentIndex(idxOrg)
+        self.nomeLe.setText(registro.get('nome') or '')
+        self.funcaoLe.setText(registro.get('funcao') or '')
+        self.editandoId = registroId
+        self.adicionarBtn.setText('Salvar alterações')
+        self.cancelarEdicaoBtn.setVisible(True)
+        self.editarBtn.setEnabled(False)
+        self.removerBtn.setEnabled(False)
+
+    def _sairEdicao(self):
+        self.editandoId = None
+        self.adicionarBtn.setText('Adicionar')
+        self.cancelarEdicaoBtn.setVisible(False)
+        self.editarBtn.setEnabled(True)
+        self.removerBtn.setEnabled(True)
+
+    def _cancelarEdicao(self):
+        self._limparFormulario()
+        self._sairEdicao()
 
     def _remover(self):
         row = self.tabela.currentRow()

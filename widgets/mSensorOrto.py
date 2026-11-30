@@ -23,6 +23,7 @@ class MSensorOrto(MMetadadoLoteAlvo):
         self.qgis = qgis
         self.sap = sap
         self.sensores = []
+        self.editandoId = None
         self.setWindowTitle('Sensores da Carta Ortoimagem (por lote ou produto)')
         self.setMinimumWidth(700)
         self._buildUi()
@@ -58,6 +59,7 @@ class MSensorOrto(MMetadadoLoteAlvo):
         self.tabela.setColumnHidden(0, True)
         self.tabela.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabela.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabela.doubleClicked.connect(lambda *args: self._editar())
         layout.addWidget(self.tabela)
 
         addForm = QtWidgets.QFormLayout()
@@ -89,9 +91,16 @@ class MSensorOrto(MMetadadoLoteAlvo):
         btnLayout = QtWidgets.QHBoxLayout()
         self.adicionarBtn = QtWidgets.QPushButton('Adicionar')
         self.adicionarBtn.clicked.connect(self._adicionar)
+        self.editarBtn = QtWidgets.QPushButton('Editar selecionado')
+        self.editarBtn.clicked.connect(self._editar)
+        self.cancelarEdicaoBtn = QtWidgets.QPushButton('Cancelar edição')
+        self.cancelarEdicaoBtn.clicked.connect(self._cancelarEdicao)
+        self.cancelarEdicaoBtn.setVisible(False)
         self.removerBtn = QtWidgets.QPushButton('Remover selecionado')
         self.removerBtn.clicked.connect(self._remover)
         btnLayout.addWidget(self.adicionarBtn)
+        btnLayout.addWidget(self.editarBtn)
+        btnLayout.addWidget(self.cancelarEdicaoBtn)
         btnLayout.addWidget(self.removerBtn)
         btnLayout.addStretch()
         self.fecharBtn = QtWidgets.QPushButton('Fechar')
@@ -142,18 +151,68 @@ class MSensorOrto(MMetadadoLoteAlvo):
         else:
             campos['lote_id'] = alvoId
         try:
-            message = self.sap.criaSensorCartaOrtoimagem([campos])
+            if self.editandoId is not None:
+                campos['id'] = self.editandoId
+                message = self.sap.atualizaSensorCartaOrtoimagem([campos])
+            else:
+                message = self.sap.criaSensorCartaOrtoimagem([campos])
             if message:
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
-            self.tipoLe.setCurrentText('')
-            self.plataformaLe.setCurrentText('')
-            self.nomeLe.setCurrentText('')
-            self.resolucaoLe.clear()
-            self.bandasLe.setCurrentText('')
-            self.nivelLe.setCurrentText('')
+            self._limparFormulario()
+            self._sairEdicao()
             self._loadSensores()
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
+
+    def _limparFormulario(self):
+        self.tipoLe.setCurrentText('')
+        self.plataformaLe.setCurrentText('')
+        self.nomeLe.setCurrentText('')
+        self.resolucaoLe.clear()
+        self.bandasLe.setCurrentText('')
+        self.nivelLe.setCurrentText('')
+
+    def _editar(self):
+        row = self.tabela.currentRow()
+        if row < 0:
+            QtWidgets.QMessageBox.warning(self, 'Aviso', 'Selecione um sensor na tabela.')
+            return
+        item = self.tabela.item(row, 0)
+        if not item or not item.text():
+            return
+        sensorId = int(item.text())
+        sensor = next((s for s in self.sensores if s.get('id') == sensorId), None)
+        if sensor is None:
+            return
+        self.tipoLe.setCurrentText(sensor.get('tipo') or '')
+        self.plataformaLe.setCurrentText(sensor.get('plataforma') or '')
+        self.nomeLe.setCurrentText(sensor.get('nome') or '')
+        self.resolucaoLe.setText(sensor.get('resolucao') or '')
+        self.bandasLe.setCurrentText(sensor.get('bandas') or '')
+        self.nivelLe.setCurrentText(sensor.get('nivel_produto') or '')
+        self._entrarEdicao(sensorId)
+
+    def _entrarEdicao(self, sensorId):
+        self.editandoId = sensorId
+        self.adicionarBtn.setText('Salvar alterações')
+        self.cancelarEdicaoBtn.setVisible(True)
+        self._travarSelecao(True)
+
+    def _sairEdicao(self):
+        self.editandoId = None
+        self.adicionarBtn.setText('Adicionar')
+        self.cancelarEdicaoBtn.setVisible(False)
+        self._travarSelecao(False)
+
+    def _cancelarEdicao(self):
+        self._limparFormulario()
+        self._sairEdicao()
+
+    def _travarSelecao(self, travar):
+        # Durante a edição o alvo não pode mudar: o registro pertence ao alvo exibido.
+        for w in (self.loteCombo, self.showFinishedCheckBox, self.destinoCombo,
+                  self.alvoCombo, self.editarBtn, self.removerBtn):
+            w.setEnabled(not travar)
 
     def _remover(self):
         row = self.tabela.currentRow()
