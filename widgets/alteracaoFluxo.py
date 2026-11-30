@@ -6,6 +6,9 @@ from SAP_Gerente.widgets.mDialog import MDialog
 from qgis.core import QgsGeometry
 from SAP_Gerente.modules.qgis.mapFunctions.createTemporaryLayer import CreateTemporaryLayer
 from SAP_Gerente.modules.qgis.factories.qgisApiSingleton import QgisApiSingleton
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class AlteracaoFluxo(MDialog):
@@ -57,6 +60,7 @@ class AlteracaoFluxo(MDialog):
             dt = datetime.fromisoformat(isoString.replace('Z', '+00:00'))
             return dt.strftime('%d/%m/%Y %H:%M')
         except Exception:
+            logger.warning('Falha ignorada em AlteracaoFluxo.formatDate', exc_info=True)
             return isoString
 
     def addRow(self, primaryKey, atividadeId, usuario, descricao, data, resolvido, geom, dump):

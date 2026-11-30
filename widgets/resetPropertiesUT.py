@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ResetPropertiesUT(QtWidgets.QDialog):
 
@@ -84,6 +87,7 @@ class ResetPropertiesUT(QtWidgets.QDialog):
             message and self.showInfo('Aviso', message)
             self.accept()
         except Exception as e:
+            logger.exception('Falha em ResetPropertiesUT.on_okBtn_clicked')
             self.showError('Aviso', str(e))
 
     def validInput(self):

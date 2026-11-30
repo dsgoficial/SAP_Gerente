@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt import QtWidgets
 from SAP_Gerente.widgets.mMetadadoBase import MMetadadoLoteAlvo
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MInfoProduto(MMetadadoLoteAlvo):
@@ -41,6 +44,7 @@ class MInfoProduto(MMetadadoLoteAlvo):
             try:
                 setattr(self, attr, fn() or [])
             except Exception:
+                logger.warning('Falha ignorada em MInfoProduto._loadAux', exc_info=True)
                 setattr(self, attr, [])
         self._refreshRegistros()
 
@@ -48,6 +52,7 @@ class MInfoProduto(MMetadadoLoteAlvo):
         try:
             self.registros = self.sap.getInformacoesProduto() or []
         except Exception:
+            logger.warning('Falha ignorada em MInfoProduto._refreshRegistros', exc_info=True)
             self.registros = []
 
     def _fillCombo(self, combo, itens, valueKey='code'):
@@ -280,4 +285,5 @@ class MInfoProduto(MMetadadoLoteAlvo):
             self._loadAux()
             self._prefill()
         except Exception as e:
+            logger.exception('Falha em MInfoProduto._salvar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

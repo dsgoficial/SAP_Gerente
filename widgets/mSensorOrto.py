@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt import QtWidgets
 from SAP_Gerente.widgets.mMetadadoBase import MMetadadoLoteAlvo
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MSensorOrto(MMetadadoLoteAlvo):
@@ -117,6 +120,7 @@ class MSensorOrto(MMetadadoLoteAlvo):
         try:
             todos = self.sap.getSensorCartaOrtoimagem() or []
         except Exception:
+            logger.warning('Falha ignorada em MSensorOrto._loadSensores', exc_info=True)
             todos = []
         self.sensores = [s for s in todos if s.get(chave) == alvoId]
         for s in self.sensores:
@@ -162,6 +166,7 @@ class MSensorOrto(MMetadadoLoteAlvo):
             self._sairEdicao()
             self._loadSensores()
         except Exception as e:
+            logger.exception('Falha em MSensorOrto._adicionar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
 
     def _limparFormulario(self):
@@ -231,4 +236,5 @@ class MSensorOrto(MMetadadoLoteAlvo):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._loadSensores()
         except Exception as e:
+            logger.exception('Falha em MSensorOrto._remover')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

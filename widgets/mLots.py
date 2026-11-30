@@ -4,6 +4,9 @@ from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addLotForm import AddLotForm
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MLots(MDialog):
     
@@ -125,6 +128,7 @@ class MLots(MDialog):
             message and self.showInfo('Aviso', message)
             self.fetchData()
         except Exception as e:
+            logger.exception('Falha em MLots.handleDeleteBtn')
             self.showError('Aviso', str(e))
 
     def getRowIndex(self, primaryKey):

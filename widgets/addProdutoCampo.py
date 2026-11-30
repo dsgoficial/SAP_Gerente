@@ -2,6 +2,9 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget import DockWidget
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AdicionarProdutoCampo(DockWidget):
 
@@ -59,6 +62,7 @@ class AdicionarProdutoCampo(DockWidget):
                 self.campoCb.addItem(f"{campo['nome']}", campo['id'])
                 
         except Exception as e:
+            logger.exception('Falha em AdicionarProdutoCampo.carregarCampos')
             QtWidgets.QApplication.restoreOverrideCursor()
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao carregar campos: {str(e)}')
     
@@ -80,6 +84,7 @@ class AdicionarProdutoCampo(DockWidget):
                 self.loteCb.addItem(f"{lote['nome']}", lote['id'])
                 
         except Exception as e:
+            logger.exception('Falha em AdicionarProdutoCampo.carregarLotes')
             QtWidgets.QApplication.restoreOverrideCursor()
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao carregar lotes: {str(e)}')
     
@@ -112,6 +117,7 @@ class AdicionarProdutoCampo(DockWidget):
                 self.infoLabel.setText(f"Foram carregados {len(produtos)} produto(s) do lote selecionado.")
                 
         except Exception as e:
+            logger.exception('Falha em AdicionarProdutoCampo.carregarProdutosPorLote')
             QtWidgets.QApplication.restoreOverrideCursor()
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao carregar produtos: {str(e)}')
     
@@ -261,6 +267,7 @@ class AdicionarProdutoCampo(DockWidget):
             self.close()
             
         except Exception as e:
+            logger.exception('Falha em AdicionarProdutoCampo.runFunction')
             QtWidgets.QApplication.restoreOverrideCursor()
             erro_msg = str(e)
             if "já estão associados" in erro_msg:

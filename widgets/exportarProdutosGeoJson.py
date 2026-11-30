@@ -1,6 +1,9 @@
 import os, io, json, zipfile, datetime
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget import DockWidget
+import logging
+
+logger = logging.getLogger(__name__)
 
 # dominio.tipo_produto (ver er/dominio.sql no repo sap)
 _TIPO_PRODUTO_CT = 2          # Carta Topográfica - T34-700
@@ -179,6 +182,7 @@ class ExportarProdutosGeoJson(DockWidget):
                 '{0} arquivo(s) GeoJSON exportado(s) com sucesso.'.format(len(categorias))
             )
         except Exception as e:
+            logger.exception('Falha em ExportarProdutosGeoJson.runFunction')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao exportar produtos: {str(e)}')
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

@@ -2,6 +2,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mMetadadoBase import MGerarLoteDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class GerarMetadadoXml(MGerarLoteDialog):
@@ -71,6 +74,7 @@ class GerarMetadadoXml(MGerarLoteDialog):
             with open(caminho, 'w', encoding='utf-8') as f:
                 f.write(xml)
         except Exception as e:
+            logger.warning('Falha ignorada em GerarMetadadoXml._gravar', exc_info=True)
             self._appendLog('[ERRO] {0}: falha ao gravar: {1}'.format(label, e))
             return 0, 1
         if erros:
@@ -93,6 +97,7 @@ class GerarMetadadoXml(MGerarLoteDialog):
         try:
             itens = self.sap.getMetadadoXmlLote(loteId) or []
         except Exception as e:
+            logger.exception('Falha em GerarMetadadoXml._gerar')
             QtWidgets.QApplication.restoreOverrideCursor()
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
             return

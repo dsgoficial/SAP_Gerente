@@ -3,6 +3,9 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addStyleGroupForm import AddStyleGroupForm
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MStyleGroups(MDialog):
     
@@ -126,6 +129,7 @@ class MStyleGroups(MDialog):
             ])
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MStyleGroups.handleDelete')
             self.showError('Aviso', str(e))
         finally:
             self.fetchData()

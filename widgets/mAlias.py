@@ -3,6 +3,9 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addAliasForm import AddAliasForm
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MAlias(MDialog):
     
@@ -171,6 +174,7 @@ class MAlias(MDialog):
             message = self.sap.deleteAlias(rowsIds)
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MAlias.removeSelected')
             self.showError('Aviso', str(e))
             return ''  
         self.fetchTableData()

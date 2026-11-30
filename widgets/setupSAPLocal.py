@@ -4,6 +4,9 @@ from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from qgis.utils import iface
 import json
 from SAP_Gerente.factories.functionsSettingsSingleton import FunctionsSettingsSingleton
+import logging
+
+logger = logging.getLogger(__name__)
 
 class SetupSAPLocal(QtWidgets.QDialog):
 
@@ -114,6 +117,7 @@ class SetupSAPLocal(QtWidgets.QDialog):
                 return
             self.activityIdLe.setText(values)
         except Exception as e:
+            logger.exception('Falha em SetupSAPLocal.on_extractFieldBtn_clicked')
             self.showError('Aviso', str(e))
         
     @QtCore.pyqtSlot(bool)
@@ -134,6 +138,7 @@ class SetupSAPLocal(QtWidgets.QDialog):
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showInfo('Aviso', 'Executado com sucesso!')
         except Exception as e:
+            logger.exception('Falha em SetupSAPLocal.on_okBtn_clicked')
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showError('Aviso', str(e))        
 
@@ -141,6 +146,7 @@ class SetupSAPLocal(QtWidgets.QDialog):
         try:
             int(self.activityIdLe.text())
         except Exception as e:
+            logger.exception('Falha em SetupSAPLocal.validInput')
             self.showError('Aviso', 'Campo "ID da atividade" deve ser preenchido com um número!')
             return False 
         if not (

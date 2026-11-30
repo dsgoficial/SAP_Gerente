@@ -7,6 +7,9 @@ from SAP_Gerente.widgets.metadadoHelpers import (
     resolveClassesListaId,
     PADRAO_DSG_FALLBACK,
 )
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MClassesComplementaresOrto(MMetadadoLoteAlvo):
@@ -101,10 +104,12 @@ class MClassesComplementaresOrto(MMetadadoLoteAlvo):
         try:
             self.listas = self.sap.getClassesComplementaresOrto() or []
         except Exception:
+            logger.warning('Falha ignorada em MClassesComplementaresOrto._refreshDados', exc_info=True)
             self.listas = []
         try:
             self.perfis = self.sap.getPerfilClassesComplementaresOrto() or []
         except Exception:
+            logger.warning('Falha ignorada em MClassesComplementaresOrto._refreshDados', exc_info=True)
             self.perfis = []
         for lst in self.listas:
             if str(lst.get('nome') or '').strip() in self.PADRAO_NOMES:
@@ -190,6 +195,7 @@ class MClassesComplementaresOrto(MMetadadoLoteAlvo):
                     if msg:
                         QtWidgets.QMessageBox.information(self, 'Aviso', msg)
                 except Exception as e:
+                    logger.exception('Falha em MClassesComplementaresOrto._salvar')
                     QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
                     return
             else:
@@ -208,6 +214,7 @@ class MClassesComplementaresOrto(MMetadadoLoteAlvo):
             try:
                 self.sap.criaClassesComplementaresOrto([{'nome': nome, 'classes': chosen}])
             except Exception as e:
+                logger.exception('Falha em MClassesComplementaresOrto._salvar')
                 QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
                 return
             self._refreshDados()
@@ -235,6 +242,7 @@ class MClassesComplementaresOrto(MMetadadoLoteAlvo):
             self._refreshDados()
             self._prefill()
         except Exception as e:
+            logger.exception('Falha em MClassesComplementaresOrto._salvar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
 
 
@@ -381,6 +389,7 @@ class ListasClassesDialog(QtWidgets.QDialog):
             self.listas = self.sap.getClassesComplementaresOrto() or []
             self.perfis = self.sap.getPerfilClassesComplementaresOrto() or []
         except Exception as e:
+            logger.exception('Falha em ListasClassesDialog._recarregar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
         self.alterou = True
         self._preencher()
@@ -418,6 +427,7 @@ class ListasClassesDialog(QtWidgets.QDialog):
             if message:
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
         except Exception as e:
+            logger.exception('Falha em ListasClassesDialog._editar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
             return
         self._recarregar()
@@ -441,6 +451,7 @@ class ListasClassesDialog(QtWidgets.QDialog):
             if message:
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
         except Exception as e:
+            logger.exception('Falha em ListasClassesDialog._remover')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
             return
         self._recarregar()

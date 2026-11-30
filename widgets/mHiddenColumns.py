@@ -4,6 +4,9 @@ from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addHiddenColumnsForm import AddHiddenColumnsForm
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MHiddenColumns(MDialog):
     
@@ -82,6 +85,7 @@ class MHiddenColumns(MDialog):
             ])
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MHiddenColumns.handleDelete')
             self.showError('Aviso', str(e))
         finally:
             self.fetchData()

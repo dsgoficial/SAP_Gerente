@@ -1,6 +1,9 @@
 import os, csv, datetime
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget import DockWidget
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ExportarProducaoDetalhada(DockWidget):
 
@@ -62,6 +65,7 @@ class ExportarProducaoDetalhada(DockWidget):
             exportar_para_csv(dados, filePath[0])
             QtWidgets.QMessageBox.information(self, 'Sucesso', 'CSV exportado com sucesso.')
         except Exception as e:
+            logger.exception('Falha em ExportarProducaoDetalhada.runFunction')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao gerar relatório: {str(e)}')
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

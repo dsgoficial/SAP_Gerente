@@ -2,6 +2,9 @@ import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.inputDialog  import InputDialog
 import psycopg2
+import logging
+
+logger = logging.getLogger(__name__)
 
 class TestDatabase(InputDialog):
 
@@ -45,5 +48,6 @@ class TestDatabase(InputDialog):
             conn.close()
             return self.accept()
         except Exception as e:
+            logger.warning('Falha ignorada em TestDatabase.on_okBtn_clicked', exc_info=True)
             return self.reject()              
         

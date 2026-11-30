@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget  import DockWidget
+import logging
+
+logger = logging.getLogger(__name__)
  
 class  DeleteLoteWithoutProduct(DockWidget):
 
@@ -36,6 +39,7 @@ class  DeleteLoteWithoutProduct(DockWidget):
             else:
                 self.showError('Erro', message or 'Ocorreu um erro ao remover lotes sem produtos.')
         except Exception as e:
+            logger.exception('Falha em DeleteLoteWithoutProduct.runFunction')
             self.showError('Erro', f'Ocorreu um erro inesperado: {str(e)}')
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

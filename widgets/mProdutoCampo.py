@@ -5,6 +5,9 @@ from SAP_Gerente.widgets.mDialog import MDialog
 from .addProdutoCampo import AdicionarProdutoCampo
 import json
 from collections import defaultdict
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MProdutoCampo(MDialog):
 
@@ -100,6 +103,7 @@ class MProdutoCampo(MDialog):
                     self.situacaoIdPorCampo[campo['id']] = campo.get('situacao_id')
             self.campoCb.blockSignals(False)
         except Exception as e:
+            logger.exception('Falha em MProdutoCampo.carregarCampos')
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showError('Erro', f'Erro ao carregar campos: {str(e)}')
 
@@ -136,6 +140,7 @@ class MProdutoCampo(MDialog):
 
             QtWidgets.QApplication.restoreOverrideCursor()
         except Exception as e:
+            logger.exception('Falha em MProdutoCampo.fetchData')
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showError('Erro', f'Erro ao buscar produtos: {str(e)}')
 
@@ -316,6 +321,7 @@ class MProdutoCampo(MDialog):
             self.showInfo('Sucesso', f'Todas as associações do campo "{campo_nome}" foram removidas.')
             self.fetchData()
         except Exception as e:
+            logger.exception('Falha em MProdutoCampo.handleDeleteBtn')
             self.showError('Erro', f'Erro ao remover associações: {str(e)}')
 
     def createRowEditWidget(self, parent, row, column, viewFunction, deleteFunction):

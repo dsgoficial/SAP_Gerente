@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore
 from .inputDialog  import InputDialog 
+import logging
+
+logger = logging.getLogger(__name__)
 
 class GeneratesWorkUnit(InputDialog):
 
@@ -89,4 +92,5 @@ class GeneratesWorkUnit(InputDialog):
             )
             self.showInfo('Aviso', 'Unidades de trabalho geradas com sucesso!')
         except Exception as e:
+            logger.exception('Falha em GeneratesWorkUnit.on_okBtn_clicked')
             self.showError('Aviso', str(e))

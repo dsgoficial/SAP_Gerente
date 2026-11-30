@@ -244,6 +244,7 @@ class MModelProfiles(MDialog):
                 result['parametros'] = ''
             return result
         except Exception as e:
+            logger.warning('Falha ignorada em MModelProfiles.getRowData', exc_info=True)
             return {'id': None}
 
     def getUpdatedRows(self):
@@ -279,6 +280,7 @@ class MModelProfiles(MDialog):
             message = self.sap.deleteModelProfiles(rowsIds)
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MModelProfiles.removeSelected')
             self.showError('Erro', f"Falha ao excluir perfis: {str(e)}")
 
     def openAddForm(self):

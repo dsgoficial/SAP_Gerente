@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.inputDialog import InputDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AddInsumoForm(InputDialog):
 
@@ -65,6 +68,7 @@ class AddInsumoForm(InputDialog):
             message and self.showInfo('Aviso', message)
             self.accept()
         except Exception as e:
+            logger.exception('Falha em AddInsumoForm.on_okBtn_clicked')
             self.showError('Aviso', str(e))
 
     @QtCore.pyqtSlot(bool)

@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt import QtWidgets
 from SAP_Gerente.widgets.mMetadadoBase import MLoteComboDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MPalavraChave(MLoteComboDialog):
@@ -25,6 +28,7 @@ class MPalavraChave(MLoteComboDialog):
         try:
             self.tipos = self.sap.getMetadadoTipoPalavraChave() or []
         except Exception:
+            logger.warning('Falha ignorada em MPalavraChave._loadAux', exc_info=True)
             self.tipos = []
 
     def _loadAlvos(self):
@@ -35,6 +39,7 @@ class MPalavraChave(MLoteComboDialog):
         try:
             produtos = self.sap.getProdutosDoLote(loteId) or []
         except Exception:
+            logger.warning('Falha ignorada em MPalavraChave._loadAlvos', exc_info=True)
             produtos = []
         for p in produtos:
             label = p.get('inom') or p.get('mi') or p.get('nome') or str(p.get('id'))
@@ -94,6 +99,7 @@ class MPalavraChave(MLoteComboDialog):
         try:
             todas = self.sap.getPalavraChaveProduto() or []
         except Exception:
+            logger.warning('Falha ignorada em MPalavraChave._fetch', exc_info=True)
             todas = []
         self.registros = [r for r in todas if r.get('produto_id') == alvoId]
         for r in self.registros:
@@ -122,6 +128,7 @@ class MPalavraChave(MLoteComboDialog):
             self.nomeLe.clear()
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MPalavraChave._adicionar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
 
     def _remover(self):
@@ -140,4 +147,5 @@ class MPalavraChave(MLoteComboDialog):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MPalavraChave._remover')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

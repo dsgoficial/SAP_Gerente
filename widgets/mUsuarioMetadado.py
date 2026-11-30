@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt import QtWidgets
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MUsuarioMetadado(QtWidgets.QDialog):
@@ -26,10 +29,12 @@ class MUsuarioMetadado(QtWidgets.QDialog):
         try:
             self.usuariosSap = self.sap.getUsers() or []
         except Exception:
+            logger.warning('Falha ignorada em MUsuarioMetadado._loadAux', exc_info=True)
             self.usuariosSap = []
         try:
             self.organizacoes = self.sap.getMetadadoOrganizacao() or []
         except Exception:
+            logger.warning('Falha ignorada em MUsuarioMetadado._loadAux', exc_info=True)
             self.organizacoes = []
 
     def _buildUi(self):
@@ -83,6 +88,7 @@ class MUsuarioMetadado(QtWidgets.QDialog):
         try:
             self.registros = self.sap.getMetadadoUsuarios() or []
         except Exception:
+            logger.warning('Falha ignorada em MUsuarioMetadado._fetch', exc_info=True)
             self.registros = []
         for r in self.registros:
             row = self.tabela.rowCount()
@@ -118,6 +124,7 @@ class MUsuarioMetadado(QtWidgets.QDialog):
             self._sairEdicao()
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MUsuarioMetadado._adicionar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
 
     def _limparFormulario(self):
@@ -177,4 +184,5 @@ class MUsuarioMetadado(QtWidgets.QDialog):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MUsuarioMetadado._remover')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

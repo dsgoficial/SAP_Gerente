@@ -2,6 +2,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidgetAutoComplete import DockWidgetAutoComplete
+import logging
+
+logger = logging.getLogger(__name__)
 
 class InsumosPorUT(DockWidgetAutoComplete):
 
@@ -41,6 +44,7 @@ class InsumosPorUT(DockWidgetAutoComplete):
                     row['_ut_id'] = utId
                 allRows.extend(data)
             except Exception as e:
+                logger.exception('Falha em InsumosPorUT.runFunction')
                 self.showError('Aviso', str(e))
                 return
         allRows.sort(key=lambda r: r['_ut_id'])

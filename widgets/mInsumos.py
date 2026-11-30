@@ -4,6 +4,9 @@ from qgis.PyQt import QtCore, QtWidgets
 from qgis.core import QgsVectorLayer, QgsFeature, QgsGeometry, QgsProject
 from SAP_Gerente.widgets.mDialog import MDialog
 from .addInsumoForm import AddInsumoForm
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MInsumos(MDialog):
 
@@ -147,6 +150,7 @@ class MInsumos(MDialog):
             message = self.sap.deleteInsumos([int(self.getRowData(row)['id'])])
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MInsumos.handleDelete')
             self.showError('Aviso', str(e))
         finally:
             self.fetchData()

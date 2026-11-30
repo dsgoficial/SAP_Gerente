@@ -5,6 +5,9 @@ from qgis.utils import iface
 from qgis import core
 from datetime import datetime
 from qgis.core import QgsWkbTypes, QgsCoordinateReferenceSystem, QgsGeometry, QgsCoordinateTransform, QgsProject
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AdicionarCampo(DockWidget):
 
@@ -70,6 +73,7 @@ class AdicionarCampo(DockWidget):
             QtCore.QTimer.singleShot(500, lambda: self.marcarCategorias(categorias))
             
         except Exception as e:
+            logger.exception('Falha em AdicionarCampo.preencherCampos')
             QtWidgets.QMessageBox.warning(self, 'Aviso', f'Erro ao carregar categorias: {str(e)}')
     
     def marcarCategorias(self, categorias):
@@ -164,6 +168,7 @@ class AdicionarCampo(DockWidget):
             self.update()
             
         except Exception as e:
+            logger.exception('Falha em AdicionarCampo.setupCategoriasUI')
             QtWidgets.QMessageBox.warning(self, 'Aviso', f'Erro ao carregar categorias: {str(e)}')
 
     def getUiPath(self):
@@ -353,6 +358,7 @@ class AdicionarCampo(DockWidget):
             self.clearInput()
             self.close()
         except Exception as e:
+            logger.exception('Falha em AdicionarCampo.runFunction')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao {"atualizar" if self.modo_edicao else "criar"} campo: {str(e)}')
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

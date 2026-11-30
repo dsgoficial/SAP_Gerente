@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt import QtWidgets
 from SAP_Gerente.widgets.mMetadadoBase import MMetadadoLoteAlvo
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MResponsavelFase(MMetadadoLoteAlvo):
@@ -26,10 +29,12 @@ class MResponsavelFase(MMetadadoLoteAlvo):
         try:
             self.usuarios = self.sap.getMetadadoUsuarios() or []
         except Exception:
+            logger.warning('Falha ignorada em MResponsavelFase._loadAux', exc_info=True)
             self.usuarios = []
         try:
             self.fases = self.sap.getPhases() or []
         except Exception:
+            logger.warning('Falha ignorada em MResponsavelFase._loadAux', exc_info=True)
             self.fases = []
         # mapa lote_id -> linha_producao_id, usado para filtrar as fases do lote
         try:
@@ -38,6 +43,7 @@ class MResponsavelFase(MMetadadoLoteAlvo):
                 for lote in (self.sap.getAllLots() or [])
             }
         except Exception:
+            logger.warning('Falha ignorada em MResponsavelFase._loadAux', exc_info=True)
             self.lotesById = {}
 
     def _faseLabel(self, f):
@@ -123,6 +129,7 @@ class MResponsavelFase(MMetadadoLoteAlvo):
         try:
             todos = self.sap.getResponsavelFaseProduto() or []
         except Exception:
+            logger.warning('Falha ignorada em MResponsavelFase._fetch', exc_info=True)
             todos = []
         self.registros = [r for r in todos if r.get(chave) == alvoId]
         for r in self.registros:
@@ -154,6 +161,7 @@ class MResponsavelFase(MMetadadoLoteAlvo):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MResponsavelFase._adicionar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
 
     def _remover(self):
@@ -172,4 +180,5 @@ class MResponsavelFase(MMetadadoLoteAlvo):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MResponsavelFase._remover')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

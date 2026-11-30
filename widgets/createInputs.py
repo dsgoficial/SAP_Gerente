@@ -3,6 +3,9 @@ from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.dockWidget  import DockWidget
 from qgis import core
 from functools import cmp_to_key
+import logging
+
+logger = logging.getLogger(__name__)
 
 class CreateInputs(DockWidget):
 
@@ -128,6 +131,7 @@ class CreateInputs(DockWidget):
             )
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em CreateInputs.runFunction')
             self.showError('Aviso', str(e))
 
     @QtCore.pyqtSlot(bool)

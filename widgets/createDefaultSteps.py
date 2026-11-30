@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore
 from .inputDialog  import InputDialog 
+import logging
+
+logger = logging.getLogger(__name__)
  
 class CreateDefaultSteps(InputDialog):
 
@@ -93,4 +96,5 @@ class CreateDefaultSteps(InputDialog):
             message and self.showInfo('Aviso', message)
             self.accept()
         except Exception as e:
+            logger.exception('Falha em CreateDefaultSteps.on_okBtn_clicked')
             self.showError('Aviso', str(e))

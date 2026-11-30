@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.dockWidget  import DockWidget
+import logging
+
+logger = logging.getLogger(__name__)
  
 class  ResetPrivileges(DockWidget):
 
@@ -32,6 +35,7 @@ class  ResetPrivileges(DockWidget):
             else:
                 self.showError('Erro', 'Não foi possível redefinir as permissões.')
         except Exception as e:
+            logger.exception('Falha em ResetPrivileges.runFunction')
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showError('Erro', str(e))
         

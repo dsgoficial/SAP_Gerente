@@ -2,6 +2,9 @@ from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 
 import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MDock(QtWidgets.QDockWidget):
 
@@ -88,6 +91,7 @@ class MDock(QtWidgets.QDockWidget):
             self.active = self.widgets[it.text(col)]()
             self.active.show()
         except Exception as e:
+            logger.exception('Falha em MDock.onItemClicked')
             self.showError('Aviso', str(e))
 
     def setController(self, controller):

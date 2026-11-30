@@ -3,6 +3,9 @@ from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.inputDialog  import InputDialog
 from .testDatabase  import TestDatabase
 import re
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AddProductionDataForm(InputDialog):
 
@@ -108,6 +111,7 @@ class AddProductionDataForm(InputDialog):
             message and self.showInfo('Aviso', message)
             self.save.emit()
         except Exception as e:
+            logger.exception('Falha em AddProductionDataForm.on_okBtn_clicked')
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showError('Erro', str(e))            
         

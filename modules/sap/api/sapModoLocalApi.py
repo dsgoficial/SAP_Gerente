@@ -6,6 +6,9 @@ import json
 import psycopg2
 from SAP_Gerente.modules.sap.postgresql import Postgresql
 from .sapHttpCore import TIMEOUT
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class SapModoLocalApi(object):
@@ -98,6 +101,7 @@ class SapModoLocalApi(object):
                 return False
             return True
         except Exception:
+            logger.warning('Falha ignorada em SapModoLocalApi.validDBEndLocalMode', exc_info=True)
             return False
 
     def endLocalMode(self, dbData):

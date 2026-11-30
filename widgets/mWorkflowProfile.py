@@ -4,6 +4,9 @@ from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .profileForms import AddWorkflowProfileForm
 from .profileLotForms import AddWorkflowProfileLotForm
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MWorkflowProfile(MDialog):
     
@@ -181,6 +184,7 @@ class MWorkflowProfile(MDialog):
             message = self.sap.deleteWorkflowProfiles(rowsIds)
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MWorkflowProfile.on_delBtn_clicked')
             self.showError('Aviso', str(e))
             return ''  
         self.fetchData()

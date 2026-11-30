@@ -3,6 +3,9 @@ from qgis.PyQt import QtCore, QtWidgets
 
 _UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
 from SAP_Gerente.widgets.mDialog import MDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MProducts(MDialog):
@@ -48,6 +51,7 @@ class MProducts(MDialog):
             self._products = self.sap.getProductsByLot(lote_id) or []
             self.addRows(self._products)
         except Exception as e:
+            logger.exception('Falha em MProducts.on_loadBtn_clicked')
             self.showError('Erro', str(e))
 
     def addRows(self, data):
@@ -89,6 +93,7 @@ class MProducts(MDialog):
             self.tableWidget.removeRow(row)
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MProducts._handleDelete')
             self.showError('Erro', str(e))
 
     @QtCore.pyqtSlot(bool)
@@ -117,6 +122,7 @@ class MProducts(MDialog):
                     'denominador_escala': str(denom).strip() if denom and str(denom).strip() else str(original.get('denominador_escala', '')),
                 })
             except Exception as e:
+                logger.exception('Falha em MProducts.on_saveBtn_clicked')
                 self.showError('Erro na linha {}'.format(row + 1), str(e))
                 return
         if not produtos:
@@ -127,6 +133,7 @@ class MProducts(MDialog):
             self.showInfo('Aviso', message or 'Produtos atualizados com sucesso.')
             self.on_loadBtn_clicked()
         except Exception as e:
+            logger.exception('Falha em MProducts.on_saveBtn_clicked')
             self.showError('Erro', str(e))
 
     @QtCore.pyqtSlot(bool)
@@ -138,6 +145,7 @@ class MProducts(MDialog):
             self._loadAsQgisLayer(self._products)
             self.showInfo('QGIS', 'Camada "Produtos SAP" adicionada ao projeto.')
         except Exception as e:
+            logger.exception('Falha em MProducts.on_loadQgisBtn_clicked')
             self.showError('Erro', str(e))
 
     def _loadAsQgisLayer(self, products):

@@ -3,6 +3,9 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addInpuGroupForm import AddInpuGroupForm
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MInputGroup(MDialog):
     
@@ -102,6 +105,7 @@ class MInputGroup(MDialog):
             ])
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MInputGroup.handleDelete')
             self.showError('Aviso', str(e))
         finally:
             self.fetchData()

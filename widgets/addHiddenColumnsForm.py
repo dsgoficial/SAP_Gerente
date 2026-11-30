@@ -1,6 +1,9 @@
 import os, json
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.inputDialog  import InputDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AddHiddenColumnsForm(InputDialog):
 
@@ -88,6 +91,7 @@ class AddHiddenColumnsForm(InputDialog):
             self.accept()
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em AddHiddenColumnsForm.on_okBtn_clicked')
             self.showError('Erro', str(e))
         
 

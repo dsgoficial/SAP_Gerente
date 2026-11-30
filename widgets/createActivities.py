@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtWidgets
 from SAP_Gerente.widgets.dockWidgetAutoComplete  import DockWidgetAutoComplete
+import logging
+
+logger = logging.getLogger(__name__)
 
 class CreateActivities(DockWidgetAutoComplete):
 
@@ -40,6 +43,7 @@ class CreateActivities(DockWidgetAutoComplete):
         try:
             steps = self.getSapStepsByFeatureId(layersId)
         except Exception as e:
+            logger.exception('Falha em CreateActivities.loadSteps')
             self.controller.showErrorMessageBox(
                 parent=self, title='Aviso', message=str(e)
             )

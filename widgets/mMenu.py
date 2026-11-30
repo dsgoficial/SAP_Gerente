@@ -3,6 +3,9 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addMenuForm import AddMenuForm
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MMenu(MDialog):
     
@@ -80,6 +83,7 @@ class MMenu(MDialog):
             ])
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MMenu.handleDelete')
             self.showError('Aviso', str(e))
         finally:
             self.fetchData()

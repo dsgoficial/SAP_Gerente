@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger(__name__)
 # -*- coding: utf-8 -*-
 """Rotas de usuarios, microcontrole, acompanhamento, perigo, RH e demais.
 
@@ -25,6 +28,7 @@ class SapOutrasApi(object):
                 f.write(projectXml)
             self.showInfoMessageBox(self.qgis.getMainWindow(), 'Aviso', 'Projeto criado com sucesso!')
         except Exception as e:
+            logger.exception('Falha em SapOutrasApi.downloadQgisProject')
             self.showErrorMessageBox(self.qgis.getMainWindow(), 'Aviso', str(e))
 
     def getActiveUsers(self):
@@ -130,6 +134,7 @@ class SapOutrasApi(object):
                 return True, response.json()['message']
             return False, "Falha na requisição do servidor."
         except Exception as e:
+            logger.warning('Falha ignorada em SapOutrasApi.deleteProductsWithoutUT', exc_info=True)
             return False, f'Erro ao excluir produtos: {str(e)}'
 
     def deleteUTWithoutActivity(self):
@@ -149,6 +154,7 @@ class SapOutrasApi(object):
                 return True, response.json()['message']
             return False, "Falha na requisição do servidor."
         except Exception as e:
+            logger.warning('Falha ignorada em SapOutrasApi.deleteLoteWithoutProduct', exc_info=True)
             return False, f'Erro ao excluir lotes: {str(e)}'
     
     def relatorioAtividades(self, data_inicio, data_fim):

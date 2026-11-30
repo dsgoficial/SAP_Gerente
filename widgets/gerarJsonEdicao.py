@@ -2,6 +2,9 @@
 import os, json
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mMetadadoBase import MGerarLoteDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class GerarJsonEdicao(MGerarLoteDialog):
@@ -73,6 +76,7 @@ class GerarJsonEdicao(MGerarLoteDialog):
         try:
             itens = self.sap.getJsonEdicaoLote(loteId) or []
         except Exception as e:
+            logger.exception('Falha em GerarJsonEdicao._gerar')
             QtWidgets.QApplication.restoreOverrideCursor()
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
             return
@@ -95,6 +99,7 @@ class GerarJsonEdicao(MGerarLoteDialog):
                 else:
                     self._appendLog('[ok] {0}'.format(label))
             except Exception as e:
+                logger.warning('Falha ignorada em GerarJsonEdicao._gerar', exc_info=True)
                 comErro += 1
                 self._appendLog('[ERRO] {0}: falha ao gravar: {1}'.format(label, e))
         QtWidgets.QApplication.restoreOverrideCursor()

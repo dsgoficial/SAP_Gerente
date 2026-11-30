@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.inputDialog  import InputDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 class CopySetupLot(InputDialog):
 
@@ -104,5 +107,6 @@ class CopySetupLot(InputDialog):
             message and self.showInfo('Aviso', message)
             self.accept()
         except Exception as e:
+            logger.exception('Falha em CopySetupLot.on_okBtn_clicked')
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showError('Aviso', str(e))

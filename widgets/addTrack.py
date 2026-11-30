@@ -5,6 +5,9 @@ from qgis.utils import iface
 import datetime
 from qgis.core import QgsMapLayerProxyModel
 from qgis.gui import QgsMapLayerComboBox
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AdicionarTrack(DockWidget):
 
@@ -193,6 +196,7 @@ class AdicionarTrack(DockWidget):
             for campo in campos:
                 self.campoCb.addItem(f"{campo['nome']}", campo['id'])
         except Exception as e:
+            logger.exception('Falha em AdicionarTrack.carregarCampos')
             QtWidgets.QApplication.restoreOverrideCursor()
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao carregar campos: {str(e)}')
     
@@ -438,6 +442,7 @@ class AdicionarTrack(DockWidget):
                                     f'Tracker criado com sucesso! {len(track_points)} pontos importados.'
                                 )
                             except Exception as e:
+                                logger.exception('Falha em AdicionarTrack.runFunction')
                                 QtWidgets.QMessageBox.warning(
                                     self,
                                     'Aviso',
@@ -461,6 +466,7 @@ class AdicionarTrack(DockWidget):
             self.clearInput()
             self.close()
         except Exception as e:
+            logger.exception('Falha em AdicionarTrack.runFunction')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao processar tracker: {str(e)}')
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

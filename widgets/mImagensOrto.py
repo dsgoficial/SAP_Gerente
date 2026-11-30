@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt import QtWidgets
 from SAP_Gerente.widgets.mMetadadoBase import MMetadadoLoteAlvo
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MImagensOrto(MMetadadoLoteAlvo):
@@ -104,6 +107,7 @@ class MImagensOrto(MMetadadoLoteAlvo):
         try:
             todas = self.sap.getImagensCartaOrtoimagem() or []
         except Exception:
+            logger.warning('Falha ignorada em MImagensOrto._loadImagens', exc_info=True)
             todas = []
         self.imagens = [i for i in todas if i.get(chave) == alvoId]
         for i in self.imagens:
@@ -145,6 +149,7 @@ class MImagensOrto(MMetadadoLoteAlvo):
             self._sairEdicao()
             self._loadImagens()
         except Exception as e:
+            logger.exception('Falha em MImagensOrto._adicionar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
 
     def _limparFormulario(self):
@@ -217,4 +222,5 @@ class MImagensOrto(MMetadadoLoteAlvo):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._loadImagens()
         except Exception as e:
+            logger.exception('Falha em MImagensOrto._remover')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

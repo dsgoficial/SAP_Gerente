@@ -2,6 +2,9 @@ import os
 from qgis.PyQt import QtCore, uic, QtWidgets
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from qgis.utils import iface
+import logging
+
+logger = logging.getLogger(__name__)
 
 class EndSAPLocal(QtWidgets.QDialog):
 
@@ -93,6 +96,7 @@ class EndSAPLocal(QtWidgets.QDialog):
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showInfo('Aviso', 'Executado com sucesso!')
         except Exception as e:
+           logger.exception('Falha em EndSAPLocal.on_okBtn_clicked')
            QtWidgets.QApplication.restoreOverrideCursor()
            self.showError('Aviso', str(e))        
 

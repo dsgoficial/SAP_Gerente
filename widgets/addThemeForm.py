@@ -1,6 +1,9 @@
 import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.inputDialog  import InputDialog
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AddThemeForm(InputDialog):
 
@@ -63,6 +66,7 @@ class AddThemeForm(InputDialog):
             self.accept()
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em AddThemeForm.on_okBtn_clicked')
             self.showError('Erro', str(e))
         
 

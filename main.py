@@ -7,11 +7,13 @@ from SAP_Gerente.modules.sap.api.sapHttp import SapHttp
 from SAP_Gerente.modules.fme.fmeCtrl import FmeCtrl
 from SAP_Gerente.config import Config
 from SAP_Gerente.controllers.mToolCtrl import MToolCtrl
+from SAP_Gerente.modules.utils.logs import setupLogging, teardownLogging
 
 class Main(QObject):
 
     def __init__(self, iface):
         super(Main, self).__init__()
+        setupLogging()
         self.plugin_dir = os.path.dirname(__file__)
         self.iface = iface
         
@@ -54,6 +56,7 @@ class Main(QObject):
         self.qgisCtrl.removeToolBar()
         self.managementToolCtrl.removeDockSap()
         self.sapCtrl.closeSession()
+        teardownLogging()
 
     def startPlugin(self): 
         if not self.sapCtrl.login():

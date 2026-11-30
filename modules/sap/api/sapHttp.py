@@ -9,7 +9,7 @@ from .sapMetadadosApi import SapMetadadosApi
 from .sapCampoApi import SapCampoApi
 from .sapModoLocalApi import SapModoLocalApi
 from .sapOutrasApi import SapOutrasApi
-from .sapHttpCore import SapHttpCore, SSL_VERIFY, TIMEOUT  # noqa: F401 (reexportados)
+from .sapHttpCore import SapHttpCore
 
 
 class SapHttp(SapProjetoApi, SapGerenciaApi, SapMetadadosApi, SapCampoApi, SapModoLocalApi, SapOutrasApi, SapHttpCore):

@@ -4,6 +4,9 @@ from qgis.PyQt import QtCore, QtWidgets, QtGui
 from SAP_Gerente.widgets.dockWidget import DockWidget
 from PIL import Image  # Usando PIL já que está disponível no QGIS
 from io import BytesIO  # Parte da biblioteca padrão do Python
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Limite de tamanho para vídeos (40MB binário ~= 56MB base64; alinhado ao Joi do server)
 MAX_VIDEO_BYTES = 40 * 1024 * 1024
@@ -124,6 +127,7 @@ class AdicionarFotos(DockWidget):
                 self.campoCb.addItem(f"{campo['nome']}", campo['id'])
                 
         except Exception as e:
+            logger.exception('Falha em AdicionarFotos.carregarCampos')
             QtWidgets.QApplication.restoreOverrideCursor()
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao carregar campos: {str(e)}')
     
@@ -229,6 +233,7 @@ class AdicionarFotos(DockWidget):
             }
             
         except Exception as e:
+            logger.exception('Falha em AdicionarFotos.processarImagem')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao processar imagem {os.path.basename(caminho_imagem)}: {str(e)}')
             return None
 
@@ -258,6 +263,7 @@ class AdicionarFotos(DockWidget):
                 'nome_arquivo': os.path.basename(caminho_video)
             }
         except Exception as e:
+            logger.exception('Falha em AdicionarFotos.processarVideo')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao processar vídeo {os.path.basename(caminho_video)}: {str(e)}')
             return None
 
@@ -353,6 +359,7 @@ class AdicionarFotos(DockWidget):
                     self.clearInput()
                     self.close()
         except Exception as e:
+            logger.exception('Falha em AdicionarFotos.adicionarFotos')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao processar foto: {str(e)}')
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
@@ -395,6 +402,7 @@ class AdicionarFotos(DockWidget):
             # Exibe a imagem no label
             self.previewLabel.setPixmap(pixmap_redimensionado)
         except Exception as e:
+            logger.exception('Falha em AdicionarFotos.exibirPreviewBinaria')
             QtWidgets.QMessageBox.critical(self, 'Erro', f'Erro ao exibir o preview da imagem: {str(e)}')
 
     def pilImageToQPixmap(self, pil_image):

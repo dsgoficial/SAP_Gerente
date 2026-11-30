@@ -7,6 +7,9 @@ from SAP_Gerente.widgets.metadadoHelpers import (
     quadroFasesToDict,
     cleanStringList,
 )
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 def _commitInlineEditor(widget):
@@ -324,6 +327,7 @@ class MInfoEdicao(MMetadadoLoteAlvo):
         try:
             self.creditos = self.sap.getCreditosQpt() or []
         except Exception:
+            logger.warning('Falha ignorada em MInfoEdicao._loadAux', exc_info=True)
             self.creditos = []
         self.creditosCombo.clear()
         self.creditosCombo.addItem('(sem crédito)', None)
@@ -335,6 +339,7 @@ class MInfoEdicao(MMetadadoLoteAlvo):
         try:
             self.registros = self.sap.getInformacoesEdicao() or []
         except Exception:
+            logger.warning('Falha ignorada em MInfoEdicao._refreshRegistros', exc_info=True)
             self.registros = []
 
     def _findRegistro(self, destino, alvoId):
@@ -488,4 +493,5 @@ class MInfoEdicao(MMetadadoLoteAlvo):
             self._loadAux()
             self._prefill()
         except Exception as e:
+            logger.exception('Falha em MInfoEdicao._salvar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

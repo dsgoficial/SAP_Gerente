@@ -2,6 +2,9 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.inputDialog  import InputDialog
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AddStyleForm(InputDialog):
 
@@ -61,6 +64,7 @@ class AddStyleForm(InputDialog):
             self.accept()
             self.showInfo('Aviso', 'Estilos Salvos!')
         except Exception as e:
+            logger.exception('Falha em AddStyleForm.on_okBtn_clicked')
             self.showError('Aviso', str(e))
 
     @QtCore.pyqtSlot(bool)

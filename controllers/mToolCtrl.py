@@ -9,6 +9,9 @@ from qgis.utils import iface
 from PyQt6 import sip
 import os
 import re
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MToolCtrl(QObject):
 
@@ -61,6 +64,7 @@ class MToolCtrl(QObject):
             message = sapMethod(data)
             self.showInfoMessageBox(None, 'Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MToolCtrl._executeCrud')
             self.showErrorMessageBox(None, 'Aviso', str(e))
 
     def createMenuBar(self):
@@ -325,6 +329,7 @@ class MToolCtrl(QObject):
         try:
             return self.sapCtrl.getLayers()
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.getSapLayers')
             self.showErrorMessageBox(parent, 'Aviso', str(e))
         return []
 
@@ -334,6 +339,7 @@ class MToolCtrl(QObject):
             message = self.sapCtrl.importLayers(layersImported)
             self.showInfoMessageBox(mImportLayers, 'Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.importLayers')
             self.showErrorMessageBox(mImportLayers, 'Aviso', str(e))
         dbName = mImportLayers.getCurrentDatabase()
         dbData = mImportLayers.getDatabaseData(dbName)
@@ -352,6 +358,7 @@ class MToolCtrl(QObject):
             postgres.setConnection(dbName, dbHost, dbPort, auth['login'], auth['senha'])
             return postgres.getLayers()
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.getLayersFromPostgres')
             self.showErrorMessageBox(mImportLayers, 'Aviso', str(e))
         return []
 
@@ -369,6 +376,7 @@ class MToolCtrl(QObject):
         try:
             return self.sapCtrl.getFmeServers()
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.getSapFmeServers')
             self.showErrorMessageBox(parent, 'Aviso', str(e))
         return []
 
@@ -402,6 +410,7 @@ class MToolCtrl(QObject):
         try:
             return self.fmeCtrl.getRoutines(server)
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.getFmeRoutines')
             self.showErrorMessageBox(self.dockSap, 'Aviso', 'Erro ao buscar rotinas no servidor do FME. Verifique se o servidor está ativo.')
             return []
 
@@ -489,6 +498,7 @@ class MToolCtrl(QObject):
             message = self.sapCtrl.createProducts(lotId, products)
             self.showInfoMessageBox(None, 'Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.createSapProducts')
             self.showErrorMessageBox(None, 'Aviso', str(e))
 
     def loadSapWorkUnits(self, layer, lotId, subphaseIds, onlySelected, associatedFields):
@@ -509,6 +519,7 @@ class MToolCtrl(QObject):
                 try:
                     data[field] = fieldsType[field](value) if field in fieldsType else value
                 except Exception:
+                    logger.exception('Falha em MToolCtrl.loadSapWorkUnits')
                     self.showErrorMessageBox(self.dockSap, 'Aviso', f'Tipo do campo ${field} inválido!')
                     return
             data['geom'] = self.qgis.geometryToEwkt( feat['geometry'], layer.crs().authid(), 'EPSG:4326' )
@@ -530,6 +541,7 @@ class MToolCtrl(QObject):
             message = self.sapCtrl.loadWorkUnit(lotId, subphaseIds, workUnits)
             self.showInfoMessageBox(None, 'Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.loadSapWorkUnits')
             self.showErrorMessageBox(None, 'Aviso', str(e))
 
     def advanceSapActivityToNextStep(self, activityIds, endStep):
@@ -599,6 +611,7 @@ class MToolCtrl(QObject):
                 self.sapCtrl.getActivityDataById(activityId)
             )
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.openSapActivity')
             self.showErrorMessageBox(None, 'Aviso', str(e))
         
     def openSapNextActivityByUser(self, userId, nextActivity):
@@ -611,6 +624,7 @@ class MToolCtrl(QObject):
             )
             return True
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.openSapNextActivityByUser')
             self.showErrorMessageBox(None, 'Aviso', str(e))
             return False
 
@@ -651,6 +665,7 @@ class MToolCtrl(QObject):
         try:
             return self.sapCtrl.getStyleProfiles()
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.getSapStyleProfiles')
             self.dockSap.showError('Aviso', str(e))
             return []
 
@@ -674,6 +689,7 @@ class MToolCtrl(QObject):
                     break
             return ",".join([ name for name in values ])
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.getScreenLayers')
             self.dockSap.showError('Aviso', str(e))
             return ''    
 
@@ -781,6 +797,7 @@ class MToolCtrl(QObject):
             self.sapCtrl.createProfileProductionStep(data)
             self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento criado com sucesso!')
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.createSapProfileProductionStep')
             self.showErrorMessageBox(parent, 'Aviso', str(e))
         
     def updateSapProfileProductionStep(self, data, parent):
@@ -789,6 +806,7 @@ class MToolCtrl(QObject):
             self.sapCtrl.updateProfileProductionStep(data)
             self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento atualizado com sucesso!')
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.updateSapProfileProductionStep')
             self.showErrorMessageBox(parent, 'Aviso', str(e))
 
     def deleteSapProfileProductionStep(self, data, parent):
@@ -797,6 +815,7 @@ class MToolCtrl(QObject):
             self.sapCtrl.deleteProfileProductionStep(data)
             self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento deletado com sucesso!')
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.deleteSapProfileProductionStep')
             self.showErrorMessageBox(parent, 'Aviso', str(e))
 
     def getSapUserProfileProduction(self):
@@ -814,6 +833,7 @@ class MToolCtrl(QObject):
             self.sapCtrl.deleteUserProfileProduction(data)
             self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento deletado com sucesso!')
         except Exception as e:
+            logger.exception('Falha em MToolCtrl.deleteSapUserProfileProduction')
             self.showErrorMessageBox(parent, 'Aviso', str(e))
 
     def createAllActivities(self, lotId):

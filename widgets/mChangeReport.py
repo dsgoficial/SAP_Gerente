@@ -3,6 +3,9 @@ import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addChangeReport import AddChangeReport
+import logging
+
+logger = logging.getLogger(__name__)
 
 class MChangeReport(MDialog):
     
@@ -80,6 +83,7 @@ class MChangeReport(MDialog):
             message and self.showInfo('Aviso', message)
             self.fetchTableData()
         except Exception as e:
+            logger.exception('Falha em MChangeReport.handleDeleteBtn')
             self.showError('Aviso', str(e))
             return ''  
 

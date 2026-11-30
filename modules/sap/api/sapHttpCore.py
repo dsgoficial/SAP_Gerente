@@ -5,6 +5,9 @@ import json
 import requests
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
+import logging
+
+logger = logging.getLogger(__name__)
 
 SSL_VERIFY = False
 TIMEOUT = 60 * 2
@@ -73,6 +76,7 @@ class SapHttpCore(object):
             self.saveLoginData(user, password, server)
             return True       
         except Exception as e:
+            logger.exception('Falha em SapHttpCore.authUser')
             self.showErrorMessageBox(self.loginView, 'Aviso', str(e))
 
     def _reAuth(self):
@@ -93,6 +97,7 @@ class SapHttpCore(object):
             self.setToken(response['dados']['token'])
             return True
         except Exception:
+            logger.warning('Falha ignorada em SapHttpCore._reAuth', exc_info=True)
             return False
         finally:
             self._isReAuthenticating = False

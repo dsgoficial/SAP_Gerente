@@ -5,6 +5,9 @@ from qgis import core
 
 from SAP_Gerente.modules.sap.wizard import newLotWizardState as wizardState
 from SAP_Gerente.widgets.testDatabase import TestDatabase
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class NewLotWizard(QtWidgets.QDockWidget):
@@ -342,6 +345,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
                 self.dbTypeCb.setCurrentIndex(defaultType)
             self.reloadProductionData()
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.loadDomains', exc_info=True)
             self.showMessage('Não foi possível carregar as listas do SAP: {0}'.format(e), True)
 
         for code in (wizardState.CQ_REVISAO_CORRECAO, wizardState.CQ_SEM_REVISAO, wizardState.CQ_REVISAO):
@@ -498,6 +502,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
             self.state.productionDataId = productionDataId
             self.state.blockId = block['id']
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.onCreateLot', exc_info=True)
             self.showMessage('Falha ao criar: {0}'.format(e), True)
             return
 
@@ -547,6 +552,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
             candidates = wizardState.modelLotCandidates(
                 self.sap.getAllLots(), self.state.productionLineId, self.state.lotId)
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.refreshModelLots', exc_info=True)
             self.showMessage('Não foi possível listar os lotes-modelo: {0}'.format(e), True)
             candidates = []
         for lot in candidates:
@@ -573,6 +579,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
             for phase in phases:
                 self.controller.createDefaultStep(cq, phase['fase_id'], self.state.lotId)
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.onApplyProfiles', exc_info=True)
             self.showMessage('Falha ao aplicar: {0}'.format(e), True)
             return
 
@@ -614,6 +621,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
         try:
             products = self.sap.getProductsByLot(self.state.lotId)
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.onLoadProducts', exc_info=True)
             self.showMessage('Produtos enviados, mas não foi possível conferir: {0}'.format(e), True)
             return
         if not products:
@@ -642,6 +650,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
             self.controller.createSapProducts(
                 layer, self.state.lotId, associatedFields, self.productOnlySelectedCkb.isChecked())
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.loadProductsFromLayer', exc_info=True)
             self.showMessage('Falha ao carregar produtos: {0}'.format(e), True)
             return False
         self.uuidWarning = ''
@@ -671,6 +680,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
                 'crs': self.FRAME_CRS
             })
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.loadProductsFromMiList', exc_info=True)
             self.showMessage('Não foi possível gerar as molduras: {0}'.format(e), True)
             return False
 
@@ -700,6 +710,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
         try:
             self.sap.createProducts(self.state.lotId, products)
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.loadProductsFromMiList', exc_info=True)
             self.showMessage('Falha ao criar os produtos: {0}'.format(e), True)
             return False
         self.uuidWarning = (' O nome das folhas ficou em branco (preencha em Gerenciar Produtos) e o '
@@ -715,6 +726,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
             subphases = [s for s in self.sap.getSubphases()
                          if s.get('linha_producao_id') == self.state.productionLineId]
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.refreshSubphases', exc_info=True)
             self.showMessage('Não foi possível listar as subfases: {0}'.format(e), True)
             return
         seen = set()
@@ -856,6 +868,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
                 'onlySelected': onlySelected
             })
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.onGenerateWorkUnits', exc_info=True)
             self.showMessage('Falha ao gerar as unidades de trabalho: {0}'.format(e), True)
             return
 
@@ -918,6 +931,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
                 layer, self.state.lotId, subphaseIds, False, associatedFields)
             workUnits = self.sap.getWorkUnitsByLot(self.state.lotId)
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.onLoadWorkUnits', exc_info=True)
             self.showMessage('Falha ao carregar as unidades de trabalho: {0}'.format(e), True)
             return
         if not workUnits:
@@ -933,6 +947,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
         try:
             workUnits = self.sap.getWorkUnitsByLot(self.state.lotId)
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.confirmWorkUnitLoad', exc_info=True)
             self.showMessage('Não foi possível conferir as UTs existentes: {0}'.format(e), True)
             return False
         counts = wizardState.existingWorkUnitsBySubphase(workUnits, subphaseIds)
@@ -958,6 +973,7 @@ class NewLotWizard(QtWidgets.QDockWidget):
                 'atividades_revisao_final': self.revisionFinalCkb.isChecked()
             })
         except Exception as e:
+            logger.warning('Falha ignorada em NewLotWizard.onCreateActivities', exc_info=True)
             self.showMessage('Falha ao criar as atividades: {0}'.format(e), True)
             return
         self.state.activitiesCreated = True

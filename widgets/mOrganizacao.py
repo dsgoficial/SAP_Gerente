@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 from qgis.PyQt import QtCore, QtWidgets
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MOrganizacao(QtWidgets.QDialog):
@@ -49,6 +52,7 @@ class MOrganizacao(QtWidgets.QDialog):
         try:
             self.registros = self.sap.getMetadadoOrganizacao() or []
         except Exception as e:
+            logger.exception('Falha em MOrganizacao._fetch')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
             self.registros = []
         for r in self.registros:
@@ -86,4 +90,5 @@ class MOrganizacao(QtWidgets.QDialog):
             QtWidgets.QMessageBox.information(self, 'Aviso', message or 'Organizações salvas.')
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MOrganizacao._salvar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

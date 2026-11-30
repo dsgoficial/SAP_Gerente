@@ -184,6 +184,7 @@ class MProfileTableBase(MDialog):
             message = getattr(self.sap, self.UPDATE)(updateData)
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MProfileTableBase.saveTable')
             self.showError('Aviso', str(e))
         self.fetchData()
 
@@ -200,6 +201,7 @@ class MProfileTableBase(MDialog):
             message = getattr(self.sap, self.DELETE)(rowsIds)
             message and self.showInfo('Aviso', message)
         except Exception as e:
+            logger.exception('Falha em MProfileTableBase.removeSelected')
             self.showError('Aviso', str(e))
 
     @QtCore.pyqtSlot(bool)

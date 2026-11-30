@@ -2,6 +2,9 @@
 import os
 
 from qgis.PyQt import QtWidgets
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MCreditosQpt(QtWidgets.QDialog):
@@ -84,6 +87,7 @@ class MCreditosQpt(QtWidgets.QDialog):
         try:
             self.registros = self.sap.getCreditosQpt() or []
         except Exception:
+            logger.warning('Falha ignorada em MCreditosQpt._fetch', exc_info=True)
             self.registros = []
         self.tabela.blockSignals(True)
         self.tabela.setRowCount(0)
@@ -131,6 +135,7 @@ class MCreditosQpt(QtWidgets.QDialog):
             with open(filePath, 'r', encoding='utf-8') as f:
                 self.qptContent = f.read()
         except Exception as e:
+            logger.exception('Falha em MCreditosQpt._selecionarArquivo')
             QtWidgets.QMessageBox.critical(self, 'Erro', 'Não foi possível ler o arquivo: {}'.format(str(e)))
             return
         self.arquivoLe.setText(filePath)
@@ -157,6 +162,7 @@ class MCreditosQpt(QtWidgets.QDialog):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MCreditosQpt._salvar')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))
 
     def _remover(self):
@@ -175,4 +181,5 @@ class MCreditosQpt(QtWidgets.QDialog):
                 QtWidgets.QMessageBox.information(self, 'Aviso', message)
             self._fetch()
         except Exception as e:
+            logger.exception('Falha em MCreditosQpt._remover')
             QtWidgets.QMessageBox.critical(self, 'Erro', str(e))

@@ -8,6 +8,9 @@ esperados (loteCombo, destinoCombo, alvoCombo, pastaLe, log) e implementam a
 parte especifica.
 """
 from qgis.PyQt import QtWidgets
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MLoteComboDialog(QtWidgets.QDialog):
@@ -17,6 +20,7 @@ class MLoteComboDialog(QtWidgets.QDialog):
         try:
             lotes = self.sap.getAllLots() or []
         except Exception:
+            logger.warning('Falha ignorada em MLoteComboDialog._loadLotes', exc_info=True)
             lotes = []
         # Se o widget tiver um checkbox 'Mostrar lotes finalizados' e ele estiver
         # desmarcado, exibe apenas lotes em execucao (status_id == 1).
@@ -48,6 +52,7 @@ class MMetadadoLoteAlvo(MLoteComboDialog):
             try:
                 produtos = self.sap.getProdutosDoLote(loteId) or []
             except Exception:
+                logger.warning('Falha ignorada em MMetadadoLoteAlvo._loadAlvos', exc_info=True)
                 produtos = []
             for p in produtos:
                 label = p.get('inom') or p.get('mi') or p.get('nome') or str(p.get('id'))
