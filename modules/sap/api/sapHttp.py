@@ -486,18 +486,6 @@ class SapHttp:
     def deleteRules(self, ids):
         return self._apiDelete('projeto/regras', 'regras_ids', ids)
 
-    def getRuleSet(self):
-        return self._apiGet('projeto/grupo_regras')
-
-    def createRuleSet(self, data):
-        return self._apiCreate('projeto/grupo_regras', 'grupo_regras', data)
-
-    def updateRuleSet(self, data):
-        return self._apiUpdate('projeto/grupo_regras', 'grupo_regras', data)
-
-    def deleteRuleSet(self, ids):
-        return self._apiDelete('projeto/grupo_regras', 'grupo_regras_ids', ids)
-    
     def getQgisProject(self):
         response = self.httpGet(
             url="{0}/gerencia/projeto_qgis".format(self.getServer())

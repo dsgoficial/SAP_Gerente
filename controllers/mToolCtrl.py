@@ -160,34 +160,6 @@ class MToolCtrl(QObject):
     def updateSapStyles(self, data):
         self._executeCrud('MStyles', self.sapCtrl.updateStyles, self.sapCtrl.getStyles, data)
 
-    def getSapRuleSet(self, parent=None):
-        return self.sapCtrl.getRuleSet()
-
-    def addRuleSet(self):
-        mRules = self.widgetFactory.create('MRules', self)
-        mRuleSet = self.widgetFactory.create('MRuleSet', self, mRules)
-        addRuleSetForm = self.widgetFactory.create(
-            'AddRuleSetForm',
-            parent=mRuleSet
-        )
-        if not addRuleSetForm.exec():
-            return
-        inputRuleSetData = addRuleSetForm.getData()
-        self.createSapRuleSet([inputRuleSetData])
-
-    def createSapRuleSet(self, data):
-        self._executeCrud('MRuleSet', self.sapCtrl.createRuleSet, self.getSapRuleSet, data)
-
-    def updateSapRuleSet(self, data):
-        self._executeCrud('MRuleSet', self.sapCtrl.updateRuleSet, self.getSapRuleSet, data)
-
-    def deleteSapRuleSet(self, ids):
-        self._executeCrud('MRuleSet', self.sapCtrl.deleteRuleSet, self.getSapRuleSet, ids)
-    
-    def downloadCsvRulesTemplate(self, destPath):
-        rules = self.widgetFactory.create('Rules')
-        rules.saveTemplateCsv(destPath)
-    
     def downloadSapQgisProject(self, destPath):
         self.sapCtrl.downloadQgisProject(destPath)
 
