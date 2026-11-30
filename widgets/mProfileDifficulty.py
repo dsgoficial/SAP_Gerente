@@ -3,7 +3,7 @@ from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 import json
 from .addProfileDifficulty import AddProfileDifficulty
-from .addProfileDifficultyLot import AddProfileDifficultyLot
+from .profileLotForms import AddProfileDifficultyLot
 
 class MProfileDifficulty(MDialog):
 

@@ -6,18 +6,18 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>404</width>
-    <height>86</height>
+    <width>438</width>
+    <height>107</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Copiar Perfil Modelo</string>
+   <string>Perfil por Lote</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
    <item row="0" column="0">
-    <layout class="QHBoxLayout" name="horizontalLayout_7">
+    <layout class="QHBoxLayout" name="horizontalLayout_4">
      <item>
-      <widget class="QLabel" name="label_7">
+      <widget class="QLabel" name="label_4">
        <property name="sizePolicy">
         <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
          <horstretch>0</horstretch>
@@ -42,7 +42,7 @@
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="lotCb"/>
+      <widget class="QComboBox" name="lotsCb"/>
      </item>
     </layout>
    </item>

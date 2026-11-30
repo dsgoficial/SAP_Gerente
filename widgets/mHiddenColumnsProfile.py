@@ -3,7 +3,7 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addHiddenColumnsProfileForm import AddHiddenColumnsProfileForm
-from .addHiddenColumnsProfileLotForm import AddHiddenColumnsProfileLotForm
+from .profileLotForms import AddHiddenColumnsProfileLotForm
 import json
 
 class MHiddenColumnsProfile(MDialog):

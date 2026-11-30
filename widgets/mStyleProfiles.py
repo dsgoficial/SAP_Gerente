@@ -3,7 +3,7 @@ import os
 from qgis.PyQt import QtCore
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addStyleProfileForm import AddStyleProfileForm
-from .addStyleProfileLotForm import AddStyleProfileLotForm
+from .profileLotForms import AddStyleProfileLotForm
 
 class MStyleProfiles(MDialog):
     

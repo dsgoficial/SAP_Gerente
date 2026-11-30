@@ -1,0 +1,2661 @@
+{
+ "AddAliasProfileLot/com_falha": {
+  "abrir": {
+   "classe": "AddAliasProfileLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createAliasProfile",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createAliasProfile"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddAliasProfileLot/com_selecao": {
+  "abrir": {
+   "classe": "AddAliasProfileLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createAliasProfile",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddAliasProfileLot/sem_selecao": {
+  "abrir": {
+   "classe": "AddAliasProfileLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Alias"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddHiddenColumnsProfileLotForm/com_falha": {
+  "abrir": {
+   "classe": "AddHiddenColumnsProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Colunas Ocultas"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createHiddenColumnsProfile",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createHiddenColumnsProfile"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddHiddenColumnsProfileLotForm/com_selecao": {
+  "abrir": {
+   "classe": "AddHiddenColumnsProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Colunas Ocultas"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createHiddenColumnsProfile",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddHiddenColumnsProfileLotForm/sem_selecao": {
+  "abrir": {
+   "classe": "AddHiddenColumnsProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Colunas Ocultas"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddMenuProfileLotForm/com_falha": {
+  "abrir": {
+   "classe": "AddMenuProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createMenuProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createMenuProfiles"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddMenuProfileLotForm/com_selecao": {
+  "abrir": {
+   "classe": "AddMenuProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createMenuProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddMenuProfileLotForm/sem_selecao": {
+  "abrir": {
+   "classe": "AddMenuProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Menu"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddModelProfileLotForm/com_falha": {
+  "abrir": {
+   "classe": "AddModelProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Modelo"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createModelProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createModelProfiles"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddModelProfileLotForm/com_selecao": {
+  "abrir": {
+   "classe": "AddModelProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Modelo"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createModelProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddModelProfileLotForm/sem_selecao": {
+  "abrir": {
+   "classe": "AddModelProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Modelo"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileDifficultyLot/com_falha": {
+  "abrir": {
+   "classe": "AddProfileDifficultyLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createProfileDifficulty",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createProfileDifficulty"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileDifficultyLot/com_selecao": {
+  "abrir": {
+   "classe": "AddProfileDifficultyLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createProfileDifficulty",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddProfileDifficultyLot/sem_selecao": {
+  "abrir": {
+   "classe": "AddProfileDifficultyLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Dificuldade"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileFinalizationLot/com_falha": {
+  "abrir": {
+   "classe": "AddProfileFinalizationLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createProfileFinalization",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createProfileFinalization"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileFinalizationLot/com_selecao": {
+  "abrir": {
+   "classe": "AddProfileFinalizationLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createProfileFinalization",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddProfileFinalizationLot/sem_selecao": {
+  "abrir": {
+   "classe": "AddProfileFinalizationLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Finalização"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileMonitoringLot/com_falha": {
+  "abrir": {
+   "classe": "AddProfileMonitoringLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createMonitoringProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createMonitoringProfiles"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddProfileMonitoringLot/com_selecao": {
+  "abrir": {
+   "classe": "AddProfileMonitoringLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createMonitoringProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddProfileMonitoringLot/sem_selecao": {
+  "abrir": {
+   "classe": "AddProfileMonitoringLot",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Monitoramento"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddRuleProfileLotForm/com_falha": {
+  "abrir": {
+   "classe": "AddRuleProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       {
+        "id": 1,
+        "linha_producao_id": 1,
+        "nome": "Lote1"
+       }
+      ],
+      [
+       "Lote3",
+       {
+        "id": 3,
+        "linha_producao_id": 1,
+        "nome": "Lote3"
+       }
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Regra"
+  },
+  "antes_ok": {
+   "dado": {
+    "id": 1,
+    "linha_producao_id": 1,
+    "nome": "Lote1"
+   },
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createRuleProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createRuleProfiles"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddRuleProfileLotForm/com_selecao": {
+  "abrir": {
+   "classe": "AddRuleProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       {
+        "id": 1,
+        "linha_producao_id": 1,
+        "nome": "Lote1"
+       }
+      ],
+      [
+       "Lote3",
+       {
+        "id": 3,
+        "linha_producao_id": 1,
+        "nome": "Lote3"
+       }
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Regra"
+  },
+  "antes_ok": {
+   "dado": {
+    "id": 1,
+    "linha_producao_id": 1,
+    "nome": "Lote1"
+   },
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createRuleProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddRuleProfileLotForm/sem_selecao": {
+  "abrir": {
+   "classe": "AddRuleProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       {
+        "id": 1,
+        "linha_producao_id": 1,
+        "nome": "Lote1"
+       }
+      ],
+      [
+       "Lote3",
+       {
+        "id": 3,
+        "linha_producao_id": 1,
+        "nome": "Lote3"
+       }
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Regra"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddStyleProfileLotForm/com_falha": {
+  "abrir": {
+   "classe": "AddStyleProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       {
+        "id": 1,
+        "linha_producao_id": 1,
+        "nome": "Lote1"
+       }
+      ],
+      [
+       "Lote2",
+       {
+        "id": 2,
+        "linha_producao_id": 1,
+        "nome": "Lote2"
+       }
+      ],
+      [
+       "Lote3",
+       {
+        "id": 3,
+        "linha_producao_id": 1,
+        "nome": "Lote3"
+       }
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Estilo"
+  },
+  "antes_ok": {
+   "dado": {
+    "id": 1,
+    "linha_producao_id": 1,
+    "nome": "Lote1"
+   },
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createStyleProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createStyleProfiles"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddStyleProfileLotForm/com_selecao": {
+  "abrir": {
+   "classe": "AddStyleProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       {
+        "id": 1,
+        "linha_producao_id": 1,
+        "nome": "Lote1"
+       }
+      ],
+      [
+       "Lote2",
+       {
+        "id": 2,
+        "linha_producao_id": 1,
+        "nome": "Lote2"
+       }
+      ],
+      [
+       "Lote3",
+       {
+        "id": 3,
+        "linha_producao_id": 1,
+        "nome": "Lote3"
+       }
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Estilo"
+  },
+  "antes_ok": {
+   "dado": {
+    "id": 1,
+    "linha_producao_id": 1,
+    "nome": "Lote1"
+   },
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createStyleProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 1,
+   "visivel": false
+  }
+ },
+ "AddStyleProfileLotForm/sem_selecao": {
+  "abrir": {
+   "classe": "AddStyleProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       {
+        "id": 1,
+        "linha_producao_id": 1,
+        "nome": "Lote1"
+       }
+      ],
+      [
+       "Lote2",
+       {
+        "id": 2,
+        "linha_producao_id": 1,
+        "nome": "Lote2"
+       }
+      ],
+      [
+       "Lote3",
+       {
+        "id": 3,
+        "linha_producao_id": 1,
+        "nome": "Lote3"
+       }
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Estilo"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddThemesProfileLotForm/com_falha": {
+  "abrir": {
+   "classe": "AddThemesProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Temas"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createThemesProfile",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createThemesProfile"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddThemesProfileLotForm/com_selecao": {
+  "abrir": {
+   "classe": "AddThemesProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Temas"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createThemesProfile",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddThemesProfileLotForm/sem_selecao": {
+  "abrir": {
+   "classe": "AddThemesProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Adicionar Perfil Temas"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddWorkflowProfileLotForm/com_falha": {
+  "abrir": {
+   "classe": "AddWorkflowProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Workflow"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createWorkflowProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "falha simulada em createWorkflowProfiles"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ },
+ "AddWorkflowProfileLotForm/com_selecao": {
+  "abrir": {
+   "classe": "AddWorkflowProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Workflow"
+  },
+  "antes_ok": {
+   "dado": 1,
+   "indice": 1
+  },
+  "depois_ok": {
+   "chamadas": [
+    [
+     "createWorkflowProfiles",
+     [
+      [
+       {
+        "id": 50,
+        "lote_id": 1,
+        "nome": "perfil",
+        "subfase_id": 1
+       }
+      ]
+     ],
+     {}
+    ]
+   ],
+   "eventos": [
+    [
+     "msgbox",
+     "information",
+     "Salvo com sucesso!"
+    ]
+   ],
+   "resultado": 1,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 1,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": false
+  }
+ },
+ "AddWorkflowProfileLotForm/sem_selecao": {
+  "abrir": {
+   "classe": "AddWorkflowProfileLotForm",
+   "controles": {
+    "label_4": {
+     "habilitado": true,
+     "texto": "Lote:",
+     "tipo": "QLabel",
+     "visivel": true
+    },
+    "lotsCb": {
+     "habilitado": true,
+     "indice": 0,
+     "itens": [
+      [
+       "...",
+       null
+      ],
+      [
+       "Lote1",
+       1
+      ],
+      [
+       "Lote2",
+       2
+      ],
+      [
+       "Lote3",
+       3
+      ]
+     ],
+     "tipo": "QComboBox",
+     "visivel": true
+    },
+    "okBtn": {
+     "habilitado": true,
+     "texto": "Ok",
+     "tipo": "QPushButton",
+     "visivel": true
+    }
+   },
+   "titulo": "Copiar Perfil Workflow"
+  },
+  "antes_ok": {
+   "dado": null,
+   "indice": 0
+  },
+  "depois_ok": {
+   "chamadas": [],
+   "eventos": [
+    [
+     "msgbox",
+     "critical",
+     "Preencha todos os campos!"
+    ]
+   ],
+   "resultado": 0,
+   "selected": [
+    {
+     "id": 50,
+     "lote_id": 2,
+     "nome": "perfil",
+     "subfase_id": 1
+    }
+   ],
+   "sinal_save": 0,
+   "visivel": true
+  }
+ }
+}

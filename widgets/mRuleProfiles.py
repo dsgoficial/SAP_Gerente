@@ -3,7 +3,7 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addRuleProfileForm import AddRuleProfileForm
-from .addRuleProfileLotForm import AddRuleProfileLotForm
+from .profileLotForms import AddRuleProfileLotForm
 import textwrap
 
 class MRuleProfiles(MDialog):

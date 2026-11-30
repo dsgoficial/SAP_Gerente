@@ -3,7 +3,7 @@ import os
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog  import MDialog
 from .addWorkflowProfileForm import AddWorkflowProfileForm
-from .addWorkflowProfileLotForm import AddWorkflowProfileLotForm
+from .profileLotForms import AddWorkflowProfileLotForm
 
 class MWorkflowProfile(MDialog):
     
