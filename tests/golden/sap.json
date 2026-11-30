@@ -1,0 +1,7406 @@
+{
+ "__init__": {
+  "assinatura": "(self, qgis, fmeCtrl, loginSingleton=<class 'SAP_Gerente.modules.sap.factories.loginSingleton.LoginSingleton'>, messageFactory=<SAP_Gerente.modules.utils.factories.messageFactory.MessageFactory object at 0x?>)",
+  "pulado": true
+ },
+ "_apiCreate": {
+  "assinatura": "(self, endpoint, key, data, timeout=120)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/x",
+    "{\"x\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "_apiDelete": {
+  "assinatura": "(self, endpoint, key, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/x",
+    "{\"x\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "_apiGet": {
+  "assinatura": "(self, endpoint)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/x",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "_apiUpdate": {
+  "assinatura": "(self, endpoint, key, data, timeout=120)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/x",
+    "{\"x\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "_reAuth": {
+  "assinatura": "(self)",
+  "pulado": true
+ },
+ "_requestWithRetry": {
+  "assinatura": "(self, method, url, **kwargs)",
+  "excecao": "AttributeError: 'FakeSession' object has no attribute 'x'",
+  "requisicoes": []
+ },
+ "advanceActivityToNextStep": {
+  "assinatura": "(self, activityIds, endStep)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/atividade/avancar",
+    "{\"atividade_ids\": [1, 2], \"concluida\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "alterBlock": {
+  "assinatura": "(self, workspacesIds, lotId)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/unidade_trabalho/bloco",
+    "{\"unidade_trabalho_ids\": [1, 2], \"bloco_id\": 1}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "associateInputs": {
+  "assinatura": "(self, workspacesIds, inputGroupId, associationStrategyId, defaultPath)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/unidade_trabalho/insumos",
+    "{\"unidade_trabalho_ids\": [1, 2], \"grupo_insumo_id\": 1, \"estrategia_id\": 1, \"caminho_padrao\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaAlteracaoFluxo": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/alteracao_fluxo",
+    "{\"alteracao_fluxo\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaCampo": {
+  "assinatura": "(self, id, campo_data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/campo/campos/1",
+    "{\"campo\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": {
+   "dados": [
+    {
+     "code": 1,
+     "id": 1,
+     "nome": "n",
+     "uuid": "u"
+    }
+   ],
+   "message": "ok",
+   "sucesso": true,
+   "version": "2.0"
+  }
+ },
+ "atualizaClassesComplementaresOrto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/classes_complementares_orto",
+    "{\"classes_complementares_orto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaCreditosQpt": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/creditos_qpt",
+    "{\"creditos_qpt\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaFoto": {
+  "assinatura": "(self, id, foto_data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/campo/fotos/1",
+    "{\"foto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaImagensCartaOrtoimagem": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/imagens_carta_ortoimagem",
+    "{\"imagens_carta_ortoimagem\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaInformacoesEdicao": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/informacoes_edicao",
+    "{\"informacoes_edicao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaInformacoesProduto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/informacoes_produto",
+    "{\"informacoes_produto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaMetadadoOrganizacao": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/organizacao",
+    "{\"organizacoes\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaMetadadoUsuarios": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/usuario",
+    "{\"usuario\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaPerfilClassesComplementaresOrto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/perfil_classes_complementares_orto",
+    "{\"perfil_classes_complementares_orto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaSensorCartaOrtoimagem": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/metadados/sensor_carta_ortoimagem",
+    "{\"sensor_carta_ortoimagem\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "atualizaTracker": {
+  "assinatura": "(self, id, track_data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/campo/tracks/1",
+    "{\"track\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "authUser": {
+  "assinatura": "(self, user, password, server)",
+  "pulado": true
+ },
+ "checkError": {
+  "assinatura": "(self, response)",
+  "excecao": "AttributeError: 'str' object has no attribute 'status_code'",
+  "requisicoes": []
+ },
+ "closeSession": {
+  "assinatura": "(self)",
+  "pulado": true
+ },
+ "copySetupLot": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/lote/copiar",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "copyWorkUnit": {
+  "assinatura": "(self, workspacesIds, stepsIds, associateInputs)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/unidade_trabalho/copiar",
+    "{\"unidade_trabalho_ids\": [1, 2], \"subfase_ids\": [1, 2], \"associar_insumos\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createActivities": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/atividades",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createAlias": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/alias",
+    "{\"alias\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createAliasProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_alias",
+    "{\"perfis_alias\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createAllActivities": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/atividades/todas",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createBlockInputs": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/bloco/insumos",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createBlocks": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/bloco",
+    "{\"blocos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createChangeReport": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/relatorio_alteracao",
+    "{\"relatorio_alteracao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createDefaultStep": {
+  "assinatura": "(self, padraoCq, phaseId, lotId)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/etapas/padrao",
+    "{\"padrao_cq\": \"x\", \"fase_id\": 1, \"lote_id\": 1}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createFilaPrioritaria": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/fila_prioritaria",
+    "{\"fila_prioritaria\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createFmeProfiles": {
+  "assinatura": "(self, fmeProfiles)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_fme",
+    "{\"perfis_fme\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createFmeServers": {
+  "assinatura": "(self, fmeServers)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/gerenciador_fme",
+    "{\"gerenciador_fme\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createGroupStyles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/grupo_estilos",
+    "{\"grupo_estilos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createHiddenColumns": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/colunas_ocultas",
+    "{\"colunas_ocultas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createHiddenColumnsProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_colunas_ocultas",
+    "{\"perfis_colunas_ocultas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createInputGroups": {
+  "assinatura": "(self, inputGroups)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/grupo_insumo",
+    "{\"grupo_insumos\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createInputs": {
+  "assinatura": "(self, inputGroupCode, inputGroupId, inputs)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/insumo",
+    "{\"tipo_insumo\": \"x\", \"grupo_insumo\": 1, \"insumos\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createLineages": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_linhagem",
+    "{\"perfis_linhagem\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createLots": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/lote",
+    "{\"lotes\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createMenuProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_menu",
+    "{\"perfis_menu\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createMenus": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/menus",
+    "{\"menus\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createModelProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_modelo",
+    "{\"perfis_modelo\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createModels": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/modelos",
+    "{\"modelos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createMonitoringProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/microcontrole/configuracao/perfil_monitoramento",
+    "{\"perfis_monitoramento\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createPITs": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/pit",
+    "{\"pit\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createPlugins": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/plugins",
+    "{\"plugins\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createPriorityGroupActivity": {
+  "assinatura": "(self, activityIds, priority, profileId)",
+  "excecao": "ValueError: invalid literal for int() with base 10: 'x'",
+  "requisicoes": []
+ },
+ "createProductLine": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/linha_producao",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createProductionData": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/dado_producao",
+    "{\"dado_producao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createProductionProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/perfil_producao",
+    "{\"perfil_producao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createProducts": {
+  "assinatura": "(self, lotId, products)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/produto",
+    "{\"lote_id\": 1, \"produtos\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createProfileDifficulty": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_dificuldade_operador",
+    "{\"perfis_dificuldade_operador\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createProfileFinalization": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_requisito_finalizacao",
+    "{\"perfis_requisito\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createProfileProductionStep": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/perfil_producao_etapa",
+    "{\"perfil_producao_etapa\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createProjects": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/projetos",
+    "{\"projetos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createRuleProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_regras",
+    "{\"perfis_regras\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createRules": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/regras",
+    "{\"regras\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createShortcuts": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/atalhos",
+    "{\"qgis_shortcuts\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createStyleProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_estilos",
+    "{\"perfis_estilos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createStyles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/estilos",
+    "{\"estilos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createThemes": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/temas",
+    "{\"temas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createThemesProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_temas",
+    "{\"perfis_temas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createUserBlockProduction": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/perfil_bloco_operador",
+    "{\"perfil_bloco_operador\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createUserProfileProduction": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/perfil_producao_operador",
+    "{\"perfil_producao_operador\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createWorkflowProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/perfil_workflow_dsgtools",
+    "{\"perfil_workflow_dsgtools\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "createWorkflows": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/workflow",
+    "{\"workflows\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaCampo": {
+  "assinatura": "(self, campo)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/campo/campos",
+    "{\"campo\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "criaClassesComplementaresOrto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/classes_complementares_orto",
+    "{\"classes_complementares_orto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaCreditosQpt": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/creditos_qpt",
+    "{\"creditos_qpt\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaFotos": {
+  "assinatura": "(self, fotos)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/campo/fotos",
+    "\"x\"",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "criaImagensCartaOrtoimagem": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/imagens_carta_ortoimagem",
+    "{\"imagens_carta_ortoimagem\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaInformacoesEdicao": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/informacoes_edicao",
+    "{\"informacoes_edicao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaInformacoesProduto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/informacoes_produto",
+    "{\"informacoes_produto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaMetadadoUsuarios": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/usuario",
+    "{\"usuario\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaPalavraChaveProduto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/palavra_chave_produto",
+    "{\"palavras_chave_produto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaPerfilClassesComplementaresOrto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/perfil_classes_complementares_orto",
+    "{\"perfil_classes_complementares_orto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaProdutosCampo": {
+  "assinatura": "(self, associacoes)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/campo/produtos_campo",
+    "{\"associacoes\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaResponsavelFaseProduto": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/responsavel_fase_produto",
+    "{\"responsavel_fase_produto\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaSensorCartaOrtoimagem": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/metadados/sensor_carta_ortoimagem",
+    "{\"sensor_carta_ortoimagem\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "criaTracker": {
+  "assinatura": "(self, track_data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/campo/tracks",
+    "{\"track\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "criaTrackerPonto": {
+  "assinatura": "(self, tracks_ponto)",
+  "excecao": "TypeError: list indices must be integers or slices, not str",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/campo/tracks_ponto",
+    "\"x\"",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ]
+ },
+ "cutUT": {
+  "assinatura": "(self, workspacesId, cutGeoms)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/unidade_trabalho/cut",
+    "{\"unidade_trabalho_id\": 1, \"cut_geoms\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaCampo": {
+  "assinatura": "(self, id)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/campo/campos/1",
+    "{\"id\": 1}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaClassesComplementaresOrto": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/classes_complementares_orto",
+    "{\"classes_complementares_orto_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaCreditosQpt": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/creditos_qpt",
+    "{\"creditos_qpt_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaFoto": {
+  "assinatura": "(self, id)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/campo/fotos/1",
+    "{\"id\": 1}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaImagensCartaOrtoimagem": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/imagens_carta_ortoimagem",
+    "{\"imagens_carta_ortoimagem_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaInformacoesEdicao": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/informacoes_edicao",
+    "{\"informacoes_edicao_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaInformacoesProduto": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/informacoes_produto",
+    "{\"informacoes_produto_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaMetadadoUsuarios": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/usuario",
+    "{\"usuarios_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaPalavraChaveProduto": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/palavra_chave_produto",
+    "{\"palavras_chave_produto_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaPerfilClassesComplementaresOrto": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/perfil_classes_complementares_orto",
+    "{\"perfil_classes_complementares_orto_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaProdutoByCampoId": {
+  "assinatura": "(self, campo_id)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/campo/produtos_campo/1",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaResponsavelFaseProduto": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/responsavel_fase_produto",
+    "{\"responsavel_fase_produto_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaSensorCartaOrtoimagem": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/metadados/sensor_carta_ortoimagem",
+    "{\"sensor_carta_ortoimagem_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletaTracker": {
+  "assinatura": "(self, id)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/campo/tracks/1",
+    "{\"id\": 1}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteActivities": {
+  "assinatura": "(self, activityIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/atividades",
+    "{\"atividades_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteAlias": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/alias",
+    "{\"alias_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteAliasProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_alias",
+    "{\"perfis_alias_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteAssociatedInputs": {
+  "assinatura": "(self, workspacesIds, inputGroupId)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/unidade_trabalho/insumos",
+    "{\"unidade_trabalho_ids\": [1, 2], \"grupo_insumo_id\": 1}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteBlocks": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/bloco",
+    "{\"bloco_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteChangeReport": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/relatorio_alteracao",
+    "{\"relatorio_alteracao_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteFilaPrioritaria": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/fila_prioritaria",
+    "{\"fila_prioritaria_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteFilaPrioritariaGrupo": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/fila_prioritaria_grupo",
+    "{\"fila_prioritaria_grupo_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteFmeProfiles": {
+  "assinatura": "(self, fmeProfilesIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_fme",
+    "{\"perfil_fme_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteFmeServers": {
+  "assinatura": "(self, fmeServersIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/gerenciador_fme",
+    "{\"servidores_id\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteGroupStyles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/grupo_estilos",
+    "{\"grupo_estilos_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteHiddenColumns": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/colunas_ocultas",
+    "{\"colunas_ocultas_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteHiddenColumnsProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_colunas_ocultas",
+    "{\"perfil_colunas_ocultas_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteInputGroups": {
+  "assinatura": "(self, inputGroupIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/grupo_insumo",
+    "{\"grupo_insumos_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteInsumos": {
+  "assinatura": "(self, insumoIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/insumo",
+    "{\"insumo_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteLayers": {
+  "assinatura": "(self, layersIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/camadas",
+    "{\"camadas_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteLineages": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_linhagem",
+    "{\"perfil_linhagem_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteLoteWithoutProduct": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/perigo/lote_sem_produto",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   true,
+   "ok"
+  ]
+ },
+ "deleteLots": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/lote",
+    "{\"lote_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteMenuProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_menu",
+    "{\"perfil_menu_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteMenus": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/menus",
+    "{\"menus_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteModelProfiles": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_modelo",
+    "{\"perfil_modelo_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteModels": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/modelos",
+    "{\"modelos_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteMonitoringProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/microcontrole/configuracao/perfil_monitoramento",
+    "{\"perfis_monitoramento_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletePITs": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/pit",
+    "{\"pit_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deletePlugins": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/plugins",
+    "{\"plugins_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteProductionData": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/dado_producao",
+    "{\"dado_producao_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteProductionProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/perfil_producao",
+    "{\"perfil_producao_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteProducts": {
+  "assinatura": "(self, productsIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/produto",
+    "{\"produto_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteProductsWithoutUT": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/perigo/produtos_sem_unidade_trabalho",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   true,
+   "ok"
+  ]
+ },
+ "deleteProfileDifficulty": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_dificuldade_operador",
+    "{\"perfis_dificuldade_operador_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteProfileFinalization": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_requisito_finalizacao",
+    "{\"perfil_requisito_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteProfileProductionStep": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/perfil_producao_etapa",
+    "{\"perfil_producao_etapa_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteProjects": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/projetos",
+    "{\"projeto_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteRuleProfiles": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_regras",
+    "{\"perfil_regras_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteRules": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/regras",
+    "{\"regras_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteShortcuts": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/atalhos",
+    "{\"qgis_shortcuts_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteStyleProfiles": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_estilos",
+    "{\"perfil_estilos_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteStyles": {
+  "assinatura": "(self, ids)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/estilos",
+    "{\"estilos_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteThemes": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/temas",
+    "{\"temas_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteThemesProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_temas",
+    "{\"perfil_temas_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteUTWithoutActivity": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/perigo/ut_sem_atividade",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteUserActivities": {
+  "assinatura": "(self, userId)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/perigo/atividades/usuario/1",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteUserBlockProduction": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/perfil_bloco_operador",
+    "{\"perfil_bloco_operador_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteUserProfileProduction": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/gerencia/perfil_producao_operador",
+    "{\"perfil_producao_operador_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteWorkUnitActivities": {
+  "assinatura": "(self, workUnitIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/unidade_trabalho/atividades",
+    "{\"unidade_trabalho_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteWorkUnits": {
+  "assinatura": "(self, workspacesIds)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/unidade_trabalho",
+    "{\"unidade_trabalho_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteWorkflowProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/configuracao/perfil_workflow_dsgtools",
+    "{\"perfil_workflow_dsgtools_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "deleteWorkflows": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "delete",
+    "https://srv/api/projeto/workflow",
+    "{\"workflows_ids\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "downloadQgisProject": {
+  "assinatura": "(self, destPath)",
+  "pulado": true
+ },
+ "endLocalMode": {
+  "assinatura": "(self, dbData)",
+  "pulado": true
+ },
+ "exportToSAPLocal": {
+  "assinatura": "(self, activityData)",
+  "pulado": true
+ },
+ "fillCommentActivity": {
+  "assinatura": "(self, activityIds, commentActivity, commentWorkspace)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/observacao",
+    "{\"atividade_ids\": [1, 2], \"observacao_atividade\": \"x\", \"observacao_unidade_trabalho\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "getActiveProductionLines": {
+  "assinatura": "(self)",
+  "excecao": "KeyError: 'linha_producao'",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/linha_producao?status=ativo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ]
+ },
+ "getActiveSubphases": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/subfases?status=ativo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getActiveUsers": {
+  "assinatura": "(self)",
+  "excecao": "KeyError: 'ativo'",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/usuarios",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ]
+ },
+ "getActivityDataById": {
+  "assinatura": "(self, activityId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/atividade/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": {
+   "dados": [
+    {
+     "code": 1,
+     "id": 1,
+     "nome": "n",
+     "uuid": "u"
+    }
+   ],
+   "message": "ok",
+   "password": "x",
+   "sucesso": true,
+   "user": "x",
+   "version": "2.0"
+  }
+ },
+ "getAlias": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/alias",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAliasProfile": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_alias",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAllBlocks": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/bloco",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAllInputGroups": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/grupo_insumo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAllLots": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/lote",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAllProjects": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/projetos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAlteracaoFluxo": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/alteracao_fluxo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAssociationStrategies": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/tipo_estrategia_associacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAtividadeSubfase": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/acompanhamento/atividade_subfase",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getAuthDatabase": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/login",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getBlocks": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/bloco?status=execucao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getCampos": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/campos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getCategorias": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/categoria",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getChangeReport": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/relatorio_alteracao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getClassesComplementaresOrto": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/classes_complementares_orto",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getCommentsByActivity": {
+  "assinatura": "(self, activityId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/atividade/1/observacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getCreditosQpt": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/creditos_qpt",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getDadosSiteAcompanhamentoZip": {
+  "assinatura": "(self)",
+  "excecao": "AttributeError: 'FakeResponse' object has no attribute 'content'",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/acompanhamento/dados_site_acompanhamento",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ]
+ },
+ "getDatabases": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/banco_dados",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getFilaPrioritaria": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/fila_prioritaria",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getFilaPrioritariaGrupo": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/fila_prioritaria_grupo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getFmeProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_fme",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getFmeServers": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/gerenciador_fme",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getFotoById": {
+  "assinatura": "(self, id)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/fotos/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getFotos": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/fotos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getFotosByCampo": {
+  "assinatura": "(self, campo_id)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/fotos/campos/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getGroupStyles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/grupo_estilos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getHiddenColumns": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/colunas_ocultas",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getHiddenColumnsProfile": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_colunas_ocultas",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getImagensCartaOrtoimagem": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/imagens_carta_ortoimagem",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getInformacoesEdicao": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/informacoes_edicao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getInformacoesProduto": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/informacoes_produto",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getInputGroups": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/grupo_insumo?disponivel=true",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getInputTypes": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/tipo_insumo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getInsumos": {
+  "assinatura": "(self, grupoInsumoId=None, tipoInsumoCode=None)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/insumo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getInsumosPorUT": {
+  "assinatura": "(self, unidadeTrabalhoId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/unidade_trabalho/insumos?unidade_trabalho_id=1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getJsonEdicaoLote": {
+  "assinatura": "(self, loteId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/json_edicao/lote/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getLayers": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/camadas",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getLayersProductionLines": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/camadas/linha_producao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getLayersQgisProject": {
+  "assinatura": "(self, projectInProgress, block, lotInProgress)",
+  "excecao": "TypeError: string indices must be integers, not 'str'",
+  "requisicoes": []
+ },
+ "getLineages": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_linhagem",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getLots": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/lote?status=execucao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMenuProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_menu",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMenus": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/menus",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoCodigoClassificacao": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/codigo_classificacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoCodigoRestricao": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/codigo_restricao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoDatumVertical": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/datum_vertical",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoEspecificacao": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/especificacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoOrganizacao": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/organizacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoTipoPalavraChave": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/tipo_palavra_chave",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoUsuarios": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/usuario",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoXmlLote": {
+  "assinatura": "(self, loteId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/xml/lote/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getModelProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_modelo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getModels": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/modelos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMonitoringProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/microcontrole/configuracao/perfil_monitoramento",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMonitoringTypes": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/microcontrole/tipo_monitoramento",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getNextActivityDataByUser": {
+  "assinatura": "(self, userId, nextActivity)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/atividade/usuario/1?proxima=true",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": {
+   "dados": [
+    {
+     "code": 1,
+     "id": 1,
+     "nome": "n",
+     "uuid": "u"
+    }
+   ],
+   "message": "ok",
+   "password": "x",
+   "sucesso": true,
+   "user": "x",
+   "version": "2.0"
+  }
+ },
+ "getPITs": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/pit",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getPalavraChaveProduto": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/palavra_chave_produto",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getPerfilClassesComplementaresOrto": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/perfil_classes_complementares_orto",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getPhases": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/fases",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getPlugins": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/plugins",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProblemActivity": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/problema_atividade",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProducaoDetalhada": {
+  "assinatura": "(self, ano)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/pit/producao_detalhada/x",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProductionData": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/dado_producao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProductionDataType": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/tipo_dado_producao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProductionLines": {
+  "assinatura": "(self)",
+  "excecao": "KeyError: 'linha_producao'",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/linha_producao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ]
+ },
+ "getProductionProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/perfil_producao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProductsByLot": {
+  "assinatura": "(self, lote_id)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/produto?lote_id=1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProdutosByCampoId": {
+  "assinatura": "(self, campo_id)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/produtos_campo/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProdutosByLot": {
+  "assinatura": "(self, lot_id)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/produtos/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProdutosCampo": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/produtos_campo",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProdutosDoLote": {
+  "assinatura": "(self, loteId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/produtos/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProfileDifficulty": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_dificuldade_operador",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProfileDifficultyType": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/tipo_perfil_dificuldade",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProfileFinalization": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_requisito_finalizacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProfileProductionStep": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/perfil_producao_etapa",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getProjects": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/projetos?status=execucao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getQgisProject": {
+  "assinatura": "(self)",
+  "excecao": "TypeError: list indices must be integers or slices, not str",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/projeto_qgis",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ]
+ },
+ "getQgisVersion": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/versao_qgis",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getRemotePluginsPath": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/plugin_path",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": {
+   "dados": [
+    {
+     "code": 1,
+     "id": 1,
+     "nome": "n",
+     "uuid": "u"
+    }
+   ],
+   "message": "ok",
+   "sucesso": true,
+   "version": "2.0"
+  }
+ },
+ "getResponsavelFaseProduto": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/responsavel_fase_produto",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getResumoUsuario": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/acompanhamento/resumo_usuario",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getRoutines": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/tipo_rotina",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getRuleProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_regras",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getRules": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/regras",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getRunningActivities": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/acompanhamento/atividades_em_execucao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getSensorCartaOrtoimagem": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/sensor_carta_ortoimagem",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getServer": {
+  "assinatura": "(self)",
+  "requisicoes": [],
+  "retorno": "https://srv/api"
+ },
+ "getShortcuts": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/atalhos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getShowTypes": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/tipo_exibicao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getSituacoes": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/situacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getStatusDomain": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/status",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getStepType": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/tipo_etapa",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getSteps": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/etapas",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getStyleProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_estilos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getStyles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/estilos",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getSubphases": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/subfases",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getThemes": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/temas",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getThemesProfile": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_temas",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getToken": {
+  "assinatura": "(self)",
+  "requisicoes": [],
+  "retorno": "tok"
+ },
+ "getTracks": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/tracks",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getTracksByCampo": {
+  "assinatura": "(self, campo_id)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/campo/tracks/campos/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getUserBlocks": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/perfil_bloco_operador",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getUserProfileProduction": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/perfil_producao_operador",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getUsers": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/usuarios",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getUsersFromAuthService": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/usuarios/servico_autenticacao",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getWorkUnitsByLot": {
+  "assinatura": "(self, lotId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/unidade_trabalho?lote_id=1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getWorkflowProfiles": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/configuracao/perfil_workflow_dsgtools",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getWorkflows": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/projeto/workflow",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "httpDelete": {
+  "assinatura": "(self, url, postData=None, headers=None)",
+  "requisicoes": [
+   [
+    "delete",
+    "x",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "<__main__.FakeResponse object at 0x?>"
+ },
+ "httpDeleteJson": {
+  "assinatura": "(self, url, postData)",
+  "requisicoes": [
+   [
+    "delete",
+    "x",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "<__main__.FakeResponse object at 0x?>"
+ },
+ "httpGet": {
+  "assinatura": "(self, url)",
+  "requisicoes": [
+   [
+    "get",
+    "x",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "<__main__.FakeResponse object at 0x?>"
+ },
+ "httpPost": {
+  "assinatura": "(self, url, postData, headers, timeout=120)",
+  "excecao": "TypeError: 'str' object does not support item assignment",
+  "requisicoes": []
+ },
+ "httpPostJson": {
+  "assinatura": "(self, url, postData, timeout=120)",
+  "requisicoes": [
+   [
+    "post",
+    "x",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "<__main__.FakeResponse object at 0x?>"
+ },
+ "httpPut": {
+  "assinatura": "(self, url, postData=None, headers=None, timeout=120)",
+  "requisicoes": [
+   [
+    "put",
+    "x",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "<__main__.FakeResponse object at 0x?>"
+ },
+ "httpPutJson": {
+  "assinatura": "(self, url, postData, timeout=120)",
+  "requisicoes": [
+   [
+    "put",
+    "x",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "<__main__.FakeResponse object at 0x?>"
+ },
+ "importLayers": {
+  "assinatura": "(self, layersImported)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/configuracao/camadas",
+    "{\"camadas\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "importUsersAuthService": {
+  "assinatura": "(self, usersIds)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/usuarios",
+    "{\"usuarios\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "isAdminUser": {
+  "assinatura": "(self, responseJson)",
+  "excecao": "TypeError: string indices must be integers, not 'str'",
+  "requisicoes": []
+ },
+ "loadWorkUnit": {
+  "assinatura": "(self, lotId, subphaseIds, workUnits)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/projeto/unidade_trabalho",
+    "{\"lote_id\": 1, \"subfase_ids\": [1, 2], \"unidades_trabalho\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "lockWorkspace": {
+  "assinatura": "(self, workspacesIds)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/unidade_trabalho/disponivel",
+    "{\"unidade_trabalho_ids\": [1, 2], \"disponivel\": false}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "login": {
+  "assinatura": "(self)",
+  "pulado": true
+ },
+ "loginAdminUser": {
+  "assinatura": "(self, user, password, gisVersion, pluginsVersion)",
+  "excecao": "Exception: Usuário não é administrador",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/login",
+    "{\"usuario\": \"x\", \"senha\": \"x\", \"plugins\": \"x\", \"qgis\": \"x\", \"cliente\": \"sap_fg\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ]
+ },
+ "mergeUT": {
+  "assinatura": "(self, workspacesIds, mergeGeom)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/unidade_trabalho/merge",
+    "{\"unidade_trabalho_ids\": [1, 2], \"merge_geom\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "openActivity": {
+  "assinatura": "(self, activityId)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/atividade/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": {
+   "dados": [
+    {
+     "code": 1,
+     "id": 1,
+     "nome": "n",
+     "uuid": "u"
+    }
+   ],
+   "message": "ok",
+   "sucesso": true,
+   "version": "2.0"
+  }
+ },
+ "openNextActivityByUser": {
+  "assinatura": "(self, userId, nextActivity)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/gerencia/atividade/usuario/1?proxima=true",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": {
+   "dados": [
+    {
+     "code": 1,
+     "id": 1,
+     "nome": "n",
+     "uuid": "u"
+    }
+   ],
+   "message": "ok",
+   "sucesso": true,
+   "version": "2.0"
+  }
+ },
+ "pauseActivity": {
+  "assinatura": "(self, workspacesIds)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/atividade/pausar",
+    "{\"unidade_trabalho_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "relatorioAtividadeByUsers": {
+  "assinatura": "(self, user_id, data_inicio, data_fim)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/rh/atividades_por_usuario_e_periodo/1/[{'k': 1}]/[{'k': 1}]",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "relatorioAtividades": {
+  "assinatura": "(self, data_inicio, data_fim)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/rh/atividades_por_periodo/[{'k': 1}]/[{'k': 1}]",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "relatorioByLots": {
+  "assinatura": "(self, data_inicio, data_fim)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/rh/lote_stats/[{'k': 1}]/[{'k': 1}]",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "resetPrivileges": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/atividades/permissoes",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "resetPropertiesUT": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/unidade_trabalho/propriedades",
+    "{\"unidades_trabalho\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "reshapeUT": {
+  "assinatura": "(self, workspacesId, reshapeGeom)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/unidade_trabalho/reshape",
+    "{\"unidade_trabalho_id\": 1, \"reshape_geom\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "restartActivity": {
+  "assinatura": "(self, workspacesIds)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/atividade/reiniciar",
+    "{\"unidade_trabalho_ids\": [1, 2]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "returnActivityToPreviousStep": {
+  "assinatura": "(self, activityIds, preserveUser)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/atividade/voltar",
+    "{\"atividade_ids\": [1, 2], \"manter_usuarios\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "revokePrivileges": {
+  "assinatura": "(self, dbHost, dbPort, dbName)",
+  "excecao": "ValueError: invalid literal for int() with base 10: 'x'",
+  "requisicoes": []
+ },
+ "revokeUserPrivileges": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/banco_dados/revogar_permissoes_usuario",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "saveLoginData": {
+  "assinatura": "(self, user, password, server)",
+  "pulado": true
+ },
+ "setPriorityActivity": {
+  "assinatura": "(self, activityIds, priority, userId)",
+  "excecao": "ValueError: invalid literal for int() with base 10: 'x'",
+  "requisicoes": []
+ },
+ "setServer": {
+  "assinatura": "(self, server)",
+  "pulado": true
+ },
+ "setToken": {
+  "assinatura": "(self, token)",
+  "pulado": true
+ },
+ "showErrorMessageBox": {
+  "assinatura": "(self, parent, title, message)",
+  "requisicoes": [],
+  "retorno": null
+ },
+ "showInfoMessageBox": {
+  "assinatura": "(self, parent, title, message)",
+  "requisicoes": [],
+  "retorno": null
+ },
+ "startLocalMode": {
+  "assinatura": "(self, activityId, userId)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/iniciar_modo_local",
+    "{\"atividade_id\": 1, \"usuario_id\": 1}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "synchronizeUserInformation": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/usuarios/sincronizar",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "unlockWorkspace": {
+  "assinatura": "(self, workspacesIds)",
+  "requisicoes": [
+   [
+    "post",
+    "https://srv/api/gerencia/unidade_trabalho/disponivel",
+    "{\"unidade_trabalho_ids\": [1, 2], \"disponivel\": true}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateAlias": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/alias",
+    "{\"alias\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateAliasProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_alias",
+    "{\"perfis_alias\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateBlocks": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/bloco",
+    "{\"blocos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateChangeReport": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/relatorio_alteracao",
+    "{\"relatorio_alteracao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateFilaPrioritaria": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/fila_prioritaria",
+    "{\"fila_prioritaria\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateFilaPrioritariaGrupo": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/fila_prioritaria_grupo",
+    "{\"fila_prioritaria_grupo\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateFmeProfiles": {
+  "assinatura": "(self, fmeProfiles)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_fme",
+    "{\"perfis_fme\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateFmeServers": {
+  "assinatura": "(self, fmeServers)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/gerenciador_fme",
+    "{\"gerenciador_fme\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateGroupStyles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/grupo_estilos",
+    "{\"grupo_estilos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateHiddenColumns": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/colunas_ocultas",
+    "{\"colunas_ocultas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateHiddenColumnsProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_colunas_ocultas",
+    "{\"perfis_colunas_ocultas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateInputGroups": {
+  "assinatura": "(self, inputGroups)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/grupo_insumo",
+    "{\"grupo_insumos\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateInsumos": {
+  "assinatura": "(self, insumos)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/insumo",
+    "{\"insumos\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateLayers": {
+  "assinatura": "(self, layersData)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/camadas",
+    "{\"camadas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateLayersQgisProject": {
+  "assinatura": "(self)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/refresh_views",
+    "{}",
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateLineages": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_linhagem",
+    "{\"perfis_linhagem\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateLinhaProducao": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/linha_producao",
+    "{\"linhas_producao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateLots": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/lote",
+    "{\"lotes\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateMenuProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_menu",
+    "{\"perfis_menu\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateMenus": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/menus",
+    "{\"menus\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateModelProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_modelo",
+    "{\"perfis_modelo\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateModels": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/modelos",
+    "{\"modelos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateMonitoringProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/microcontrole/configuracao/perfil_monitoramento",
+    "{\"perfis_monitoramento\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updatePITs": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/pit",
+    "{\"pit\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updatePlugins": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/plugins",
+    "{\"plugins\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProblemActivity": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/problema_atividade",
+    "{\"problema_atividade\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProductionData": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/dado_producao",
+    "{\"dado_producao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProductionProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/perfil_producao",
+    "{\"perfil_producao\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProducts": {
+  "assinatura": "(self, products)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/produto",
+    "{\"produtos\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProfileDifficulty": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_dificuldade_operador",
+    "{\"perfis_dificuldade_operador\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProfileFinalization": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_requisito_finalizacao",
+    "{\"perfis_requisito\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProfileProductionStep": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/perfil_producao_etapa",
+    "{\"perfil_producao_etapa\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateProjects": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/projetos",
+    "{\"projetos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateQgisVersion": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/versao_qgis",
+    "[{\"k\": 1}]",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateRemotePluginsPath": {
+  "assinatura": "(self, pluginPath)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/plugin_path",
+    "{\"plugin_path\": \"x\"}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateRuleProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_regras",
+    "{\"perfis_regras\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateRules": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/regras",
+    "{\"regras\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateShortcuts": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/atalhos",
+    "{\"qgis_shortcuts\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateStyleProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_estilos",
+    "{\"perfis_estilos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateStyles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/estilos",
+    "{\"estilos\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateThemes": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/temas",
+    "{\"temas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateThemesProfile": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_temas",
+    "{\"perfis_temas\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateUserBlockProduction": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/perfil_bloco_operador",
+    "{\"perfil_bloco_operador\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateUserProfileProduction": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/gerencia/perfil_producao_operador",
+    "{\"perfil_producao_operador\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateUsersPrivileges": {
+  "assinatura": "(self, usersData)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/usuarios",
+    "{\"usuarios\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateWorkflowProfiles": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/configuracao/perfil_workflow_dsgtools",
+    "{\"perfil_workflow_dsgtools\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "updateWorkflows": {
+  "assinatura": "(self, data)",
+  "requisicoes": [
+   [
+    "put",
+    "https://srv/api/projeto/workflow",
+    "{\"workflows\": [{\"k\": 1}]}",
+    [
+     [
+      "authorization",
+      "tok"
+     ],
+     [
+      "content-type",
+      "application/json"
+     ]
+    ]
+   ]
+  ],
+  "retorno": "ok"
+ },
+ "validDBEndLocalMode": {
+  "assinatura": "(self, database, host, port, username, password)",
+  "pulado": true
+ },
+ "validVersion": {
+  "assinatura": "(self, responseJson)",
+  "requisicoes": [],
+  "retorno": false
+ }
+}

@@ -10,6 +10,7 @@ Uso típico (Python do QGIS, QT_QPA_PLATFORM=offscreen):
     python-qgis.bat tests/golden_lote.py               # compara com o gravado
 """
 import os
+import re
 import sys
 import json
 import types
@@ -106,7 +107,7 @@ def norm(obj):
 def _default(o):
     if isinstance(o, dict):
         return dict(o)
-    return repr(o)
+    return re.sub(r'0x[0-9A-Fa-f]+', '0x?', repr(o))
 
 
 def snapshot_widget(w):

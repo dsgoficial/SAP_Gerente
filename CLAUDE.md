@@ -25,7 +25,9 @@ SAP_Gerente/
 │   └── widgetFactory.py     # Instanciação de dialogs
 ├── functionsSettings/       # Registro de funções de workflow
 ├── modules/
-│   ├── sap/api/sapHttp.py   # Cliente REST do SAP (~1800 linhas)
+│   ├── sap/api/             # Cliente REST do SAP: sapHttp.py (SapHttp, composição), sapHttpCore.py
+│   │                        # (sessão, login, helpers _api*) e mixins por domínio (sapProjetoApi, sapGerenciaApi,
+│   │                        # sapMetadadosApi, sapCampoApi, sapModoLocalApi, sapOutrasApi)
 │   ├── qgis/                # Camada de integração QGIS
 │   ├── fme/                 # Integração FME
 │   ├── databases/           # Abstração PostgreSQL
@@ -80,6 +82,7 @@ set QT_QPA_PLATFORM=offscreen
 "C:\Program Files\QGIS 4.2.0\bin\python-qgis.bat" tests/golden_forms.py      # formulários de perfil
 "C:\Program Files\QGIS 4.2.0\bin\python-qgis.bat" tests/golden_managers.py   # telas de lista de perfil
 "C:\Program Files\QGIS 4.2.0\bin\python-qgis.bat" tests/golden_tables.py     # telas de tabela editável
+"C:\Program Files\QGIS 4.2.0\bin\python-qgis.bat" tests/golden_sap.py         # cliente REST (356 métodos)
 ```
 
 Os `golden_*.py` são testes de "retrato": abrem as telas com um SAP simulado e comparam com o retrato em `tests/golden/*.json`. Ao mudar uma tela de propósito, rode com `--record` depois de revisar as diferenças. Há ainda `test_edicao_metadado.py` e `test_fila_grupo.py` (fluxos de tela com SAP simulado).
@@ -109,7 +112,7 @@ git checkout master
 
 ## Pontos de Atenção
 
-- `sapHttp.py` e `mToolCtrl.py` são os arquivos mais críticos e extensos
+- `mToolCtrl.py` e o cliente `SapHttp` (em `modules/sap/api/`) são o coração do plugin. Para um endpoint novo, ponha o método no mixin do domínio (`/projeto` em `sapProjetoApi.py` etc.) usando `_apiGet/_apiCreate/_apiUpdate/_apiDelete`
 - SSL verification está desabilitado (`SSL_VERIFY=False`)
 - O plugin suporta modo local (SAP Local) para operação offline
 - Widget factory cria dialogs dinamicamente — verificar `widgetFactory.py` ao adicionar novos
