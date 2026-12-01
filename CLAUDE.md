@@ -88,7 +88,7 @@ set QT_QPA_PLATFORM=offscreen
 "C:\Program Files\QGIS 4.2.0\bin\python-qgis.bat" tests/golden_sap.py         # cliente REST (365 cenários)
 ```
 
-Os `golden_*.py` são testes de "retrato": abrem as telas com um SAP simulado e comparam com o retrato em `tests/golden/*.json`. Ao mudar uma tela de propósito, rode com `--record` depois de revisar as diferenças. Há ainda `test_edicao_metadado.py` `test_fila_grupo.py` `test_dock.py` (painel lateral) e `test_novas_rotas.py` (Situação do Lote, Resumo de Produção, último login/perfil em Permissões, edição de palavra-chave/responsável e limpeza de logs; fluxos de tela com SAP simulado).
+Os `golden_*.py` são testes de "retrato": abrem as telas com um SAP simulado e comparam com o retrato em `tests/golden/*.json`. Ao mudar uma tela de propósito, rode com `--record` depois de revisar as diferenças. Há ainda `test_edicao_metadado.py` `test_fila_grupo.py` `test_dock.py` (painel lateral) `test_novo_lote.py` (Novo Lote rápido: escala pelo MI, processo de criação, retomada e tela) e `test_novas_rotas.py` (Situação do Lote, Resumo de Produção, último login/perfil em Permissões, edição de palavra-chave/responsável e limpeza de logs; fluxos de tela com SAP simulado).
 
 ## Comandos Úteis
 
@@ -125,3 +125,7 @@ git checkout master
 ## Painel lateral
 
 Os grupos e a ordem das ferramentas de cada aba ficam em `factories/dockOrganizacao.py` (`ORGANIZACAO`). Ferramenta nova registrada no `DockDirector` deve ser incluída ali; sem isso ela aparece no fim, em "Outras" (o `tests/test_dock.py` falha se faltar).
+
+## Novo Lote (rápido)
+
+Ferramenta ao lado do Novo Lote (guiado), que continua como era (cinco telas). Tela única (`widgets/novoLoteRapido.py`): linha de produção, lista de MI (a escala sai do MI/INOM), nome do lote, projeto e banco de edição; o resto usa padrões em "Opções avançadas" (bloco 1, CQ Revisão/Correção, UT = folha/9, EPSG 4674, todas as subfases da linha, perfis do lote mais novo da linha). A criação fica em `modules/sap/wizard/novoLoteProcesso.py` (sem Qt, retomável: depois de uma falha, repetir continua do passo que parou) e as regras puras em `modules/sap/wizard/novoLoteRapidoState.py`. Num SAP limpo o projeto novo leva o nome do lote.

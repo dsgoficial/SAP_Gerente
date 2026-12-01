@@ -119,6 +119,7 @@ from SAP_Gerente.widgets.mOrganizacao import MOrganizacao
 from SAP_Gerente.widgets.gerarJsonEdicao import GerarJsonEdicao
 from SAP_Gerente.widgets.gerarMetadadoXml import GerarMetadadoXml
 from SAP_Gerente.widgets.newLotWizard import NewLotWizard
+from SAP_Gerente.widgets.novoLoteRapido import NovoLoteRapido
 
 class DockDirector:
     def constructSapMDock(self, dockSapBuilder, controller, qgis, sap, fme):
@@ -301,6 +302,10 @@ class DockDirector:
                 {
                     "name" : 'Novo Lote (guiado)',
                     "widget" : lambda: NewLotWizard(controller, qgis, sap)
+                },
+                {
+                    "name" : 'Novo Lote (rápido)',
+                    "widget" : lambda: NovoLoteRapido(controller, qgis, sap)
                 },
                 {
                     "name" : 'Criar Lote',

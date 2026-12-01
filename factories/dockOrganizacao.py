@@ -76,6 +76,7 @@ ORGANIZACAO = {
         ('Projeto e lote', [
             'Criar Projeto',
             'Novo Lote (guiado)',
+            'Novo Lote (rápido)',
             'Criar Lote',
             'Carregar Produtos',
             'Criar Bloco',
