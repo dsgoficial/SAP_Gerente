@@ -106,6 +106,14 @@ class SapMetadadosApi(object):
             return response.json()['dados']
         return []
 
+    def getMetadadoXmlProduto(self, uuid):
+        response = self.httpGet(
+            url="{0}/metadados/xml/produto/{1}".format(self.getServer(), uuid)
+        )
+        if response:
+            return response.json()['dados']
+        return None
+
     def getInformacoesProduto(self):
         return self._apiGet('metadados/informacoes_produto')
 

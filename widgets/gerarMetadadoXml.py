@@ -35,6 +35,10 @@ class GerarMetadadoXml(MGerarLoteDialog):
         self.showFinishedCheckBox.toggled.connect(self._loadLotes)
         formLayout.addRow('', self.showFinishedCheckBox)
 
+        self.produtoCombo = QtWidgets.QComboBox()
+        formLayout.addRow('Produto:', self.produtoCombo)
+        self.loteCombo.currentIndexChanged.connect(self._loadProdutos)
+
         pastaLayout = QtWidgets.QHBoxLayout()
         self.pastaLe = QtWidgets.QLineEdit()
         self.pastaLe.setReadOnly(True)
@@ -59,6 +63,24 @@ class GerarMetadadoXml(MGerarLoteDialog):
         btnLayout.addWidget(self.gerarBtn)
         btnLayout.addWidget(self.fecharBtn)
         layout.addLayout(btnLayout)
+
+    def _loadProdutos(self):
+        """Produtos do lote escolhido; a primeira opção gera todos (padrão)."""
+        self.produtoCombo.clear()
+        self.produtoCombo.addItem('Todos os produtos do lote', None)
+        loteId = self.loteCombo.currentData()
+        if not loteId:
+            return
+        try:
+            produtos = self.sap.getProductsByLot(loteId) or []
+        except Exception:
+            logger.warning('Falha ignorada em GerarMetadadoXml._loadProdutos', exc_info=True)
+            produtos = []
+        for p in produtos:
+            if not p.get('uuid'):
+                continue
+            rotulo = p.get('inom') or p.get('mi') or p.get('nome') or str(p.get('id'))
+            self.produtoCombo.addItem(str(rotulo), p['uuid'])
 
     def _base(self, item):
         base = item.get('mi') or item.get('inom') or item.get('nome') or item.get('uuid')
@@ -95,7 +117,12 @@ class GerarMetadadoXml(MGerarLoteDialog):
         self.log.clear()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            itens = self.sap.getMetadadoXmlLote(loteId) or []
+            uuid = self.produtoCombo.currentData()
+            if uuid:
+                item = self.sap.getMetadadoXmlProduto(uuid)
+                itens = [item] if item else []
+            else:
+                itens = self.sap.getMetadadoXmlLote(loteId) or []
         except Exception as e:
             logger.exception('Falha em GerarMetadadoXml._gerar')
             QtWidgets.QApplication.restoreOverrideCursor()

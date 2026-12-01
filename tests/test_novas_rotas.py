@@ -58,6 +58,13 @@ class Sap:
     def getAproveitamentoTela(self, usuarioId, ini=None, fim=None):
         self.calls.append(('getAproveitamentoTela', (usuarioId, ini, fim)))
         return [{'dia': '2026-11-01', 'tempo_total_min': 120.0, 'tempo_ativo_min': 90.0, 'aproveitamento_pct': 75.0}]
+    def getProductsByLot(self, i): return [{'id': 20, 'uuid': 'uu-20', 'inom': 'SF-22', 'mi': '2999'}, {'id': 21, 'uuid': None, 'inom': 'sem uuid'}]
+    def getMetadadoXmlLote(self, i):
+        self.calls.append(('getMetadadoXmlLote', (i,)))
+        return [{'uuid': 'uu-20', 'inom': 'SF-22', 'kind': 'carta', 'xml': '<a/>', 'erros': []}, {'uuid': 'uu-30', 'inom': 'SF-23', 'kind': 'vetor', 'xml': '<b/>', 'erros': []}]
+    def getMetadadoXmlProduto(self, uuid):
+        self.calls.append(('getMetadadoXmlProduto', (uuid,)))
+        return {'uuid': uuid, 'inom': 'SF-22', 'kind': 'carta', 'xml': '<a/>', 'erros': []}
     def getMonitoringProfiles(self): return [{'id': 1, 'lote_id': 99}]
     def getPalavraChaveProduto(self): return list(self.palavras)
     def getMetadadoTipoPalavraChave(self): return [{'code': 1, 'nome': 'Disciplina'}, {'code': 2, 'nome': 'Tema'}]
@@ -193,6 +200,22 @@ check(urls == [
     ('GET', 'http://x/api/acompanhamento/ultimos_login'),
     ('GET', 'http://x/api/acompanhamento/usuarios_sem_perfil'),
     ('DELETE', 'http://x/api/perigo/log')], 'cliente REST: URLs e parâmetros das rotas novas %s' % urls)
+
+# ---------------- Gerar Metadados XML: um produto só
+import tempfile
+from SAP_Gerente.widgets.gerarMetadadoXml import GerarMetadadoXml
+sap = Sap(); w = GerarMetadadoXml(None, None, sap); w.show(); app.processEvents()
+check([w.produtoCombo.itemText(i) for i in range(w.produtoCombo.count())] == ['Todos os produtos do lote', 'SF-22'], 'xml: combo de produtos (só com uuid) e opção "todos"')
+with tempfile.TemporaryDirectory() as pasta:
+    w.pastaLe.setText(pasta)
+    w.produtoCombo.setCurrentIndex(1); w._gerar()
+    check(chamadas(sap, 'getMetadadoXmlProduto') == [('getMetadadoXmlProduto', ('uu-20',))] and not chamadas(sap, 'getMetadadoXmlLote'), 'xml: produto escolhido consulta só a rota do produto')
+    check(sorted(os.listdir(pasta)) == ['SF-22.xml'], 'xml: grava só o arquivo do produto %s' % os.listdir(pasta))
+    w.produtoCombo.setCurrentIndex(0); w._gerar()
+    check(chamadas(sap, 'getMetadadoXmlLote') and sorted(os.listdir(pasta)) == ['SF-22.xml', 'SF-23_vetor.xml'], 'xml: "todos" mantém o comportamento por lote')
+w.close()
+h.getMetadadoXmlProduto('abc-1')
+check(urls[-1] == ('GET', 'http://x/api/metadados/xml/produto/abc-1'), 'cliente REST: URL do XML por produto')
 
 print('\n%d falha(s)' % len(FALHAS))
 sys.exit(1 if FALHAS else 0)

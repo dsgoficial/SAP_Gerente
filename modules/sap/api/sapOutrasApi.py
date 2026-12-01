@@ -114,9 +114,6 @@ class SapOutrasApi(object):
     def getMonitoringTypes(self):
         return self._apiGet('microcontrole/tipo_monitoramento')
 
-    def getAtividadeSubfase(self):
-        return self._apiGet('acompanhamento/atividade_subfase')
-
     def getDadosSiteAcompanhamentoZip(self):
         response = self.httpGet(
             url="{0}/acompanhamento/dados_site_acompanhamento".format(self.getServer())

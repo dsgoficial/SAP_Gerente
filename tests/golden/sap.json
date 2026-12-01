@@ -3476,30 +3476,6 @@
    }
   ]
  },
- "getAtividadeSubfase": {
-  "assinatura": "(self)",
-  "requisicoes": [
-   [
-    "get",
-    "https://srv/api/acompanhamento/atividade_subfase",
-    null,
-    [
-     [
-      "authorization",
-      "tok"
-     ]
-    ]
-   ]
-  ],
-  "retorno": [
-   {
-    "code": 1,
-    "id": 1,
-    "nome": "n",
-    "uuid": "u"
-   }
-  ]
- },
  "getAuthDatabase": {
   "assinatura": "(self)",
   "requisicoes": [
@@ -4488,6 +4464,30 @@
    [
     "get",
     "https://srv/api/metadados/xml/lote/1",
+    null,
+    [
+     [
+      "authorization",
+      "tok"
+     ]
+    ]
+   ]
+  ],
+  "retorno": [
+   {
+    "code": 1,
+    "id": 1,
+    "nome": "n",
+    "uuid": "u"
+   }
+  ]
+ },
+ "getMetadadoXmlProduto": {
+  "assinatura": "(self, uuid)",
+  "requisicoes": [
+   [
+    "get",
+    "https://srv/api/metadados/xml/produto/1",
     null,
     [
      [
