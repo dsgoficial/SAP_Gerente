@@ -1,0 +1,1536 @@
+{
+ "CutUT/abrir": {
+  "classe": "CutUT",
+  "controles": {
+   "ewktLe": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QLineEdit",
+    "visivel": true
+   },
+   "extractEWKTBtn": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "extractFieldBtn": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "label": {
+    "habilitado": true,
+    "texto": "ID da unidade de trabalho:",
+    "tipo": "QLabel",
+    "visivel": true
+   },
+   "label_2": {
+    "habilitado": true,
+    "texto": "EWKT (mínimo 2, separador \"|\"):",
+    "tipo": "QLabel",
+    "visivel": true
+   },
+   "okBtn": {
+    "habilitado": true,
+    "texto": "OK",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "workspacesIdLe": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QLineEdit",
+    "visivel": true
+   }
+  },
+  "titulo": "Cortar Unidade de Trabalho"
+ },
+ "CutUT/extrair_ewkt/0": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione no mínimo duas feições de reshape!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "CutUT/extrair_ewkt/1": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione no mínimo duas feições de reshape!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "CutUT/extrair_ewkt/2": {
+  "eventos": [
+   [
+    "geometryToEwkt",
+    "f0",
+    "EPSG:31982",
+    "EPSG:4326"
+   ],
+   [
+    "geometryToEwkt",
+    "f1",
+    "EPSG:31982",
+    "EPSG:4326"
+   ]
+  ],
+  "ewkt": "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+ },
+ "CutUT/extrair_ewkt/3": {
+  "eventos": [
+   [
+    "geometryToEwkt",
+    "f0",
+    "EPSG:31982",
+    "EPSG:4326"
+   ],
+   [
+    "geometryToEwkt",
+    "f1",
+    "EPSG:31982",
+    "EPSG:4326"
+   ],
+   [
+    "geometryToEwkt",
+    "f2",
+    "EPSG:31982",
+    "EPSG:4326"
+   ]
+  ],
+  "ewkt": "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+ },
+ "CutUT/extrair_ids/": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ]
+  ],
+  "ids": ""
+ },
+ "CutUT/extrair_ids/5": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ]
+  ],
+  "ids": "5"
+ },
+ "CutUT/extrair_ids/5,6": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ],
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma unidade de trabalho!"
+   ]
+  ],
+  "ids": ""
+ },
+ "CutUT/ok//0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//1/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//1/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//2/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//2/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//4/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok//4/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/1/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/1/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/2/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/2/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/4/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5,6/4/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5/0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5/0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5/1/False": {
+  "chamadas": [
+   [
+    "cutUT",
+    [
+     5,
+     [
+      "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+     ]
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "CutUT/ok/5/1/True": {
+  "chamadas": [
+   [
+    "cutUT",
+    [
+     5,
+     [
+      "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+     ]
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em cutUT"
+   ]
+  ]
+ },
+ "CutUT/ok/5/2/False": {
+  "chamadas": [
+   [
+    "cutUT",
+    [
+     5,
+     [
+      "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))",
+      "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+     ]
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "CutUT/ok/5/2/True": {
+  "chamadas": [
+   [
+    "cutUT",
+    [
+     5,
+     [
+      "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))",
+      "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+     ]
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em cutUT"
+   ]
+  ]
+ },
+ "CutUT/ok/5/3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5/3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5/4/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "CutUT/ok/5/4/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/abrir": {
+  "classe": "MergeUT",
+  "controles": {
+   "ewktLe": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QLineEdit",
+    "visivel": true
+   },
+   "extractEWKTBtn": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "extractFieldBtn": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "label": {
+    "habilitado": true,
+    "texto": "IDs das unidades de trabalho:",
+    "tipo": "QLabel",
+    "visivel": true
+   },
+   "label_2": {
+    "habilitado": true,
+    "texto": "EWKT:",
+    "tipo": "QLabel",
+    "visivel": true
+   },
+   "okBtn": {
+    "habilitado": true,
+    "texto": "OK",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "workspacesIdLe": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QLineEdit",
+    "visivel": true
+   }
+  },
+  "titulo": "Unir Unidade de Trabalho"
+ },
+ "MergeUT/extrair_ewkt/0": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma feição de merge!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "MergeUT/extrair_ewkt/1": {
+  "eventos": [
+   [
+    "geometryToEwkt",
+    "f0",
+    "EPSG:31982",
+    "EPSG:4326"
+   ]
+  ],
+  "ewkt": "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+ },
+ "MergeUT/extrair_ewkt/2": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma feição de merge!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "MergeUT/extrair_ewkt/3": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma feição de merge!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "MergeUT/extrair_ids/": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ],
+   [
+    "msgbox",
+    "critical",
+    "Selecione no mínimo duas unidade de trabalho!"
+   ]
+  ],
+  "ids": ""
+ },
+ "MergeUT/extrair_ids/5": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ],
+   [
+    "msgbox",
+    "critical",
+    "Selecione no mínimo duas unidade de trabalho!"
+   ]
+  ],
+  "ids": ""
+ },
+ "MergeUT/extrair_ids/5,6": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ]
+  ],
+  "ids": "5,6"
+ },
+ "MergeUT/ok//0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//1/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//1/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//2/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//2/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//4/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok//4/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/1/False": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5,
+      6
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/1/True": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5,
+      6
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em mergeUT"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/2/False": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5,
+      6
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/2/True": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5,
+      6
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em mergeUT"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/4/False": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5,
+      6
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 1,1 0,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "MergeUT/ok/5,6/4/True": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5,
+      6
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 1,1 0,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em mergeUT"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/1/False": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/1/True": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em mergeUT"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/2/False": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/2/True": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em mergeUT"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/4/False": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 1,1 0,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "MergeUT/ok/5/4/True": {
+  "chamadas": [
+   [
+    "mergeUT",
+    [
+     [
+      5
+     ],
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 1,1 0,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em mergeUT"
+   ]
+  ]
+ },
+ "ReshapeUT/abrir": {
+  "classe": "ReshapeUT",
+  "controles": {
+   "ewktLe": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QLineEdit",
+    "visivel": true
+   },
+   "extractEWKTBtn": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "extractFieldBtn": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "label": {
+    "habilitado": true,
+    "texto": "ID da unidade de trabalho:",
+    "tipo": "QLabel",
+    "visivel": true
+   },
+   "label_2": {
+    "habilitado": true,
+    "texto": "EWKT:",
+    "tipo": "QLabel",
+    "visivel": true
+   },
+   "okBtn": {
+    "habilitado": true,
+    "texto": "OK",
+    "tipo": "QPushButton",
+    "visivel": true
+   },
+   "workspacesIdLe": {
+    "habilitado": true,
+    "texto": "",
+    "tipo": "QLineEdit",
+    "visivel": true
+   }
+  },
+  "titulo": "Redesenhar Unidade de Trabalho"
+ },
+ "ReshapeUT/extrair_ewkt/0": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma feição de reshape!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "ReshapeUT/extrair_ewkt/1": {
+  "eventos": [
+   [
+    "geometryToEwkt",
+    "f0",
+    "EPSG:31982",
+    "EPSG:4326"
+   ]
+  ],
+  "ewkt": "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+ },
+ "ReshapeUT/extrair_ewkt/2": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma feição de reshape!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "ReshapeUT/extrair_ewkt/3": {
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma feição de reshape!"
+   ]
+  ],
+  "ewkt": ""
+ },
+ "ReshapeUT/extrair_ids/": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ]
+  ],
+  "ids": ""
+ },
+ "ReshapeUT/extrair_ids/5": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ]
+  ],
+  "ids": "5"
+ },
+ "ReshapeUT/extrair_ids/5,6": {
+  "eventos": [
+   [
+    "getValuesFromLayer",
+    "editUT",
+    "workUnit"
+   ],
+   [
+    "msgbox",
+    "critical",
+    "Selecione apenas uma unidade de trabalho!"
+   ]
+  ],
+  "ids": ""
+ },
+ "ReshapeUT/ok//0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//1/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//1/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//2/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//2/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//4/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok//4/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/1/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/1/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/2/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/2/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/4/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5,6/4/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "ValueError",
+    "invalid literal for int() with base 10: '5,6'"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/0/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/0/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/1/False": {
+  "chamadas": [
+   [
+    "reshapeUT",
+    [
+     5,
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/1/True": {
+  "chamadas": [
+   [
+    "reshapeUT",
+    [
+     5,
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em reshapeUT"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/2/False": {
+  "chamadas": [
+   [
+    "reshapeUT",
+    [
+     5,
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/2/True": {
+  "chamadas": [
+   [
+    "reshapeUT",
+    [
+     5,
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em reshapeUT"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/3/False": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/3/True": {
+  "chamadas": [],
+  "eventos": [
+   [
+    "msgbox",
+    "critical",
+    "<p>Preencha todas as entradas ou entrada inválida!</p>"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/4/False": {
+  "chamadas": [
+   [
+    "reshapeUT",
+    [
+     5,
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 1,1 0,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "msgbox",
+    "information",
+    "Executado com sucesso!"
+   ]
+  ]
+ },
+ "ReshapeUT/ok/5/4/True": {
+  "chamadas": [
+   [
+    "reshapeUT",
+    [
+     5,
+     "SRID=4326;POLYGON((0 0,1 0,1 1,0 1,0 0))|SRID=4326;POLYGON((0 0,1 1,1 0,0 1,0 0))"
+    ],
+    {}
+   ]
+  ],
+  "eventos": [
+   [
+    "excecao_em_slot",
+    "Exception",
+    "falha simulada em reshapeUT"
+   ]
+  ]
+ }
+}

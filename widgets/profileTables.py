@@ -3,16 +3,25 @@
 do perfil (colunas ocultas, tema, menu), e o botão Salvar grava todas as linhas.
 
 `MProfileTableBase` concentra a tabela, o Salvar, o Remover e o Copiar. Cada tela declara
-o `.ui`, os formulários, os métodos do SAP e a chave do item; Menu acrescenta a coluna
-"revisão" e o filtro de lotes finalizados por ganchos.
+o `.ui`, os formulários, os métodos do SAP e a chave do item. Ganchos opcionais: coluna
+extra (Menu, Workflow), filtro de lotes finalizados, formulários com outra assinatura,
+tamanho do combo e rótulo da subfase (Regras).
 """
 import os
 import json
 import logging
 from qgis.PyQt import QtCore, QtWidgets
 from SAP_Gerente.widgets.mDialog import MDialog
-from .profileForms import AddHiddenColumnsProfileForm, AddMenuProfileForm, AddThemesProfileForm
-from .profileLotForms import AddHiddenColumnsProfileLotForm, AddMenuProfileLotForm, AddThemesProfileLotForm
+import textwrap
+from .profileForms import (
+    AddHiddenColumnsProfileForm, AddMenuProfileForm, AddThemesProfileForm, AddWorkflowProfileForm
+)
+from .profileLotForms import (
+    AddHiddenColumnsProfileLotForm, AddMenuProfileLotForm, AddThemesProfileLotForm,
+    AddRuleProfileLotForm, AddStyleProfileLotForm, AddWorkflowProfileLotForm
+)
+from .addRuleProfileForm import AddRuleProfileForm
+from .addStyleProfileForm import AddStyleProfileForm
 
 logger = logging.getLogger(__name__)
 
@@ -26,12 +35,22 @@ class MProfileTableBase(MDialog):
     DELETE = ''
     # Chave (nos dados do perfil) do item escolhido no combo da 4ª coluna.
     CHAVE = ''
-    # Coluna oculta com os dados completos.
+    # Coluna oculta com os dados completos (None: a tela não tem essa coluna).
     COL_DUMP = 4
+    # Colunas consultadas pela busca por texto.
+    COLS_BUSCA = [0, 1]
+    # Com o checkbox "Mostrar lotes finalizados" (só lotes em execução, status_id = 1, por padrão).
+    FILTRA_FINALIZADOS = False
+    # Tamanho (largura, altura) do combo das células; None mantém o padrão da MDialog.
+    TAMANHO_COMBO = None
+    AJUSTA_LINHAS = False
+    # Sinal do formulário de adição/cópia que recarrega a tabela.
+    SINAL_FORM = 'accepted'
 
     def __init__(self, controller, qgis, sap):
         super(MProfileTableBase, self).__init__(controller=controller)
-        self.tableWidget.setColumnHidden(self.COL_DUMP, True)
+        if self.COL_DUMP is not None:
+            self.tableWidget.setColumnHidden(self.COL_DUMP, True)
         self.groupData = {}
         self.sap = sap
         self.lots = []
@@ -46,18 +65,47 @@ class MProfileTableBase(MDialog):
 
     # Ganchos das telas -----------------------------------------------------
     def iniciar(self):
-        """Preparação antes de carregar os dados (ex.: o filtro de finalizados do Menu)."""
+        """Preparação antes de carregar os dados (ex.: o filtro de finalizados)."""
+        if self.FILTRA_FINALIZADOS:
+            self.showFinishedCheckBox.setChecked(False)
+            self.showFinishedCheckBox.stateChanged.connect(self.updateTable)
 
     def getItensSap(self):
         raise NotImplementedError()
 
     def carregar(self):
+        if self.FILTRA_FINALIZADOS:
+            self.updateLotsAndTable()
+            return
         self.setLots(self.sap.getAllLots())
         self.fetchData()
 
+    def updateLotsAndTable(self):
+        self.setLots(self.sap.getAllLots())
+        self.updateTable()
+
+    def updateTable(self):
+        profiles = getattr(self.sap, self.GET)()
+        if not self.showFinishedCheckBox.isChecked():
+            # Só os perfis de lotes em execução (status_id = 1).
+            lot_status = {lot['id']: lot['status_id'] for lot in self.lots}
+            profiles = [profile for profile in profiles if lot_status.get(profile['lote_id']) == 1]
+        self.addRows(profiles)
+
+    def rotuloSubfase(self, s):
+        """Texto da subfase no combo (por padrão, o nome da subfase)."""
+        return s['subfase']
+
+    def criarForm(self):
+        return self.FORM(self.sap, self)
+
+    def criarFormLote(self, selecionadas):
+        return self.FORM_LOTE(self.sap, selecionadas, self)
+
     def addCelulasExtras(self, idx, d):
         """Células depois dos três combos (por padrão, os dados completos, ocultos)."""
-        self.tableWidget.setItem(idx, self.COL_DUMP, self.createNotEditableItem(json.dumps(d)))
+        if self.COL_DUMP is not None:
+            self.tableWidget.setItem(idx, self.COL_DUMP, self.createNotEditableItem(json.dumps(d)))
 
     def getRowDataExtras(self, rowIndex):
         return {}
@@ -75,13 +123,17 @@ class MProfileTableBase(MDialog):
         )
 
     def getColumnsIndexToSearch(self):
-        return [0, 1]
+        return list(self.COLS_BUSCA)
 
     def setSubphases(self, subphases):
         self.subphases = subphases
 
     def setLots(self, lots):
-        self.lots = lots
+        if self.FILTRA_FINALIZADOS and not self.showFinishedCheckBox.isChecked():
+            # Sem o checkbox marcado, só os lotes em execução (status_id = 1).
+            self.lots = [lot for lot in lots if lot['status_id'] == 1]
+        else:
+            self.lots = lots
 
     def getLots(self):
         return [{'name': d['nome'], 'value': d['id'], 'data': d} for d in self.lots]
@@ -104,13 +156,24 @@ class MProfileTableBase(MDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         return wd
 
+    def createCombobox(self, row, col, mapValues, currentValue, handle=None):
+        wd = super(MProfileTableBase, self).createCombobox(row, col, mapValues, currentValue, handle)
+        if self.TAMANHO_COMBO:
+            wd.layout().itemAt(0).widget().setFixedSize(QtCore.QSize(*self.TAMANHO_COMBO))
+        return wd
+
     def fetchData(self):
+        if self.FILTRA_FINALIZADOS:
+            self.updateLotsAndTable()
+            return
         self.addRows(getattr(self.sap, self.GET)())
 
     def addRows(self, data):
         self.clearAllItems()
         for d in data:
             self.addRow(d)
+        if self.AJUSTA_LINHAS:
+            self.adjustRows()
         self.adjustColumns()
 
     def addRow(self, d):
@@ -127,7 +190,7 @@ class MProfileTableBase(MDialog):
         self.tableWidget.setCellWidget(idx, 2, self.createCombobox(
             idx,
             2,
-            [{'name': s['subfase'], 'value': s['subfase_id'], 'data': s} for s in subphases],
+            [{'name': self.rotuloSubfase(s), 'value': s['subfase_id'], 'data': s} for s in subphases],
             d['subfase_id']
         ))
         self.tableWidget.setCellWidget(idx, 3, self.createCombobox(idx, 3, self.getItens(), d[self.CHAVE]))
@@ -157,8 +220,12 @@ class MProfileTableBase(MDialog):
 
     @QtCore.pyqtSlot(bool)
     def on_addBtn_clicked(self):
-        self.formDlg = self.FORM(self.sap, self)
-        self.formDlg.accepted.connect(self.fetchData)
+        self.openAddForm()
+
+    def openAddForm(self):
+        # (a MDialog liga o botão addFormBtn das telas de Regras, Estilos e Workflows a este método)
+        self.formDlg = self.criarForm()
+        getattr(self.formDlg, self.SINAL_FORM).connect(self.fetchData)
         self.formDlg.show()
 
     def getUpdatedRows(self):
@@ -209,8 +276,8 @@ class MProfileTableBase(MDialog):
         if not self.getSelected():
             self.showInfo('Aviso', 'Selecione as linhas!')
             return
-        self.formLoteDlg = self.FORM_LOTE(self.sap, self.getSelected(), self)
-        self.formLoteDlg.accepted.connect(self.fetchData)
+        self.formLoteDlg = self.criarFormLote(self.getSelected())
+        getattr(self.formLoteDlg, self.SINAL_FORM).connect(self.fetchData)
         self.formLoteDlg.show()
 
     def getSelected(self):
@@ -258,37 +325,10 @@ class MMenuProfile(MProfileTableBase):
     # Menu tem a coluna "revisão" (4) e o id do menu (5, oculta).
     COL_DUMP = 5
 
-    def iniciar(self):
-        self.showFinishedCheckBox.setChecked(False)
-        self.showFinishedCheckBox.stateChanged.connect(self.updateTable)
+    FILTRA_FINALIZADOS = True
 
     def getItensSap(self):
         return self.sap.getMenus()
-
-    def carregar(self):
-        self.updateLotsAndTable()
-
-    def fetchData(self):
-        self.updateLotsAndTable()
-
-    def updateLotsAndTable(self):
-        self.setLots(self.sap.getAllLots())
-        self.updateTable()
-
-    def updateTable(self):
-        profiles = self.sap.getMenuProfiles()
-        if not self.showFinishedCheckBox.isChecked():
-            # Só os perfis de lotes em execução (status_id = 1).
-            lot_status = {lot['id']: lot['status_id'] for lot in self.lots}
-            profiles = [profile for profile in profiles if lot_status.get(profile['lote_id']) == 1]
-        self.addRows(profiles)
-
-    def setLots(self, lots):
-        # Sem o checkbox marcado, só os lotes em execução (status_id = 1).
-        if not self.showFinishedCheckBox.isChecked():
-            self.lots = [lot for lot in lots if lot['status_id'] == 1]
-        else:
-            self.lots = lots
 
     def addCelulasExtras(self, idx, d):
         self.tableWidget.setCellWidget(idx, 4, self.createCheckBox(d['menu_revisao']))
@@ -299,3 +339,78 @@ class MMenuProfile(MProfileTableBase):
 
     def getUpdatedRowExtras(self, row):
         return {'menu_revisao': row['menu_revisao']}
+
+
+
+class MRuleProfiles(MProfileTableBase):
+    UI = 'mRuleProfiles.ui'
+    FORM = AddRuleProfileForm
+    FORM_LOTE = AddRuleProfileLotForm
+    GET = 'getRuleProfiles'
+    UPDATE = 'updateRuleProfiles'
+    DELETE = 'deleteRuleProfiles'
+    CHAVE = 'layer_rules_id'
+    COL_DUMP = None
+    COLS_BUSCA = [1, 2, 3]
+    FILTRA_FINALIZADOS = True
+    # Os nomes de subfase aqui levam a linha de produção e quebram em várias linhas.
+    TAMANHO_COMBO = (300, 70)
+    AJUSTA_LINHAS = True
+
+    def getItensSap(self):
+        return self.sap.getRules()
+
+    def rotuloSubfase(self, s):
+        return '\n'.join(textwrap.TextWrapper(width=40).wrap('{} - {}'.format(s['linha_producao'], s['subfase'])))
+
+
+class MStyleProfiles(MProfileTableBase):
+    UI = 'mStyleProfiles.ui'
+    FORM = AddStyleProfileForm
+    FORM_LOTE = AddStyleProfileLotForm
+    GET = 'getStyleProfiles'
+    UPDATE = 'updateStyleProfiles'
+    DELETE = 'deleteStyleProfiles'
+    CHAVE = 'grupo_estilo_id'
+    COL_DUMP = None
+    COLS_BUSCA = [1, 2, 3]
+    FILTRA_FINALIZADOS = True
+    SINAL_FORM = 'save'
+
+    def __init__(self, controller, qgis, sap):
+        self.qgis = qgis
+        super(MStyleProfiles, self).__init__(controller, qgis, sap)
+
+    def getItensSap(self):
+        return self.sap.getGroupStyles()
+
+    def criarForm(self):
+        return self.FORM(self.controller, self.qgis, self.sap, self)
+
+    def criarFormLote(self, selecionadas):
+        return self.FORM_LOTE(self.controller, self.qgis, self.sap, selecionadas, self)
+
+
+class MWorkflowProfile(MProfileTableBase):
+    UI = 'mWorkflowProfiles.ui'
+    FORM = AddWorkflowProfileForm
+    FORM_LOTE = AddWorkflowProfileLotForm
+    GET = 'getWorkflowProfiles'
+    UPDATE = 'updateWorkflowProfiles'
+    DELETE = 'deleteWorkflowProfiles'
+    CHAVE = 'workflow_dsgtools_id'
+    # Workflow tem o requisito de finalização (4) e não tem coluna oculta.
+    COL_DUMP = None
+    COLS_BUSCA = [1, 2, 3]
+
+    def getItensSap(self):
+        return self.sap.getWorkflows()
+
+    def addCelulasExtras(self, idx, d):
+        self.tableWidget.setCellWidget(idx, 4, self.createCheckBox(d['requisito_finalizacao']))
+
+    def getRowDataExtras(self, rowIndex):
+        return {'requisito_finalizacao': self.tableWidget.cellWidget(rowIndex, 4).layout().itemAt(0).widget().isChecked()}
+
+    def getUpdatedRowExtras(self, row):
+        return {'requisito_finalizacao': row['requisito_finalizacao']}
