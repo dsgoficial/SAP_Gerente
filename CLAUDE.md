@@ -9,8 +9,9 @@ Gerencia atividades, unidades de trabalho, perfis, workflows e integração com 
 
 - **QGIS 4.0+** / PyQt6 / Python 3
 - **REST API** do **SAP 3.0** (via `requests`), e só dele: a 2.0.0 não fala com o SAP 2.3.5
-- **PostgreSQL/PostGIS** (via `psycopg2`): só o banco LOCAL do SAP Local e as views de acompanhamento do
-  banco do SAP; banco de produção não há desde a 2.4.0 (toda produção é base versionada)
+- **Sem PostgreSQL desde a 2.5.0:** as camadas de acompanhamento vêm da API do SAP pelo provedor
+  `sapacompanhamento` (seção "Camadas de acompanhamento"), sem `psycopg2` (o banco local do campo
+  saiu) e sem banco de produção desde a 2.4.0 (toda produção é base versionada)
 
 ## Estrutura do Projeto
 
@@ -29,6 +30,7 @@ SAP_Gerente/
 │   ├── qgis/                # Camada de integração QGIS
 │   ├── dsgTools/            # Processing launchers
 │   ├── versionamento/       # CÓPIA do provedor do SAP Operador (não edite aqui)
+│   ├── acompanhamento/      # Provedor `sapacompanhamento` e o delta de 10 s
 │   └── utils/               # Mensagens e utilitários
 ├── widgets/                 # 100+ dialogs especializados
 ├── uis/                     # Arquivos Qt Designer (.ui)
@@ -124,17 +126,62 @@ A fonte da verdade é o router e os schemas Joi do servidor SAP 3.0 (repositóri
   `SapActivity` sem uso. "Bases versionadas", "Gerar Unidades de Trabalho" (simples e
   avançado) e "Importar Camadas" listam só a base versionada (`contrato.basesVersionadas`, porque o
   servidor 3.37.0 ainda devolve as linhas antigas), e o cadastro manda `tipo_dado_producao_id: 4`
-  fixo, porque o servidor ainda exige a chave no Joi. "Configurar SAP Local" exige a pasta do campo e
-  recusa, antes de iniciar o modo local, atividade que não seja de base versionada. Ficam, de
-  propósito: o "Finalizar SAP Local" do pacote sem versionamento (o que um Gerente anterior levou a
-  campo), e a mensagem de revogação de pausar, reiniciar e voltar, que só aparece quando o servidor a
-  manda. As views de acompanhamento são do banco do SAP, e não de produção. Desde a 2.4.1 a ação que
+  fixo, porque o servidor ainda exige a chave no Joi. "Preparar campo" exige a pasta do campo e
+  recusa, antes de iniciar o modo local, atividade que não seja de base versionada. Desde a 2.5.0,
+  reiniciar e voltar mostram o descarte do clone do versionamento (`dados.versionamento {ok,
+  descartados, falhas, providencia}`, `ciclo_atividade.descartarDasAtividades` do servidor 3.38.0); a
+  falha sai como ERRO, com a atividade, o repositório e a providência (`contrato.mensagemComDescarte`),
+  e a leitura da `revogacao`, que o servidor parou de mandar, saiu. Desde a 2.4.1 a ação que
   cadastra a base se chama "Bases versionadas" (era "Configurações de Conexão"; decisão do chefe,
   2026-10-15), com o formulário "Adicionar Base Versionada"; a wiki do `doc_dgeo`
   (`docs/sap/config_proj.md`) documenta o SAP 2.3.5 em produção e guarda o nome antigo. Prova: cenários
   `tipos_1_a_3_fora_do_painel_e_das_rotas`, `item1_combos_gerar_ut_so_base_versionada`,
   `item2_bases_versionadas_so_repo`, `bases_versionadas_so_lista_base_versionada`,
-  `item3_importar_camadas_so_base_versionada` e `item7_sap_local_recusa_atividade_fora_da_base_versionada`.
+  `item3_importar_camadas_so_base_versionada` e `item7_preparar_recusa_atividade_fora_da_base_versionada`.
+
+## Camadas de acompanhamento (desde a 2.5.0)
+
+Decisão do chefe, 2026-12-03: as camadas de acompanhamento vêm das rotas `/api/camadas_acompanhamento`
+do SAP 3.0 (`server/src/camadas_acompanhamento/` do `controle_acervo`) por um provedor Python próprio,
+só leitura, no molde do `dsgversioning`, e não mais das views do PostgreSQL abertas com a credencial
+de `GET /gerencia_producao/banco_dados` e a lista de `/view_acompanhamento`.
+
+- **Código:** `modules/acompanhamento/` (`cliente.py` HTTP, `provedor.py` provedor e cache,
+  `agendador.py` delta, `camadas.py` abrir e estilo). O `initGui` chama `acompanhamento.registrar(...)`
+  com `getServer`, `getToken` e `_reAuth` do `sapHttp` (lidos a cada pedido); o `unload` chama
+  `desregistrar()`, que para o temporizador e esquece a sessão (a API Python do QGIS não tira provedor
+  do registro). Depois do login, `revalidarCamadas()` reabre as camadas do projeto que abriram sem sessão.
+- **Endereço:** forma do `QgsDataSourceUri`, `key='id' srid=4674 table="acompanhamento"."<nome>" (geom)
+  servidor='<SAP>/api'`, com o filtro no `sql`. Assim `uri().schema()` é `acompanhamento` e
+  `uri().table()` é o nome no servidor (`lote_<L>_subfase_<S>`, `lote_<L>_linha_<P>`, `bloco`), como era
+  o da view: `isActiveLayer`, `findVectorLayer`, `getScreenLayers`, `getLayersByName` e o
+  `functionsSettings` acham a camada como antes. O rótulo na árvore segue o nome da subfase, "lote -
+  linha" ou "bloco". O token NUNCA vai no endereço nem no projeto salvo: vai como `Bearer`, só ao
+  servidor da sessão.
+- **Provedor:** campos pelo `format_type` do descritor, geometria pelo esquema, fid é o `id`. Cache
+  SQLite com R*Tree por camada; região lida pelo `bbox` página a página (`proximo`), camada inteira
+  quando o retângulo cobre a extensão, `ids` para o fid que falta. Contagem é desconhecida até a
+  leitura inteira (a API não conta). O filtro (`setSubsetString`) é expressão QGIS sobre o cache.
+- **Delta:** UM `QTimer` de 10 s; cada camada lida pede `/:nome/delta?cursor` numa linha à parte e
+  aplica alterados e removidos no cache; remoção emite `dataChanged`, `recarregar` (ou 400 de cursor)
+  relê o descritor, zera o cache, atualiza os campos e reaplica o estilo. Erro: nenhuma caixa, log uma
+  vez no painel de mensagens (`SAP Acompanhamento`) e espera em dobro até 5 min; 401 renova o login na
+  linha principal. O temporizador para quando a última camada sai e no `unload`.
+- **Saíram:** "Atualizar Camadas de Acompanhamento" (`PUT /gerencia_producao/refresh_views`, widget e
+  .ui), `getLayersQgisProject`, `loadPostgresLayer` e `getUri`. As rotas `/banco_dados`,
+  `/view_acompanhamento` e `/refresh_views` seguem no servidor para o SAP web e o CLI.
+- Prova: cenários `acompanhamento_*` e `acoes_obsoletas_fora_do_painel_e_do_codigo` da fumaça.
+
+## Abrir a atividade no SAP Operador (só para ver)
+
+Decisão do chefe, 2026-12-03: "Abrir Atividade" e "Abrir Atividade do Operador" chamam
+`startPluginExternally(activityData, sessao={'servidor', 'token', 'reautenticar', 'somente_leitura': True})`
+do SAP Operador (`mToolCtrl.sessaoParaOperador`, `externalPlugins/ferramentaProducao.py`): o token do
+GERENTE vai como função, nunca como texto fixo, e `servidor` é o endereço sem o `/api`. Operador que não
+aceita `sessao` (anterior à 4.5.0) não abre, e o aviso pede a atualização. Desde a 2.5.0 "Alterações de
+Fluxo" e "Problemas Reportados" abrem pelo mesmo caminho (`controller.openSapActivity`), com o cursor de
+espera devolvido em `finally`. Prova: cenários `abrir_atividade_do_operador_so_para_ver` e
+`item1_alteracoes_e_problemas_abrem_so_para_ver`.
 
 ## Versionamento (base versionada, dado de produção tipo 4)
 
@@ -147,23 +194,34 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   QgsTask, descarte com motivo); Criar Integração do Bloco (`POST /bloco/:id/integracao`, merge do
   bloco no lote) e Criar Integração do Lote (`POST /lote/:id/integracao`, merge do lote na base), as
   duas com `{subfase_id, dado_producao_id?}`. Releases e funções da base ficam no SAP web e no CLI.
-- **Campo do tipo 4 (SAP Local):** o GeoPackage de campo é o PRÓPRIO clone da atividade no serviço,
-  em arquivo. "Configurar SAP Local" confere o banco local, chama `iniciar_modo_local` (que cria o
-  clone e o marca em campo), relê o pacote (antes dele o `repo_id` vem nulo) e baixa
-  `GET /versionamento/atividade/:id/campo` em fluxo para a pasta escolhida; o pacote em
-  `public.sap_local` guarda só `versionamento.arquivo` (o nome) e `versionamento.sha256`.
-  "Finalizar SAP Local" sobe o arquivo (`POST .../campo`, binário em fluxo) e SÓ ENTÃO chama
-  `finalizar_modo_local`; `field_diverged`, `field_tampered` e `campo_pendente` viram mensagem, e o 409
-  `conflito_versionamento` abre o `ConflictDialog` do módulo comum na sessão do `repo_id` do 409. A
-  devolução aceita grava no pacote local `enviado_sha256`, `enviado_repo_id` e `enviado_seq`
-  (`dsg_meta.repo_id` e `dsg_seq.last` do arquivo), e confere a resposta do servidor (`repo_id` e
-  `pending_versions` iguais aos do arquivo; senão marca `enviado_divergente` e não finaliza). Na
-  finalização repetida vale a identidade do repositório, não os bytes (reabrir no QGIS muda os
-  bytes): mesma identidade e nenhuma versão capturada depois da devolução, só finaliza; edição nova
-  depois da devolução recusa com o motivo, porque o servidor não aceita uma segunda devolução. Sem a
-  marca (a gravação no banco local falhou depois da devolução aceita) e com `nao_em_campo`, o arquivo
-  é conferido com o clone pelo repasse (`GET status`: `generation` é `dsg_seq.last` mais
-  `schema_generation`); igual, grava a marca e finaliza; diferente, recusa com o motivo.
+- **Campo do tipo 4 sem banco local (desde a 2.5.0, decisão do chefe, 2026-12-03):** o GeoPackage de
+  campo é o PRÓPRIO clone da atividade no serviço, em arquivo, e leva o pacote DENTRO, na tabela
+  `sap_campo`. O contrato da tabela está num lugar só, `modules/versionamento/sapcampo.py` (cópia do
+  SAP Operador, como o resto do módulo): uma linha, fora do `gpkg_contents` e com nome que não casa
+  com o que o `field_file.rs` compara (`dsg_*`, `v_*`, `*_dsg_*`). "Preparar campo"
+  (`sapHttp.prepareFieldFile`) confere a pasta, a base versionada e a moldura (a geometria da unidade
+  de trabalho em WKT no EPSG:4326) ANTES de `iniciar_modo_local` (que cria o clone e o marca em
+  campo), relê o pacote (antes dele o `repo_id` vem nulo), baixa `GET /versionamento/atividade/:id/campo`
+  em fluxo para a pasta, grava a `sap_campo` (pacote sem segredo, `contrato.pacoteParaCampo`) e SÓ
+  ENTÃO calcula o SHA-256 e o grava ao lado, em `<arquivo>.sha256`, que o SAP Operador confere na
+  primeira abertura; relê tudo do arquivo antes de dizer pronto, e apaga o que criou se falhar.
+  "Devolver campo" (`sapHttp.returnFieldFile`) escolhe o arquivo, consolida o `-wal`, lê a `sap_campo`
+  e recusa, SEM chamar o servidor, controle incompleto (`data_inicio`, `data_fim`, `nome_usuario`,
+  `usuario_uuid` UUID v4, fim não antes do início: `sapcampo.faltasDoControle`). Depois sobe o arquivo
+  (`POST .../campo`, binário em fluxo) e SÓ ENTÃO chama `finalizar_modo_local`; `field_diverged`,
+  `field_tampered` e `campo_pendente` viram mensagem, e o 409 `conflito_versionamento` abre o
+  `ConflictDialog` do módulo comum na sessão do `repo_id` do 409. A devolução aceita grava na
+  `sap_campo` `enviado_sha256`, `enviado_repo_id` e `enviado_seq` (`dsg_meta.repo_id` e `dsg_seq.last`
+  do arquivo) DEPOIS da subida, e confere a resposta do servidor (`repo_id` e `pending_versions`
+  iguais aos do arquivo; senão marca `enviado_divergente` e não finaliza). Na finalização repetida
+  vale a identidade do repositório, não os bytes (a própria marca muda os bytes): mesma identidade e
+  nenhuma versão capturada depois da devolução, só finaliza; edição nova depois da devolução recusa
+  com o motivo, porque o servidor não aceita uma segunda devolução. Sem a marca (a gravação falhou
+  depois da devolução aceita) e com `nao_em_campo`, o arquivo é conferido com o clone pelo repasse
+  (`GET status`: `generation` é `dsg_seq.last` mais `schema_generation`); igual, grava a marca e
+  finaliza; diferente, recusa com o motivo. Atividade levada a campo por um Gerente anterior à 2.5.0
+  (pacote em `public.sap_local`) não se devolve por esta versão: finalize-a com a 2.4.2 antes de
+  atualizar, ou reinicie a atividade.
 - **Justificativa da resolução (desde a 2.4.2, cópia do SAP Operador 4.4.1):** o serviço recusa
   `reason` em branco (409 "Justificativa obrigatória para resolução.", `controle_acervo`
   `versionamento/backend/sync/src/exchange.rs`, `resolve`), e a 2.4.1 mandava `''` em "Manter o meu"
@@ -173,8 +231,8 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   resultado", recusada no formulário antes de enviar (`painel.EDIT_REASON_REQUIRED`). O servidor falso
   recusa como o real. Prova: cenários `item7_resolucao_*` da fumaça (9) e
   `item7_finalizar_tipo4_conflito_abre_resolucao`, que reprovam a 2.4.1.
-- **Sem segredo no banco local:** `contrato.pacoteParaSAPLocal` tira o login e a senha do gerente e a
-  senha do banco local antes de gravar o pacote; o SAP Operador repõe `local_db` no próprio login.
+- **Sem segredo no arquivo de campo:** `contrato.pacoteParaCampo` tira o login e a senha do gerente,
+  `login_info`, `local_db`, `fme` e `insumos` antes de gravar o pacote na `sap_campo`; o arquivo viaja.
 - **O provedor é cópia:** `modules/versionamento/` vem de `SAP_Operador/modules/versionamento/` por
   `python .dev/copiar_versionamento.py`, que grava `manifesto.json` (commit de origem e SHA-256 de
   cada arquivo, com fim de linha LF). Nunca edite a cópia: mude no Operador e rode o script.
@@ -184,13 +242,76 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   abre cada ação do painel e roda os cenários contra `servidor_falso.py` (`--plugin <outra pasta
   SAP_Gerente>` roda os mesmos cenários contra outra versão, para provar que reprovam).
   `conferir_chamadas.py --fumaca <json> --servidor <controle_acervo/server>` confere cada chamada no
-  roteador e nos Joi reais, e `provar_conferidor.py` degrada o registro e exige reprovação (rode com
-  `PYTHONIOENCODING=utf-8` no console do Windows). Uma instância de QGIS por vez.
+  roteador e nos Joi reais e, além delas, TODA URL que o `sapHttp.py` monta (lida do fonte por
+  `urls_sap_http.py`; `--sem-sap-http` desliga), e `provar_conferidor.py` degrada o registro e o fonte
+  e exige reprovação (rode com `PYTHONIOENCODING=utf-8` no console do Windows). As rotas falsas do
+  acompanhamento estão em `servidor_falso_acompanhamento.py`. Uma instância de QGIS por vez. Desde a
+  2.5.0 o extrator lê o fonte inteiro (o endereço na linha de baixo da chamada, como em pausar,
+  reiniciar, voltar, versionar e integrar, ficava de fora), os caminhos do repasse (`_servicoUrl`,
+  `versionamentoServicoGet`) e as rotas de `modules/acompanhamento/cliente.py` (`--acompanhamento`); a
+  rota do versionamento ainda ausente do servidor vale pelo `CONTRATO` do conferidor, e sai listada.
+- **Acompanhar Versionamento (2.5.0):** colunas "Sessão de conflito" (`sessao_id` do repositório) e
+  "Integração na base" (na linha do lote, a mais nova de `GET /versionamento/integracoes_base`, a
+  trilha do portão), e o filtro "Só com pendência". Prova: `item4_acompanhar_mostra_sessao_integracao_e_filtra_pendencia`.
+- **Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03):** o Gerente vê, destrava e
+  audita, e não resolve. "Conflitos do Versionamento" (também pelo botão "Conflitos por bloco ou lote"
+  de "Acompanhar Versionamento") lê `GET /versionamento/(bloco|lote)/:id/conflitos` e mostra a contagem
+  por tipo, por operador e as sessões abertas da mais velha para a mais nova, com a parada há mais de
+  `contrato.IDADE_ALERTA_DIAS` (2) destacada. "Abrir sessão só para ver" procura a sessão no
+  repositório e no pai e abre a tela de conflito do Operador com o sinal só leitura, se a cópia de
+  `modules/versionamento/` o tiver (`somenteLeitura`), ou o `SessaoSomenteLeitura` deste plugin (itens
+  e campos pelo repasse, sem botão de decisão, com autor e data de cada edição). "Histórico de
+  decisões": a sessão da atividade por `GET /versionamento/atividade/:id/sessao/decisoes`, a outra e a
+  feição pelo repasse (`sessions/:sid/decisions`, `features/:classe/:dsg_id/decisions`). "Exportar
+  conflitos" grava `GET .../exportar_conflitos?formato=geojson|csv` onde o gerente escolhe, e "Presença
+  no bloco" vira camada de memória de `GET /versionamento/bloco/:id/presenca` (com `nao_lidos` na
+  tela). As formas são as do servidor 3.56.0 (`server/src/versionamento/conflitos.js` do
+  `controle_acervo`): o tipo de conflito é o `kind` do serviço (ou o `reason` até o primeiro ':'), com
+  rótulo em português em `contrato.TIPOS_CONFLITO` e a chave crua só para tipo novo; o nome que o SAP
+  não conhece vem nulo e a tela mostra o login; sessão `truncado` e histórico `truncated` avisam "lista
+  truncada". O histórico pede `?estados=1` (atividade, sessão e feição): na linha escolhida, os campos
+  lado a lado (Original, Minha (destino), Outra (origem), Resultado) com a diferença ao Original
+  destacada, e "Ver no mapa" desenha os lados em bandas temporárias, do SRID da classe (lido de
+  `GET repos/:repo/datasets` pelo repasse) para o CRS do projeto, apagadas ao fechar. "Abrir sessão só
+  para ver" abre a `ConflictDialog` do Operador com `somenteLeitura=True` e o `iface` quando a cópia em
+  `modules/versionamento/` a tiver (detecção pela assinatura), senão o visualizador próprio. Datas em
+  Brasília (`contrato.horaBrasilia`, UTC-3 fixo). Prova: cenários `f3_*` e
+  `f4_presenca_no_bloco_como_camada_de_memoria`.
+- **Preparo da base de edição (2.5.0, decisão do chefe, 2026-12-03), no grupo das bases versionadas:**
+  "Criar Banco de Edição" (lote, MI do lote ou todos, modelo EDGV Topo 2.0 ou Orto 3.0, SRID SIRGAS
+  2000 UTM sugerido pelo fuso do INOM e só na faixa que o servidor aceita, EPSG:31965 a 31985, com
+  escolha obrigatória quando as folhas caem em mais de um fuso; base de extração "Automática" ou uma
+  das bases versionadas, que vai em `dado_producao_id_extracao` e é obrigatória quando as UTs do lote
+  apontam duas ou nenhuma, caso em que o servidor responde 400; `POST /versionamento/banco_edicao` e a
+  tarefa do SAP em `GET /banco_edicao/job/:id`, id UUID, com `progresso.feito` PERCENTUAL e as
+  contagens por classe) e "Importar Banco como Base" (`GET /origens_importacao`, sem a removida,
+  com estado, perda e bases; só a origem 'pronta' se importa, por `POST /versionamento/base
+  {origem_importacao_id, nome}`, com a tarefa `import` do serviço e a base nova aberta em "Bases
+  versionadas"; `DELETE /origens_importacao/:id` para a origem sem base). A origem em que o conversor
+  relatou perda fica 'com_perda' (decisão do chefe, 2026-12-03): o diálogo mostra o relatório por
+  classe, lido da tarefa dela, e "Aceitar perda" a libera com motivo obrigatório
+  (`POST /origens_importacao/:id/aceitar_perda {motivo}`); `POST /base` com ela dá 409. Os códigos
+  EPSG do UTM foram lidos do `proj.db` do QGIS 4.2.1 (`contrato.SIRGAS_UTM`). Prova:
+  `item6_criar_banco_de_edicao_com_tarefa_e_contagens` e `item6_importar_banco_como_base_e_excluir_origem`.
+
+## Plugins exigidos no login, por cliente (2.5.0)
+
+Decisão do chefe, 2026-12-03: "Gerenciador Plugins" escolhe o cliente (SAP Operador `sap_fp`, padrão,
+ou Ferramentas de Edição `ferramentas_edicao`, os nomes de cliente do login) e mostra e edita só a
+lista dele; o plugin novo ou editado vai com `cliente` no corpo de `POST`/`PUT
+/gerencia_producao/plugins`. A lista vem inteira de `GET /plugins` e se filtra pelo `cliente` de cada
+linha (`contrato.pluginsDoCliente`; linha sem `cliente` é do `sap_fp`). "Configurar Atualizador de
+Plugins" segue com UM caminho (`qgis.plugin_path`, linha `code = 1`). Prova: `plugins_exigidos_por_cliente`.
 
 ## Pontos de Atenção
 
 - `sapHttp.py` e `mToolCtrl.py` são os arquivos mais críticos e extensos
 - SSL verification está desabilitado (`SSL_VERIFY=False`)
-- O plugin suporta modo local (SAP Local) para operação offline, só da base versionada
-- Widget factory cria 100+ dialogs dinamicamente — verificar `widgetFactory.py` ao adicionar novos
+- O plugin leva a campo (modo local, sem rede no campo) só a base versionada, pelo GeoPackage com a `sap_campo`
+- `widgetFactory.py` cria só quatro dialogs desde a 2.5.0 (o resto é instanciado no `dockDirector.py`):
+  na 2.5.0 saíram 18 widgets, 15 telas `.ui`, dois mapTools e os métodos e stubs sem chamador. O
+  `subphasesSelector` fica: é widget promovido do `associateBlockInputs.ui`. Prova: `item7_codigo_morto_fora`.
+- "Remover Feições em Área" (2.5.0) só toca camada que o provedor deixa editar, leva a área ao SRC de
+  cada camada e pede as feições pelo retângulo dela (`mapTools/edicaoEmArea.py`). Prova:
+  `item3_remover_feicoes_so_em_camada_editavel_e_na_area`.
 - `functionsSettings.py` registra todas as funções de workflow — atualizar ao criar novas

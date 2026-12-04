@@ -21,6 +21,21 @@ from urllib.request import Request,urlopen
 
 # Rota do repasse no SAP (contrato-sap.md, seção 5).
 SERVICE_ROUTE='/api/versionamento/servico'
+# Código estável do 409 de um `request_id` já usado com outro conteúdo
+# (controle_acervo versionamento/backend/service/src/save.rs, `replay`, e
+# error.rs, `REQUEST_REUSED`): o serviço recusa para não gravar em dobro, e
+# nada foi gravado. Repetir com o mesmo identificador daria a mesma recusa.
+REQUEST_REUSED='request_reused'
+REQUEST_REUSED_TEXT=('O serviço recusou o pedido porque o identificador dele já tinha sido usado com outro conteúdo '
+                     '(é a proteção contra gravar em dobro). Nada foi gravado. Repita a ação: o plugin manda um '
+                     'identificador novo.')
+
+
+def refusal_message(error):
+    """Texto de uma recusa do serviço para o operador: o do `request_reused`
+    tem frase própria, o resto vai como o serviço disse."""
+    if getattr(error,'code',None)==REQUEST_REUSED: return REQUEST_REUSED_TEXT
+    return str(error)
 
 
 class ServiceError(ValueError):

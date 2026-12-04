@@ -59,11 +59,11 @@ class IQgisCtrl(ABC):
         pass
     
     @abstractmethod
-    def loadLayer(self, dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable, groupParent=None):
+    def loadAcompanhamentoLayer(self, server, layerName, label, groupParent=None):
         pass
 
     @abstractmethod
-    def startSapFP(self, activityData):
+    def startSapFP(self, activityData, sessao=None):
         pass
 
     @abstractmethod

@@ -142,11 +142,13 @@ class AlteracaoFluxo(MDialogV2):
         self.fetchTableData()
 
     def openActivity(self, activityId):
+        # Só para ver, com a sessão do Gerente (`openSapActivity`, decisão do
+        # chefe de 2026-12-03); o erro vira caixa lá, e o cursor volta sempre.
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
-        self.qgis.startSapFP(
-            self.sap.getActivityDataById(activityId)
-        )
-        QtWidgets.QApplication.restoreOverrideCursor()
+        try:
+            self.controller.openSapActivity(activityId)
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
 
     def loadGeom(self, ewkt):
         if not ewkt:

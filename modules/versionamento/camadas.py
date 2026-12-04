@@ -100,11 +100,13 @@ def base(versionamento,sapServer):
     return service_base(sapServer)
 
 
-def abrirCamadas(serviceBase,versionamento,camadas,addToProject=True):
+def abrirCamadas(serviceBase,versionamento,camadas,addToProject=True,somenteLeitura=False):
     """Abre pelo provedor as camadas do pacote (lista de {schema, nome}).
 
     Devolve (ids carregados, [(nome, motivo)] não carregadas). Camada sem
-    dataset no pacote fica de fora com o motivo; nada vai para o banco."""
+    dataset no pacote fica de fora com o motivo; nada vai para o banco.
+    `somenteLeitura` abre só para ver ("Abrir Atividade do Operador" no SAP
+    Gerente): sem edição, e acompanhando a geração do clone."""
     datasets={(d.get('schema'),d.get('nome')):d.get('dataset') for d in (versionamento or {}).get('datasets') or []}
     byName={}
     for item in (versionamento or {}).get('datasets') or []:
@@ -117,7 +119,7 @@ def abrirCamadas(serviceBase,versionamento,camadas,addToProject=True):
         if not dataset:
             missing.append((nome,'sem dataset no repositório da atividade'))
             continue
-        uri=versioning.make_uri(serviceBase,versionamento['repo_id'],dataset,schema,nome)
+        uri=versioning.make_uri(serviceBase,versionamento['repo_id'],dataset,schema,nome,read_only=somenteLeitura)
         layer=QgsVectorLayer(uri,nome,versioning.PROVIDER_KEY)
         if not layer.isValid():
             reason=getattr(layer.dataProvider(),'open_error',None) or layer.error().summary() or 'camada inválida'
@@ -128,7 +130,21 @@ def abrirCamadas(serviceBase,versionamento,camadas,addToProject=True):
         if addToProject:
             project.addMapLayer(layer)
         loaded.append(layer.id())
+    if loaded and not somenteLeitura:
+        conferirSalvamentosPendentes(serviceBase,versionamento['repo_id'])
     return loaded,missing
+
+
+def conferirSalvamentosPendentes(serviceBase,repo):
+    """Atividade reaberta: o salvamento que ficou sem resposta (QGIS fechado depois
+    do envio) é conferido no serviço, e o operador é avisado se ele chegou
+    (provider.check_pending_saves, aviso por `events.pendingSave`). Devolve
+    [(registro, chegou)]; nunca impede a abertura."""
+    try:
+        return versioning.check_pending_saves(serviceBase,repo)
+    except Exception as error:
+        QgsMessageLog.logMessage('Conferência do salvamento sem resposta falhou: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+        return []
 
 
 def aplicarFiltro(layer,expression):

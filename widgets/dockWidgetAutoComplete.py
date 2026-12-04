@@ -55,7 +55,7 @@ class DockWidgetAutoComplete(QtWidgets.QDialog):
             return
         resultado = self.runFunction()
         # False: a chamada falhou e o erro já foi mostrado. Um dicionário traz o
-        # texto do servidor (pausar, reiniciar e voltar, com a revogação).
+        # texto do servidor (pausar, reiniciar e voltar, com o descarte do clone).
         if resultado is False:
             return
         if isinstance(resultado, dict):

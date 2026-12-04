@@ -3,6 +3,9 @@ from qgis import gui, core
 from qgis.PyQt import QtGui, QtCore
 
 from SAP_Gerente.modules.qgis.interfaces.IMapTool import IMapTool
+from SAP_Gerente.modules.qgis.mapTools.edicaoEmArea import (
+    areaNaCamada, camadasEditaveis, editar, feicoesNaArea
+)
 
 class RemoveByClip(IMapTool):
 
@@ -39,21 +42,21 @@ class RemoveByClip(IMapTool):
             return
         self.isEditing = False
         geomRubber = self.rubberBand.asGeometry()
-        node_layers = core.QgsProject.instance().layerTreeRoot().findLayers()
         if not self.checkValidity(geomRubber):
             iface.mapCanvas().refresh()
             self.rubberBand.reset(core.QgsWkbTypes.GeometryType.PolygonGeometry)
             return
-        layers = [x.layer() for x in node_layers if x.isVisible()]
-        for layer in layers:
-            new_geom = []
-            layer.startEditing()
-            features = layer.getFeatures()
-            for feat in features:
-                geom = feat.geometry()                       
-                diff = geom.difference(geomRubber)
-                new_geom.append(diff)
-                layer.changeGeometry(feat.id(), diff)
+        # Só camada que o provedor deixa mudar geometria (fica de fora a de
+        # acompanhamento e a só para ver), só o retângulo do desenho, no SRC de
+        # cada camada, e só a feição que toca a área (`edicaoEmArea`).
+        crsTela = iface.mapCanvas().mapSettings().destinationCrs()
+        for layer in camadasEditaveis(core.Qgis.VectorProviderCapability.ChangeGeometries):
+            area = areaNaCamada(geomRubber, crsTela, layer)
+            feicoes = feicoesNaArea(layer, area)
+            if not feicoes or not editar(layer):
+                continue
+            for feat in feicoes:
+                layer.changeGeometry(feat.id(), feat.geometry().difference(area))
         iface.mapCanvas().refresh()
         self.rubberBand.reset(core.QgsWkbTypes.GeometryType.PolygonGeometry)
 

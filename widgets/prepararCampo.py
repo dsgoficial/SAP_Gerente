@@ -1,0 +1,98 @@
+import os
+from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
+from qgis import gui
+from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
+from SAP_Gerente.modules.sap.api.contrato import ErroVersionamento, mensagemErroCampo
+
+
+class PrepararCampo(QtWidgets.QDialog):
+    # "Preparar campo" (2.5.0, substitui o "Configurar SAP Local"): leva a
+    # atividade de base versionada a campo SEM banco local. O GeoPackage do clone
+    # vai para a pasta escolhida com o pacote dentro (tabela `sap_campo`) e o
+    # SHA-256 ao lado (`<arquivo>.sha256`); quem faz é `sapHttp.prepareFieldFile`.
+
+    def __init__(self,
+            controller,
+            qgis,
+            sap,
+            messageFactory=UtilsFactory().createMessageFactory()
+        ):
+        super(PrepararCampo, self).__init__()
+        uic.loadUi(self.getUiPath(), self)
+        self.controller = controller
+        self.qgis = qgis
+        self.sap = sap
+        self.messageFactory = messageFactory
+        self.setWindowTitle('Preparar campo')
+        self.extractFieldBtn.setIcon(QtGui.QIcon(self.getExtractIconPath()))
+        self.extractFieldBtn.setIconSize(QtCore.QSize(24, 24))
+        self.extractFieldBtn.setToolTip('Extrair valores mediante seleções')
+        self.pastaCampoFw = gui.QgsFileWidget(self)
+        self.pastaCampoFw.setStorageMode(gui.QgsFileWidget.StorageMode.GetDirectory)
+        self.pastaLayout.addWidget(self.pastaCampoFw, 1)
+
+    def getUiPath(self):
+        return os.path.join(os.path.abspath(os.path.dirname(__file__)), '..', 'uis', 'prepararCampo.ui')
+
+    def getExtractIconPath(self):
+        return os.path.join(os.path.abspath(os.path.dirname(__file__)), '..', 'icons', 'extract.png')
+
+    def getFieldFolder(self):
+        return (self.pastaCampoFw.filePath() or '').strip()
+
+    def showError(self, title, message):
+        self.messageFactory.createMessage('ErrorMessageBox').show(self, title, message)
+
+    def showInfo(self, title, message):
+        self.messageFactory.createMessage('InfoMessageBox').show(self, title, message)
+
+    @QtCore.pyqtSlot(bool)
+    def on_extractFieldBtn_clicked(self):
+        try:
+            values = self.controller.getValuesFromLayer('sapLocalActivity', 'activity', raiseOnError=True)
+            if len(values.split(',')) != 1:
+                self.showError('Aviso', "Selecione apenas uma unidade de trabalho!")
+                return
+            self.activityIdLe.setText(values)
+        except Exception as e:
+            self.showError('Aviso', str(e))
+
+    @QtCore.pyqtSlot(bool)
+    def on_okBtn_clicked(self):
+        if not self.validInput():
+            return
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            preparado = self.sap.prepareFieldFile(int(self.activityIdLe.text()), self.getFieldFolder())
+            QtWidgets.QApplication.restoreOverrideCursor()
+            # `None` é recusa do `iniciar_modo_local`, já mostrada por `checkError`.
+            if preparado is None:
+                return
+            self.showInfo(
+                'Aviso',
+                'Arquivo de campo pronto: {0}\nLeve junto o {0}.sha256 (SHA-256 {1}), que o SAP Operador '
+                'confere ao abrir.'.format(preparado['arquivo'], preparado['sha256'])
+            )
+        except Exception as e:
+            QtWidgets.QApplication.restoreOverrideCursor()
+            mensagem = mensagemErroCampo(e) if isinstance(e, ErroVersionamento) else str(e)
+            if getattr(e, 'modoLocalIniciado', False):
+                mensagem = (
+                    '{0}\n\nO modo local já foi iniciado no servidor. Para preparar de novo, '
+                    'reinicie a atividade (o que descarta o clone de campo, na base versionada).'
+                ).format(mensagem)
+            self.showError('Aviso', mensagem)
+
+    def validInput(self):
+        try:
+            int(self.activityIdLe.text())
+        except Exception:
+            self.showError('Aviso', 'Campo "ID da atividade" deve ser preenchido com um número!')
+            return False
+        # A pasta é conferida antes de qualquer chamada ao servidor: sem ela,
+        # não há onde gravar o clone da atividade.
+        pasta = self.getFieldFolder()
+        if not (pasta and os.path.isdir(pasta)):
+            self.showError('Aviso', 'Escolha a pasta onde gravar o arquivo de campo.')
+            return False
+        return True

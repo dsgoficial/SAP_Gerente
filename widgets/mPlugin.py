@@ -4,6 +4,7 @@ from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.config import Config
 from SAP_Gerente.widgets.mDialogV2  import MDialogV2
 from .addPluginForm import AddPluginForm
+from SAP_Gerente.modules.sap.api.contrato import CLIENTES_PLUGIN, CLIENTE_PLUGIN_PADRAO
 import json
 
 class MPlugin(MDialogV2):
@@ -13,10 +14,30 @@ class MPlugin(MDialogV2):
         self.sap = sap
         self.addForm = None
         self.tableWidget.setColumnHidden(4, True)
+        self.criarCliente()
         self.fetchTableData()
 
-    def fetchTableData(self):
-        self.addRows(self.sap.getPlugins())
+    def criarCliente(self):
+        # A lista dos plugins exigidos no login é POR CLIENTE (decisão do
+        # chefe, 2026-12-03): o combo escolhe de qual cliente ela é, e o
+        # formulário grava o plugin novo nesse cliente.
+        self.clienteCb = QtWidgets.QComboBox(self)
+        for rotulo, cliente in CLIENTES_PLUGIN:
+            self.clienteCb.addItem(rotulo, cliente)
+        self.clienteCb.setCurrentIndex(self.clienteCb.findData(CLIENTE_PLUGIN_PADRAO))
+        linha = QtWidgets.QHBoxLayout()
+        linha.addWidget(QtWidgets.QLabel('Cliente:', self))
+        linha.addWidget(self.clienteCb)
+        self.gridLayout.removeWidget(self.searchLe)
+        linha.addWidget(self.searchLe, 1)
+        self.gridLayout.addLayout(linha, 0, 0)
+        self.clienteCb.currentIndexChanged.connect(self.fetchTableData)
+
+    def cliente(self):
+        return self.clienteCb.itemData(self.clienteCb.currentIndex()) or CLIENTE_PLUGIN_PADRAO
+
+    def fetchTableData(self, *args):
+        self.addRows(self.sap.getPlugins(self.cliente()))
 
     def getColumnsIndexToSearch(self):
         return [2,3]
@@ -68,7 +89,8 @@ class MPlugin(MDialogV2):
         self.addForm.close() if self.addForm else None
         self.addForm = AddPluginForm(
             self.sap,
-            self
+            self,
+            cliente=self.cliente()
         )
         self.addForm.activeEditMode(True)
         self.addForm.setData(data)
@@ -94,7 +116,8 @@ class MPlugin(MDialogV2):
         return {
             'id': int(self.tableWidget.model().index(rowIndex, 0).data()),
             'nome': self.tableWidget.model().index(rowIndex, 2).data(),
-            'versao_minima': self.tableWidget.model().index(rowIndex, 3).data(),   
+            'versao_minima': self.tableWidget.model().index(rowIndex, 3).data(),
+            'cliente': self.cliente(),
         }
 
     @QtCore.pyqtSlot(bool)
@@ -102,7 +125,8 @@ class MPlugin(MDialogV2):
         self.addForm.close() if self.addForm else None
         self.addForm = AddPluginForm(
             self.sap,
-            self
+            self,
+            cliente=self.cliente()
         )
         self.addForm.accepted.connect(self.fetchTableData)
         self.addForm.show()

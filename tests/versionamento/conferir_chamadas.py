@@ -79,8 +79,78 @@ def _corpoIntegracaoLote(corpo, query):
     return None
 
 
-# Seção 5 e 9.2 do contrato. (método, caminho, conferência, aviso)
+MODELOS_BANCO_EDICAO = ('edgv_topo_20', 'edgv_orto_30')
+
+
+def _corpoBancoEdicao(corpo, query):
+    # `criarBancoEdicao` do `versionamento_schema.js` (3.56.0): `{lote_id, mi:
+    # [..] | null, srid (31965 a 31985), modelo, nome?, dado_producao_id_extracao?}`.
+    chaves = {'lote_id', 'mi', 'srid', 'modelo', 'nome', 'dado_producao_id_extracao'}
+    if not (isinstance(corpo, dict) and {'lote_id', 'srid', 'modelo'} <= set(corpo) and set(corpo) <= chaves):
+        return 'corpo deve ser {lote_id, mi?, srid, modelo, nome?, dado_producao_id_extracao?}, veio %r' % (corpo,)
+    if not (isinstance(corpo['lote_id'], int) and isinstance(corpo['srid'], int)):
+        return 'lote_id e srid devem ser inteiros'
+    if not 31965 <= corpo['srid'] <= 31985:
+        return 'srid fora de 31965 a 31985: %r' % (corpo['srid'],)
+    if 'dado_producao_id_extracao' in corpo and not isinstance(corpo['dado_producao_id_extracao'], int):
+        return 'dado_producao_id_extracao deve ser inteiro'
+    mi = corpo.get('mi')
+    if mi is not None and not (isinstance(mi, list) and mi and all(isinstance(m, str) and m for m in mi)):
+        return 'mi deve ser null (todos do lote) ou lista de textos não vazia, veio %r' % (mi,)
+    if corpo['modelo'] not in MODELOS_BANCO_EDICAO:
+        return 'modelo fora de %s: %r' % (MODELOS_BANCO_EDICAO, corpo['modelo'])
+    if 'nome' in corpo and not (isinstance(corpo['nome'], str) and re.fullmatch(r'[a-z][a-z0-9_]{2,62}', corpo['nome'])):
+        return 'nome, quando vai, segue ^[a-z][a-z0-9_]{2,62}$, veio %r' % (corpo['nome'],)
+    return None
+
+
+def _corpoAceitarPerda(corpo, query):
+    # Decisão do chefe (03 DEZ 2026), rota do agente S1: `{motivo}` obrigatório.
+    if not (isinstance(corpo, dict) and set(corpo) == {'motivo'}):
+        return 'corpo deve ser {motivo}, veio %r' % (corpo,)
+    if not (isinstance(corpo['motivo'], str) and len(corpo['motivo'].strip()) >= 3):
+        return 'motivo é texto de 3 caracteres ou mais'
+    return None
+
+
+FORMATOS_EXPORTACAO = ('geojson', 'csv')
+
+
+def _queryExportar(corpo, query):
+    # `GET .../exportar_conflitos?formato=geojson|csv`. O Joi do servidor
+    # (`exportarConflitosQuery`) põe `geojson` quando o formato falta: o
+    # plugin tem de mandar o formato que o gerente escolheu, sempre.
+    if corpo not in (None, {}):
+        return 'a exportação não tem corpo, veio %r' % (corpo,)
+    pares = [par.split('=', 1) for par in (query or '').split('&') if par]
+    if len(pares) != 1 or pares[0][0] != 'formato' or len(pares[0]) != 2:
+        return 'a consulta deve ser só formato=geojson|csv, veio %r' % (query,)
+    if pares[0][1] not in FORMATOS_EXPORTACAO:
+        return 'formato fora de %s: %r' % (FORMATOS_EXPORTACAO, pares[0][1])
+    return None
+
+
+def _corpoBaseDeOrigem(corpo, query):
+    # `POST /base` com a origem de importação (contrato da obra): a origem e o
+    # nome; o formato antigo (`dado_producao_id_origem`) não vai junto.
+    if not (isinstance(corpo, dict) and set(corpo) == {'origem_importacao_id', 'nome'}):
+        return 'corpo deve ser {origem_importacao_id, nome}, veio %r' % (corpo,)
+    if not isinstance(corpo['origem_importacao_id'], int):
+        return 'origem_importacao_id deve ser inteiro'
+    if not (isinstance(corpo['nome'], str) and corpo['nome'].strip()):
+        return 'nome é texto não vazio'
+    return None
+
+
+# Seção 5 e 9.2 do contrato, e as rotas do preparo da base de edição (contrato
+# da obra SAP 3.0, 03 DEZ 2026). (método, caminho, conferência, aviso)
 CONTRATO = [
+    ('POST', r'/api/versionamento/banco_edicao', _corpoBancoEdicao, None),
+    ('GET', r'/api/versionamento/banco_edicao/job/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', _semCorpo, None),
+    ('POST', r'/api/versionamento/origens_importacao/\d+/aceitar_perda', _corpoAceitarPerda, None),
+    ('GET', r'/api/versionamento/origens_importacao', _semCorpo, None),
+    ('DELETE', r'/api/versionamento/origens_importacao/\d+', _semCorpo, None),
+    ('POST', r'/api/versionamento/base', _corpoBaseDeOrigem, None),
     ('GET', r'/api/versionamento/atividade/\d+/campo', _semCorpo, None),
     ('POST', r'/api/versionamento/atividade/\d+/campo', _corpoBinario, None),
     ('POST', r'/api/versionamento/lote/\d+/integracao', _corpoIntegracaoLote, None),
@@ -96,14 +166,21 @@ CONTRATO = [
     ('GET', r'/api/versionamento/servico/repos', None,
      'GET /repos não está na lista do repasse (contrato, seção 5, e `repasse.classificar`): '
      'responde 403, e o plugin cai para o repo_id digitado, sem caixa de erro'),
+    # As rotas dos conflitos para o Gerente (obra F3 e F4) NÃO estão aqui: o
+    # servidor 3.56.0 as tem (`versionamento_route.js`, `conflitos.js`), e a
+    # chamada vale pelo roteador e pelo Joi reais; sem a rota no servidor, ela
+    # reprova como fora do contrato.
 ]
 
 
 # Conferências do contrato que valem MESMO com a rota no servidor: a rota do
 # arquivo de campo não tem schema de corpo (o corpo é o arquivo, em fluxo), e o
-# Joi não diria nada de um JSON mandado no lugar dele.
+# Joi não diria nada de um JSON mandado no lugar dele. A exportação dos
+# conflitos responde arquivo, e o formato tem de ser um dos dois do contrato
+# mesmo que o Joi do servidor aceite outro.
 SEMPRE = [
     ('POST', r'/api/versionamento/atividade/\d+/campo', _corpoBinario),
+    ('GET', r'/api/versionamento/(bloco|lote)/\d+/exportar_conflitos', _queryExportar),
 ]
 
 
@@ -122,14 +199,104 @@ def conferirContrato(chamada):
     return None, 'rota do versionamento fora do contrato', None
 
 
+SAP_HTTP_PADRAO = os.path.abspath(os.path.join(AQUI, '..', '..', 'modules', 'sap', 'api', 'sapHttp.py'))
+
+
+def _rodarRotas(node, servidor, chamadas):
+    pasta = tempfile.mkdtemp(prefix='conferir_sap_')
+    entrada = os.path.join(pasta, 'chamadas.json')
+    saida = os.path.join(pasta, 'saida.json')
+    with open(entrada, 'w', encoding='utf-8') as f:
+        json.dump(chamadas, f)
+    proc = subprocess.run(
+        [node, os.path.join(AQUI, 'conferir_rotas.cjs'), servidor, entrada, saida],
+        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180
+    )
+    if proc.returncode != 0 or not os.path.exists(saida):
+        sys.exit('conferir_rotas.cjs falhou:\n' + proc.stderr[-3000:])
+    with open(saida, encoding='utf-8') as f:
+        return json.load(f)
+
+
+ACOMPANHAMENTO_PADRAO = os.path.abspath(os.path.join(AQUI, '..', '..', 'modules', 'acompanhamento', 'cliente.py'))
+
+
+def _rotaAceita(c):
+    """A URL tem rota: no roteador (e, no repasse do serviço, na lista dele, ou
+    com o aviso do contrato), ou, se é do versionamento e o servidor ainda não
+    a tem, no contrato. Devolve (aceita, origem)."""
+    if c.get('rota') and 'repasse' in c:
+        if c['repasse'] is not None:
+            return True, 'repasse ({0})'.format(c['repasse'])
+        padrao, erro, aviso = conferirContrato(c)
+        return bool(aviso), 'repasse recusa (403)'
+    if c.get('rota'):
+        return True, 'servidor'
+    if c['caminho'].startswith('/api/versionamento/'):
+        padrao, erro, aviso = conferirContrato(c)
+        return padrao is not None, 'contrato ' + (padrao or '?')
+    return False, 'SEM ROTA'
+
+
+def conferirSapHttp(node, servidor, caminhoSapHttp, caminhoAcompanhamento=None):
+    """Toda URL que o `sapHttp.py` monta, e as do cliente das camadas de
+    acompanhamento (e não só as que a fumaça chamou), tem de ter rota no
+    roteador real; o caminho do repasse, nível na lista do repasse. Só a
+    EXISTÊNCIA da rota: o corpo de cada uma é conferido pelo registro da
+    fumaça. Devolve as URLs sem rota."""
+    import urls_sap_http
+    with open(caminhoSapHttp, encoding='utf-8') as f:
+        urls = [dict(u, arquivo='sapHttp.py') for u in urls_sap_http.extrair(f.read())]
+    if caminhoAcompanhamento:
+        with open(caminhoAcompanhamento, encoding='utf-8') as f:
+            urls += [dict(u, arquivo='cliente.py') for u in urls_sap_http.extrairAcompanhamento(f.read())]
+    chamadas, donos = [], []
+    for indice, item in enumerate(urls):
+        metodos = [item['metodo']] if item['metodo'] else ['GET', 'POST', 'PUT', 'DELETE']
+        for metodo in metodos:
+            chamadas.append({'metodo': metodo, 'caminho': item['caminho'], 'query': '', 'corpo': None,
+                             'autorizacao': True})
+            donos.append(indice)
+    conferidas = _rodarRotas(node, servidor, chamadas)
+    achadas, peloContrato = set(), set()
+    for i, c in enumerate(conferidas):
+        aceita, origem = _rotaAceita(c)
+        if aceita:
+            achadas.add(donos[i])
+            if origem.startswith('contrato'):
+                peloContrato.add(donos[i])
+    faltam = []
+    for indice, item in enumerate(urls):
+        if indice not in achadas:
+            faltam.append('{0}:{1} {2} {3}'.format(item['arquivo'], item['linha'], item['metodo'] or '*', item['caminho']))
+    print('sapHttp.py e cliente.py: {0} URLs extraídas, {1} sem rota no servidor, {2} só no contrato'.format(
+        len(urls), len(faltam), len(peloContrato)))
+    for indice in sorted(peloContrato):
+        item = urls[indice]
+        print('CONTRATO {0}:{1} {2} {3}  <- AUSENTE do servidor: conferida pelo contrato'.format(
+            item['arquivo'], item['linha'], item['metodo'] or '*', item['caminho']))
+    for linha in faltam:
+        print('FALHA ' + linha + '  <- SEM ROTA no servidor')
+    return faltam
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--fumaca', required=True)
     p.add_argument('--servidor', default=os.environ.get('SAP_SERVIDOR_DIR'))
     p.add_argument('--node', default='node')
+    # Toda URL do sapHttp.py contra o roteador (padrão: o sapHttp.py deste
+    # plugin). `--sem-sap-http` desliga, para a prova que degrada uma chamada só.
+    p.add_argument('--sap-http', default=SAP_HTTP_PADRAO)
+    p.add_argument('--sem-sap-http', action='store_true')
+    # O cliente das camadas de acompanhamento entra na mesma conferência.
+    p.add_argument('--acompanhamento', default=ACOMPANHAMENTO_PADRAO)
     args = p.parse_args()
     if not args.servidor:
         sys.exit('informe --servidor (ou SAP_SERVIDOR_DIR): a pasta server do controle_acervo')
+
+    semRota = [] if args.sem_sap_http else conferirSapHttp(
+        args.node, args.servidor, args.sap_http, args.acompanhamento)
 
     with open(args.fumaca, encoding='utf-8') as f:
         fumaca = json.load(f)
@@ -142,22 +309,10 @@ def main():
         vistas.add(chave)
         unicas.append({k: c.get(k) for k in ('metodo', 'caminho', 'query', 'corpo', 'autorizacao')})
 
-    pasta = tempfile.mkdtemp(prefix='conferir_sap_')
-    entrada = os.path.join(pasta, 'chamadas.json')
-    saida = os.path.join(pasta, 'saida.json')
     # O corpo binário (registrado pelo tamanho e pelo SHA-256) não vai ao Joi
     # como se fosse JSON: para o roteador ele é fluxo, sem corpo lido.
     paraNode = [dict(c, corpo=None) if _ehBinario(c.get('corpo')) else c for c in unicas]
-    with open(entrada, 'w', encoding='utf-8') as f:
-        json.dump(paraNode, f)
-    proc = subprocess.run(
-        [args.node, os.path.join(AQUI, 'conferir_rotas.cjs'), args.servidor, entrada, saida],
-        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180
-    )
-    if proc.returncode != 0 or not os.path.exists(saida):
-        sys.exit('conferir_rotas.cjs falhou:\n' + proc.stderr[-3000:])
-    with open(saida, encoding='utf-8') as f:
-        conferidas = json.load(f)
+    conferidas = _rodarRotas(args.node, args.servidor, paraNode)
 
     temRotasVersionamento = os.path.isdir(os.path.join(args.servidor, 'src', 'versionamento'))
     reprovadas, avisos, linhas = [], [], []
@@ -206,7 +361,8 @@ def main():
         'SIM (server/src/versionamento existe)' if temRotasVersionamento
         else 'NÃO (server/src/versionamento ausente): versionamento conferido pelo contrato'))
     # As rotas da onda 2 (contrato 9.2): no roteador do disco ou só no contrato.
-    for metodo, padrao in ONDA2:
+    for grupo, metodo, padrao in ([('onda 2',) + r for r in ONDA2] + [('preparo',) + r for r in PREPARO]
+                                  + [('conflitos',) + r for r in CONFLITOS]):
         vistas_ = [c for c in conferidas if c['metodo'] == metodo and re.fullmatch(padrao, c['caminho'])]
         if not vistas_:
             situacao = 'nenhuma chamada na fumaça'
@@ -214,10 +370,10 @@ def main():
             situacao = 'no servidor ({0})'.format(vistas_[0]['rota'])
         else:
             situacao = 'AUSENTE do servidor: conferida pelo contrato'
-        print('onda 2: {0} {1}: {2}'.format(metodo, padrao, situacao))
+        print('{0}: {1} {2}: {3}'.format(grupo, metodo, padrao, situacao))
     for aviso in avisos:
         print('AVISO ' + aviso)
-    sys.exit(1 if reprovadas else 0)
+    sys.exit(1 if (reprovadas or semRota) else 0)
 
 
 ONDA2 = [
@@ -228,6 +384,33 @@ ONDA2 = [
     ('PUT', r'/api/gerencia_producao/finalizar_modo_local'),
     ('GET', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/items'),
     ('POST', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/resolve'),
+]
+
+# O preparo da base de edição (decisão do chefe, 2026-12-03): rotas do agente
+# S1 do servidor; enquanto não estiverem no roteador, valem pelo contrato.
+PREPARO = [
+    ('POST', r'/api/versionamento/banco_edicao'),
+    ('GET', r'/api/versionamento/banco_edicao/job/[^/]+'),
+    ('POST', r'/api/versionamento/origens_importacao/\d+/aceitar_perda'),
+    ('GET', r'/api/versionamento/origens_importacao'),
+    ('DELETE', r'/api/versionamento/origens_importacao/\d+'),
+    ('POST', r'/api/versionamento/base'),
+    ('GET', r'/api/versionamento/integracoes_base'),
+]
+
+# Os conflitos para o Gerente (obra F3 e F4, 2026-12-03): rotas do servidor
+# 3.56.0, conferidas no roteador e no Joi reais; as do repasse, na lista do
+# repasse (`OPERADOR_GET` e `GERENTE_GET` de `repasse.js`), sem aviso: a recusa
+# 403 é defeito de verdade, porque a tela não teria de onde ler.
+CONFLITOS = [
+    ('GET', r'/api/versionamento/bloco/\d+/conflitos'),
+    ('GET', r'/api/versionamento/lote/\d+/conflitos'),
+    ('GET', r'/api/versionamento/bloco/\d+/exportar_conflitos'),
+    ('GET', r'/api/versionamento/lote/\d+/exportar_conflitos'),
+    ('GET', r'/api/versionamento/bloco/\d+/presenca'),
+    ('GET', r'/api/versionamento/atividade/\d+/sessao/decisoes'),
+    ('GET', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/decisions'),
+    ('GET', r'/api/versionamento/servico/repos/[^/]+/features/[^/]+/[^/]+/decisions'),
 ]
 
 

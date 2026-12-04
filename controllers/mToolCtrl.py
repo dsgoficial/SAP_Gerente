@@ -6,7 +6,7 @@ from SAP_Gerente.modules.dsgTools.factories.processingQgisFactory import Process
 from qgis.utils import iface
 from qgis import gui, core
 from SAP_Gerente.modules.sap.api.contrato import (
-    datasetParaCamada, mensagemComRevogacao, revogacaoFalhou, basesVersionadas
+    datasetParaCamada, mensagemComDescarte, descarteFalhou, basesVersionadas
 )
 
 from PyQt6 import sip
@@ -31,15 +31,9 @@ class MToolCtrl(QObject):
         self.functionsSettings = functionsSettings or FunctionsSettingsSingleton.getInstance()
         self.sapCtrl = sapCtrl
         self.dockSap = None
-        self.assocUserToProjDlg = None
-        self.assocUserToProfDlg = None
-        self.addProjDlg = None
-        self.addProfProdDlg = None
-        self.userProfManDlg = None
         self.aProfProdRelDlg = None
         self.cProfProdDlg = None
         self.userProfEditDlg = None
-        self.mStyleProfiles = None
         self.menuBarActions = []
         self.createActionsMenuBar()
         self.createMenuBar() 
@@ -51,11 +45,6 @@ class MToolCtrl(QObject):
         errorMessageBox = self.messageFactory.createMessage('ErrorMessageBox')
         errorMessageBox.show(parent, title, message)
 
-    def showQuestionMessageBox(self, parent, title, message):
-        parent = self.qgis.getMainWindow() if not parent else parent
-        questionMessageBox = self.messageFactory.createMessage('QuestionMessageBox')
-        return questionMessageBox.show(parent, title, message)
-    
     def showInfoMessageBox(self, parent, title, message):
         parent = self.qgis.getMainWindow() if not parent else parent
         infoMessageBox = self.messageFactory.createMessage('InfoMessageBox')
@@ -112,8 +101,17 @@ class MToolCtrl(QObject):
         self.menuBarMain.setDisabled(b)
 
     def getValuesFromLayer(self, functionName, fieldName, raiseOnError=False):
-        fieldSettings = self.functionsSettings.getSettings(functionName, fieldName)
+        # A chave da função vem do widget: uma chave sem configuração (a
+        # 2.5.0 tinha "resetEstimatedTimeAndDifficultys", com um "s" a mais)
+        # vira mensagem, e nunca um KeyError que derruba o botão.
+        values = []
         try:
+            try:
+                fieldSettings = self.functionsSettings.getSettings(functionName, fieldName)
+            except KeyError:
+                raise Exception(
+                    'A função "{0}" não tem camada configurada para extrair "{1}".'.format(functionName, fieldName)
+                ) from None
             for layerOptions in fieldSettings:
                 values = self.qgis.getFieldValuesFromLayer(
                     layerOptions['layerName'],
@@ -127,13 +125,11 @@ class MToolCtrl(QObject):
         except Exception as e:
             if raiseOnError:
                 raise
-            self.dockSap.showError('Aviso', str(e))
+            if self.dockSap:
+                self.dockSap.showError('Aviso', str(e))
+            else:
+                self.showErrorMessageBox(None, 'Aviso', str(e))
             return ''
-
-    def createWorkUnit(self, layerName, size, overlay, deplace, onlySelected):
-        self.qgis.generateWorkUnit(
-            layerName, size, overlay, deplace, onlySelected
-        )
 
     def createWorkUnitSimple(self, data):
         if data['onlySelected']:
@@ -157,136 +153,27 @@ class MToolCtrl(QObject):
     def applyStylesOnLayers(self, stylesData):
         self.qgis.applyStylesOnLayers(stylesData)
 
-    def createSapStyles(self, data):
-        message = self.sapCtrl.createStyles(data)
-
     def updateSapStyles(self, data):
         self._executeCrud('MStyles', self.sapCtrl.updateStyles, self.sapCtrl.getStyles, data)
 
-    def deleteSapStyles(self, data):
-        self._executeCrud('MStyles', self.sapCtrl.deleteStyles, self.sapCtrl.getStyles, data)
-
-    def getSapModels(self):
-        try:
-            return self.sapCtrl.getModels()
-        except Exception as e:
-            self.dockSap.showError('Aviso', str(e))
-            return []
-
-    def addModel(self):
-        mModels = self.widgetFactory.create('MModels', self)
-        addModelForm = self.widgetFactory.create('AddModelForm', mModels)
-        if not addModelForm.exec():
-            return
-        inputModelData = addModelForm.getData()
-        self.createSapModels([inputModelData])
-
-    def createSapModels(self, data):
-        self._executeCrud('MModels', self.sapCtrl.createModels, self.getSapModels, data)
-
-    def updateSapModels(self, data):
-        self._executeCrud('MModels', self.sapCtrl.updateModels, self.getSapModels, data)
-
-    def deleteSapModels(self, ids):
-        self._executeCrud('MModels', self.sapCtrl.deleteModels, self.getSapModels, ids)
-
-    def getSapRules(self, parent=None):
-        try:
-            return self.sapCtrl.getRules()
-        except Exception as e:
-            self.showErrorMessageBox(parent, 'Aviso', str(e))
-        return []
-
-    def getSapRuleSet(self, parent=None):
-        return self.sapCtrl.getRuleSet()
-
-    def getQgisLineEditExpression(self):
-        return self.qgis.getWidgetByName('lineEditExpression')
-
-    def openMRuleSet(self):
-        mRules = self.widgetFactory.create('MRules', self)
-        mRuleSet = self.widgetFactory.create('MRuleSet', self, mRules)
-        mRuleSet.addRows(
-            self.getSapRuleSet()
-        )
-        mRuleSet.exec()
-
-    def addRuleSet(self):
-        mRules = self.widgetFactory.create('MRules', self)
-        mRuleSet = self.widgetFactory.create('MRuleSet', self, mRules)
-        addRuleSetForm = self.widgetFactory.create(
-            'AddRuleSetForm',
-            parent=mRuleSet
-        )
-        if not addRuleSetForm.exec():
-            return
-        inputRuleSetData = addRuleSetForm.getData()
-        self.createSapRuleSet([inputRuleSetData])
-
-    def createSapRuleSet(self, data):
-        self._executeCrud('MRuleSet', self.sapCtrl.createRuleSet, self.getSapRuleSet, data)
-
-    def updateSapRuleSet(self, data):
-        self._executeCrud('MRuleSet', self.sapCtrl.updateRuleSet, self.getSapRuleSet, data)
-
-    def deleteSapRuleSet(self, ids):
-        self._executeCrud('MRuleSet', self.sapCtrl.deleteRuleSet, self.getSapRuleSet, ids)
-    
-    def importRulesCsv(self):
-        mRules = self.widgetFactory.create('MRules', self)
-        addRulesCsvForm = self.widgetFactory.create('AddRulesCsvForm', self, parent=mRules)
-        if not addRulesCsvForm.exec():
-            return
-        currentGroupRules = [ d['grupo_regra'].lower() for d in mRules.getGroupData()]
-        rules = self.widgetFactory.create('Rules')
-        newRules = rules.getRulesFromCsv(addRulesCsvForm.getData()['pathRulesCsv'])
-        for groupRule in newRules:
-            if not ( groupRule.lower() in currentGroupRules):
-                groupData = mRules.getGroupData()
-                groupData.append({
-                    'grupo_regra' : groupRule,
-                    'cor_rgb' : newRules[groupRule]['cor_rgb'],
-                    'ordem' : newRules[groupRule]['ordem']
-                })
-                mRules.setGroupData(groupData)
-            for ruleData in newRules[groupRule]['regras']:
-                mRules.addRow(
-                    '', 
-                    groupRule, 
-                    ruleData['schema'], 
-                    ruleData['camada'],
-                    ruleData['atributo'], 
-                    ruleData['regra'], 
-                    ruleData['descricao'],
-                    self.getQgisLineEditExpression()
-                )
-        self.showInfoMessageBox(mRules, 'Aviso', 'Regras carregadas!')
-
-    def downloadCsvRulesTemplate(self, destPath):
-        rules = self.widgetFactory.create('Rules')
-        rules.saveTemplateCsv(destPath)
-    
     def loadLayersQgisProject(self, projectInProgress, block, lotInProgress):
-        layersData = self.sapCtrl.getLayersQgisProject(projectInProgress, block, lotInProgress)
+        # SAP 3.0, 2.5.0 (decisão do chefe, 2026-12-03): as camadas vêm do
+        # catálogo `GET /camadas_acompanhamento` e abrem pelo provedor
+        # `sapacompanhamento` (só leitura, delta de 10 s), sem a credencial do
+        # banco (`/banco_dados`) e sem camada `postgres`. O nome no servidor
+        # (`lote_<L>_linha_<P>`, `lote_<L>_subfase_<S>`, `bloco`) é o
+        # `uri().table()` da camada, como era o da view, e o rótulo na árvore
+        # continua o nome da subfase, da linha ou "bloco".
+        catalogo = self.sapCtrl.getCamadasAcompanhamento(projectInProgress, block, lotInProgress)
+        camadas = (catalogo or {}).get('camadas') or []
 
-        if not layersData['views']:
-            self.showInfoMessageBox(self.dockSap, 'Aviso', 'Sem views!')
+        if not camadas:
+            self.showInfoMessageBox(self.dockSap, 'Aviso', 'Sem camadas de acompanhamento!')
             return
 
-        # A credencial é a de LEITURA do banco do próprio SAP (schema
-        # `acompanhamento`, `gerencia_producao_ctrl.getCredencialLeitura`), e
-        # não a de um banco de produção: as views de acompanhamento não
-        # dependem do tipo do dado de produção.
-        dbName = layersData['banco_dados']['nome_db']
-        dbHost = layersData['banco_dados']['servidor']
-        dbPort = layersData['banco_dados']['porta']
-        dbUser = layersData['banco_dados']['login']
-        dbPassword = layersData['banco_dados']['senha']
+        server = self.sapCtrl.getServer()
 
-        # SAP 3.0: as views são `lote_<L>_linha_<P>` (tipo 'lote') e
-        # `lote_<L>_subfase_<S>` (tipo 'subfase'), com L o id do lote do acervo, e
-        # cada uma já traz `lote` e `projeto` pelo nome. A subfase e a linha saem
-        # pelo nome que o id no fim da view aponta.
+        # O id no fim do nome é o da subfase ou o da linha de produção.
         subphaseNames = {
             s['subfase_id']: s['subfase'] for s in self.sapCtrl.getSubphases()
         }
@@ -300,117 +187,78 @@ class MToolCtrl(QObject):
         groupSubfase = self.qgis.addLayerGroup('Subfase', groupBase)
 
         layout = {
-            'bloco': {
-                'group': groupBlock,
-                'blocos': []
-            },
-            'lote': {
-                'group': groupLote,
-                'projetos': {}
-            },
-            'subfase': {
-                'group': groupSubfase,
-                'projetos': {}
-            }
+            'bloco': [],
+            'lote': {},
+            'subfase': {}
         }
 
-        #FORMATAR
-        for viewData in layersData['views']:
-            loteName = None
-            groupName = viewData['tipo']
-
-            if groupName == 'bloco':
-                layout[groupName]['blocos'].append([
-                    dbName, 
-                    dbHost, 
-                    dbPort, 
-                    dbUser, 
-                    dbPassword, 
-                    viewData['schema'], 
-                    viewData['nome'], 
-                    'bloco'
-                ])
+        for camada in camadas:
+            tipo = camada['tipo']
+            if tipo == 'bloco':
+                layout['bloco'].append((camada['nome'], 'bloco'))
                 continue
-          
-            projectName = viewData['projeto']
-            loteName = viewData['lote']
-            idNoFim = int(viewData['nome'].split('_')[-1])
-
-            if groupName == 'lote':
-
-                if not( projectName in layout[groupName]['projetos']):
-                    layout[groupName]['projetos'][projectName] = []
-
-                # um lote do acervo atravessa linhas: uma view por linha
-                layout[groupName]['projetos'][projectName].append([
-                    dbName,
-                    dbHost,
-                    dbPort,
-                    dbUser,
-                    dbPassword,
-                    viewData['schema'],
-                    viewData['nome'],
+            projectName = camada['projeto']
+            loteName = camada['lote']
+            idNoFim = int(camada['nome'].split('_')[-1])
+            if tipo == 'lote':
+                # um lote do acervo atravessa linhas: uma camada por linha
+                layout['lote'].setdefault(projectName, []).append((
+                    camada['nome'],
                     '{0} - {1}'.format(loteName, lineNames.get(idNoFim, idNoFim))
-                ])
-            else:
-
+                ))
+            elif tipo == 'subfase':
                 if idNoFim not in subphaseNames:
                     continue
-                layerName = subphaseNames[idNoFim]
+                layout['subfase'].setdefault(projectName, {}).setdefault(loteName, []).append((
+                    camada['nome'], subphaseNames[idNoFim]
+                ))
 
-                if not( projectName in layout[groupName]['projetos']):
-                    layout[groupName]['projetos'][projectName] = {}
+        falhas = []
 
-                if not( loteName in layout[groupName]['projetos'][projectName] ):
-                    layout[groupName]['projetos'][projectName][loteName] = []
+        def carregar(nome, rotulo, grupo):
+            try:
+                return self.qgis.loadAcompanhamentoLayer(server, nome, rotulo, grupo)
+            except Exception as e:
+                falhas.append(str(e))
+                return None
 
-                layout[groupName]['projetos'][projectName][loteName].append([
-                    dbName, 
-                    dbHost, 
-                    dbPort, 
-                    dbUser, 
-                    dbPassword, 
-                    viewData['schema'], 
-                    viewData['nome'], 
-                    layerName
-                ])
-
-        #CARREGAR CAMADAS
-        for layer in layout['bloco']['blocos']:
-            layer.append(groupBlock)
-            blockMapLayer = self.qgis.loadLayer(*layer)
+        for nome, rotulo in layout['bloco']:
+            blockMapLayer = carregar(nome, rotulo, groupBlock)
+            if blockMapLayer is None:
+                continue
             if block:
-                blockMapLayer.setSubsetString('"id" = {}'.format(block['id']))
+                blockMapLayer.setSubsetString('"id" = {}'.format(int(block['id'])))
             else:
                 # SAP 3.0: o status do bloco é dominio.tipo_status_execucao, e
                 # "em andamento" é não encerrado.
                 blockMapLayer.setSubsetString("bloco_status NOT IN ('Concluído', 'Concluído parcialmente')")
 
         if not block:
-            for project in layout['lote']['projetos']:
+            for project in layout['lote']:
                 group = self.qgis.addLayerGroup(project, groupLote)
-                for layer in layout['lote']['projetos'][project]:
-                    layer.append(group)
-                    self.qgis.loadLayer(*layer)
+                for nome, rotulo in layout['lote'][project]:
+                    carregar(nome, rotulo, group)
 
-        for project in layout['subfase']['projetos']:
+        for project in layout['subfase']:
             group = self.qgis.addLayerGroup(project, groupSubfase)
-            
-            for lote in layout['subfase']['projetos'][project]:
-                
-                groupLote = self.qgis.addLayerGroup(lote, group)
-                groupLote.setIsMutuallyExclusive(True)
-
-                for layer in sorted(layout['subfase']['projetos'][project][lote], key=lambda item: int(item[6].split('_')[-1])):
-                    layer.append(groupLote)
-                    subphaseMapLayer = self.qgis.loadLayer(*layer)
-                    subphaseMapLayer.setAutoRefreshInterval(10 * 1000)
+            for lote in layout['subfase'][project]:
+                groupLoteSubfase = self.qgis.addLayerGroup(lote, group)
+                groupLoteSubfase.setIsMutuallyExclusive(True)
+                for nome, rotulo in sorted(layout['subfase'][project][lote], key=lambda item: int(item[0].split('_')[-1])):
+                    subphaseMapLayer = carregar(nome, rotulo, groupLoteSubfase)
+                    if subphaseMapLayer is None:
+                        continue
                     iface.setActiveLayer(subphaseMapLayer)
-                    iface.activeLayer().setAutoRefreshEnabled(True)
-                    subphaseMapLayer.setSubsetString(""""bloco" = '{}'""".format(block['nome'])) if block else ''
+                    if block:
+                        subphaseMapLayer.setSubsetString('"bloco" = \'{}\''.format(str(block['nome']).replace("'", "''")))
 
         groupSubfase.removeChildrenGroupWithoutLayers()
-                    
+        if falhas:
+            self.showErrorMessageBox(
+                self.dockSap, 'Aviso',
+                'Camadas de acompanhamento não carregadas:\n{0}'.format('\n'.join(falhas))
+            )
+
     def activeRemoveByClip(self):
         self.qgis.activeMapToolByToolName('removeByClip')
 
@@ -450,29 +298,8 @@ class MToolCtrl(QObject):
             self.showErrorMessageBox(parent, 'Aviso', str(e))
         return []
 
-    def openMEditLayers(self):
-        mEditLayers = self.widgetFactory.create('MEditLayers', self)
-        if mEditLayers.isVisible():
-            mEditLayers.toTopLevel()
-            return
-        mEditLayers.addRows(self.getSapLayers(parent=mEditLayers))
-        mEditLayers.show()
-
-    def updateLayers(self, layersData):
-        mEditLayers = self.widgetFactory.create('MEditLayers', self)
-        self.sapCtrl.updateLayers(layersData)
-        mEditLayers.addRows(self.getSapLayers(parent=mEditLayers))
-
-    def deleteLayers(self, deletedLayersIds):
-        mEditLayers = self.widgetFactory.create('MEditLayers', self)
-        self.sapCtrl.deleteLayers(deletedLayersIds)
-        mEditLayers.addRows(self.getSapLayers(parent=mEditLayers))
-
     def getSapSubphases(self):
         return self.sapCtrl.getSubphases()
-    
-    def getProductionLines(self):
-        return self.sapCtrl.getProductionLines()
 
     def getActiveProductionLines(self):
         return self.sapCtrl.getActiveProductionLines()
@@ -498,11 +325,6 @@ class MToolCtrl(QObject):
             step for step in steps \
                 if step['subfase_id'] == subphaseId and step['lote_id'] == loteId
         ]
-
-    def getSapStepsByFieldName(self, featureId, fieldName):
-        value = self.qgis.getActiveLayerAttribute(featureId, fieldName)
-        steps = self.getSapSteps()
-        return [ step for step in steps if step[fieldName] == value ]
 
     def getSapSteps(self):
         return self.sapCtrl.getSteps()
@@ -609,9 +431,6 @@ class MToolCtrl(QObject):
     def copySapWorkUnit(self, workspacesIds, stepIds, associateInputs):
         self.sapCtrl.copyWorkUnit(workspacesIds, stepIds, associateInputs)
 
-    def createSapActivities(self, workspacesIds, stepId):
-        self.sapCtrl.createActivities(workspacesIds, stepId )
-
     def getSapProductionProfiles(self):
         return self.sapCtrl.getProductionProfiles()
 
@@ -621,9 +440,6 @@ class MToolCtrl(QObject):
             priority, 
             profileId
         )
-
-    def getSapProductionLines(self):
-        return self.sapCtrl.getProductionLines()
 
     def deleteSapActivities(self, activityIds):
         self.sapCtrl.deleteActivities(
@@ -649,21 +465,39 @@ class MToolCtrl(QObject):
     def lockSapWorkspace(self, workspacesIds):
         self.sapCtrl.lockWorkspace(workspacesIds)
 
+    def sessaoParaOperador(self):
+        # Decisão do chefe, 2026-12-03: a atividade aberta pelo Gerente no SAP
+        # Operador é SÓ PARA VER, com a sessão do GERENTE. O token vai como
+        # FUNÇÃO (lido a cada pedido, renovado pelo re-login do Gerente num
+        # 401), nunca como texto fixo. `servidor` é o endereço do SAP sem o
+        # `/api` final, como o usuário o digita no login.
+        servidor = self.sapCtrl.getServer() or ''
+        if servidor.endswith('/api'):
+            servidor = servidor[:-len('/api')]
+        return {
+            'servidor': servidor,
+            'token': self.sapCtrl.getToken,
+            'reautenticar': self.sapCtrl._reAuth,
+            'somente_leitura': True
+        }
+
     def openSapActivity(self, activityId):
         try:
             self.qgis.startSapFP(
-                self.sapCtrl.getActivityDataById(activityId)
+                self.sapCtrl.getActivityDataById(activityId),
+                self.sessaoParaOperador()
             )
         except Exception as e:
             self.showErrorMessageBox(None, 'Aviso', str(e))
-        
+
     def openSapNextActivityByUser(self, userId, nextActivity):
         try:
             activityData = self.sapCtrl.getNextActivityDataByUser(userId, nextActivity)
             if not activityData['dados']:
                 raise Exception('Usuário sem atividades!')
             self.qgis.startSapFP(
-                activityData
+                activityData,
+                self.sessaoParaOperador()
             )
             return True
         except Exception as e:
@@ -671,15 +505,15 @@ class MToolCtrl(QObject):
             return False
 
     # Pausar, reiniciar e voltar devolvem o que mostrar: `{'texto', 'alerta'}`
-    # com a mensagem do servidor e, quando vier, o resultado da revogação do
-    # acesso (`alerta` quando ela falhou), ou False quando a chamada falhou e o
-    # erro já foi mostrado por `checkError`.
+    # com a mensagem do servidor e, quando vier, o resultado do descarte do
+    # clone do versionamento (`alerta` quando ele falhou, com a providência),
+    # ou False quando a chamada falhou e o erro já foi mostrado por `checkError`.
     def _resultadoMaquinaEstado(self, resposta):
         if not resposta:
             return False
         return {
-            'texto': mensagemComRevogacao(resposta),
-            'alerta': revogacaoFalhou(resposta)
+            'texto': mensagemComDescarte(resposta),
+            'alerta': descarteFalhou(resposta)
         }
 
     def pauseSapActivity(self, workspacesIds):
@@ -711,93 +545,12 @@ class MToolCtrl(QObject):
     def getSapInputGroups(self):
         return self.sapCtrl.getInputGroups()
 
-    def getSapInsumos(self, grupoInsumoId=None, tipoInsumoCode=None):
-        return self.sapCtrl.getInsumos(grupoInsumoId, tipoInsumoCode)
-
-    def updateSapInsumos(self, insumos):
-        self.sapCtrl.updateInsumos(insumos)
-
-    def deleteSapInsumos(self, insumoIds):
-        self.sapCtrl.deleteInsumos(insumoIds)
-
-    def getSapInsumosPorUT(self, unidadeTrabalhoId):
-        return self.sapCtrl.getInsumosPorUT(unidadeTrabalhoId)
-
-    def getSapModelProfiles(self):
-        try:
-            return self.sapCtrl.getModelProfiles()
-        except Exception as e:
-            self.dockSap.showError('Aviso', str(e))
-            return []
-
-    def updateSapModelProfiles(self, data):
-        self._executeCrud('MModelProfiles', self.sapCtrl.updateModelProfiles, self.getSapModelProfiles, data)
-
-    def deleteSapModelProfiles(self, ids):
-        self._executeCrud('MModelProfiles', self.sapCtrl.deleteModelProfiles, self.getSapModelProfiles, ids)
-
-    def openMRuleProfiles(self):
-        mRuleProfiles = self.widgetFactory.create('MRuleProfiles', self)
-        mRuleProfiles.setSubphases(self.getSapSubphases())
-        mRuleProfiles.setRules(self.getSapRules())
-        mRuleProfiles.setLots(self.getSapLots())
-        if mRuleProfiles.isVisible():
-            mRuleProfiles.toTopLevel()
-            return
-        mRuleProfiles.addRows(self.sapCtrl.getRuleProfiles())
-        mRuleProfiles.show()
-
-    def addRuleProfile(self):
-        mRuleProfiles = self.widgetFactory.create('MRuleProfiles', self)
-        addRuleProfileForm = self.widgetFactory.create('AddRuleProfileForm', mRuleProfiles)
-        addRuleProfileForm.loadSubphases(self.getSapSubphases())
-        addRuleProfileForm.loadRules(self.getSapRules())
-        addRuleProfileForm.loadLots(self.getSapLots())
-        if not addRuleProfileForm.exec():
-            return
-        inputRuleProfileData = addRuleProfileForm.getData()
-        self.createSapRuleProfiles([inputRuleProfileData])
-        mRuleProfiles.adjustColumns()
-
-    def createSapRuleProfiles(self, data):
-        self._executeCrud('MRuleProfiles', self.sapCtrl.createRuleProfiles, self.sapCtrl.getRuleProfiles, data)
-
-    def updateSapRuleProfiles(self, data):
-        self._executeCrud('MRuleProfiles', self.sapCtrl.updateRuleProfiles, self.sapCtrl.getRuleProfiles, data)
-
-    def deleteSapRuleProfiles(self, ids):
-        self._executeCrud('MRuleProfiles', self.sapCtrl.deleteRuleProfiles, self.sapCtrl.getRuleProfiles, ids)
-
-    def getSapStyleNames(self):
-        return self.sapCtrl.getGroupStyles()
-
-    def createGroupStyles(self, data):
-        self.sapCtrl.createGroupStyles(data)
-
     def getSapStyleProfiles(self):
         try:
             return self.sapCtrl.getStyleProfiles()
         except Exception as e:
             self.dockSap.showError('Aviso', str(e))
             return []
-
-    def addStyleProfile(self):
-        mStyleProfiles = self.widgetFactory.create('MStyleProfiles', self, self.qgis, self.sapCtrl)
-        addStyleProfile = self.widgetFactory.create('AddStyleProfileForm', mStyleProfiles)
-        addStyleProfile.loadSubphases(self.getSapSubphases())
-        addStyleProfile.loadGroupStyles(self.sapCtrl.getGroupStyles())
-        addStyleProfile.loadLots(self.getSapLots())
-        if not addStyleProfile.exec():
-            return
-        inputStyleProfileData = addStyleProfile.getData()
-        self.createSapStyleProfiles([inputStyleProfileData])
-        mStyleProfiles.adjustColumns()
-
-    def createSapStyleProfiles(self, data):
-        self._executeCrud('MStyleProfiles', self.sapCtrl.createStyleProfiles, self.getSapStyleProfiles, data)
-
-    def updateSapStyleProfiles(self, data):
-        self._executeCrud('MStyleProfiles', self.sapCtrl.updateStyleProfiles, self.getSapStyleProfiles, data)
 
     def deleteSapStyleProfiles(self, ids):
         self._executeCrud('MStyleProfiles', self.sapCtrl.deleteStyleProfiles, self.getSapStyleProfiles, ids)
@@ -827,48 +580,6 @@ class MToolCtrl(QObject):
 
     def getSapProjects(self):
         return self.sapCtrl.getProjects()
-
-    def openAssociateUserToProfiles(self, parent):
-        if self.assocUserToProfDlg and not sip.isdeleted(self.assocUserToProfDlg):
-            self.assocUserToProfDlg.close()
-        self.assocUserToProfDlg = self.widgetFactory.create('AssociateUserToProfiles', self, parent)
-        self.assocUserToProfDlg.setUsers( self.sapCtrl.getActiveUsers() )
-        self.assocUserToProfDlg.setProfiles( self.getSapProductionProfiles() )
-        self.assocUserToProfDlg.updateTable()
-        self.assocUserToProfDlg.show()
-
-    def openAddUserProfileProduction(self, userId, parent, callback):
-        if self.addProfProdDlg and not sip.isdeleted(self.addProfProdDlg):
-            self.addProfProdDlg.close()
-        self.addProfProdDlg = self.widgetFactory.create('AddUserProfileProduction', self, parent)
-        self.addProfProdDlg.setUserId(userId)
-        self.addProfProdDlg.loadProfiles( self.getSapProductionProfiles() )
-        self.addProfProdDlg.save.connect(callback)
-        self.addProfProdDlg.show()
-
-    def openEditUserProfileProduction(self, userId, data, parent, callback):
-        if self.addProfProdDlg and not sip.isdeleted(self.addProfProdDlg):
-            self.addProfProdDlg.close()
-        self.addProfProdDlg = self.widgetFactory.create('AddUserProfileProduction', self, parent)
-        self.addProfProdDlg.setUserId(userId)
-        self.addProfProdDlg.loadProfiles( self.getSapProductionProfiles() )
-        self.addProfProdDlg.activeEditMode(True)
-        self.addProfProdDlg.setCurrentId(data['id'])
-        self.addProfProdDlg.setData(data)
-        self.addProfProdDlg.save.connect(callback)
-        self.addProfProdDlg.show()
-
-    def openProductionProfileRelation(self, parent, callback):
-        if self.userProfManDlg and not sip.isdeleted(self.userProfManDlg):
-            self.userProfManDlg.close()
-        self.userProfManDlg = self.widgetFactory.create(
-            'ProfileProductionSetting', 
-            self, 
-            parent
-        )
-        self.userProfManDlg.loadProfiles( self.getSapProductionProfiles() )
-        self.userProfManDlg.save.connect(callback)
-        self.userProfManDlg.show()
 
     def openAddProfileProductionSetting(self, parent, callback):
         if self.aProfProdRelDlg and not sip.isdeleted(self.aProfProdRelDlg):
@@ -997,22 +708,6 @@ class MToolCtrl(QObject):
             if profile:
                 d['habilitacao'] = profile['nome']
         return data
-
-    def createSapUserProfileProduction(self, data, parent):
-        parent = parent if parent else self.qgis.getMainWindow()
-        try:
-            self.sapCtrl.createUserProfileProduction(data)
-            self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento criado com sucesso!')
-        except Exception as e:
-            self.showErrorMessageBox(parent, 'Aviso', str(e))
-
-    def updateSapUserProfileProduction(self, data, parent):
-        parent = parent if parent else self.qgis.getMainWindow()
-        try:
-            self.sapCtrl.updateUserProfileProduction(data)
-            self.showInfoMessageBox(parent, 'Aviso', 'Relacionamento atualizado com sucesso!')
-        except Exception as e:
-            self.showErrorMessageBox(parent, 'Aviso', str(e))
 
     def deleteSapUserProfileProduction(self, data, parent):
         parent = parent if parent else self.qgis.getMainWindow()

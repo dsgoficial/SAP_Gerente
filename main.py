@@ -4,7 +4,8 @@ from qgis.PyQt.QtCore import QObject
 from qgis.PyQt.QtGui import QAction, QIcon
 
 from SAP_Gerente.modules.qgis.qgisCtrl import QgisCtrl
-from SAP_Gerente.modules.sap.api.sapHttp import SapHttp
+from SAP_Gerente.modules.sap.api.sapHttp import SapHttp, SSL_VERIFY
+from SAP_Gerente.modules import acompanhamento
 from SAP_Gerente.config import Config
 from SAP_Gerente.controllers.mToolCtrl import MToolCtrl
 
@@ -43,8 +44,18 @@ class Main(QObject):
             
         )
         self.qgisCtrl.addActionToolBar(self.action)
-        
+        # As camadas de acompanhamento (provedor `sapacompanhamento`, delta de
+        # 10 s): o servidor e o token vêm da sessão do login, lidos a cada
+        # pedido, e nunca vão para o endereço da camada.
+        acompanhamento.registrar(
+            servidor=self.sapCtrl.getServer,
+            token=self.sapCtrl.getToken,
+            reautenticar=self.sapCtrl._reAuth,
+            verificarSsl=SSL_VERIFY
+        )
+
     def unload(self):
+        acompanhamento.desregistrar()
         self.qgisCtrl.removeActionToolBar(
             self.action
         )
@@ -55,6 +66,7 @@ class Main(QObject):
     def startPlugin(self): 
         if not self.sapCtrl.login():
             return
+        acompanhamento.revalidarCamadas()
         self.managementToolCtrl.loadDockSap()
 
     def getPluginIconPath(self):

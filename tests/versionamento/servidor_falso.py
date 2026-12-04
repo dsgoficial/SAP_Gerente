@@ -16,21 +16,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
+import servidor_falso_acompanhamento
+
 
 def envelope(dados=None, message='ok'):
     return {'version': '3.32.0', 'success': True, 'message': message, 'dados': dados}
 
-
-BANCO_DADOS = [
-    {'id': 1, 'tipo_dado_producao_id': 2, 'tipo_dado_producao': 'PostGIS com controle de permissão',
-     'nome': 'banco_a', 'lote_status_execucao_id': 2},
-    {'id': 2, 'tipo_dado_producao_id': 3, 'tipo_dado_producao': 'PostGIS',
-     'nome': 'banco_b', 'lote_status_execucao_id': 2},
-    # Tipo 4: sem banco. O servidor não sabe ler `configuracao_producao` como
-    # alvo PostgreSQL e devolve `nome` nulo (o que `getBancoDados` faz hoje).
-    {'id': 4, 'tipo_dado_producao_id': 4, 'tipo_dado_producao': 'Base versionada',
-     'nome': None, 'lote_status_execucao_id': 1},
-]
 
 DADO_PRODUCAO = [
     {'id': 1, 'tipo_dado_producao_id': 2, 'tipo_dado_producao': 'PostGIS com controle de permissão',
@@ -54,9 +45,274 @@ SUBFASES = [
      'subfase_id': 41, 'subfase': 'Edição de outro lote', 'lote_id': 11, 'lote': 'Lote 11'},
 ]
 
-# O arquivo de campo do clone da atividade (contrato 9.1): 3 MiB, para o
-# download em fluxo passar por vários pedaços.
-ARQUIVO_CAMPO = b'SQLite format 3\x00' + bytes(range(256)) * (3 * 4096)
+# As versões dos produtos do lote 10 (`GET /gerencia_producao/lote/:id/versoes`):
+# duas folhas no fuso 22S (uma com duas versões) e uma no 23S, para a sugestão
+# do SRID do banco de edição ver os dois casos.
+VERSOES_LOTE = {
+    10: [
+        {'id': 1, 'produto_id': 101, 'mi': '2965-2-NE', 'inom': 'SF-22-Y-D-II-2-NE', 'nome': 'Folha A'},
+        {'id': 2, 'produto_id': 101, 'mi': '2965-2-NE', 'inom': 'SF-22-Y-D-II-2-NE', 'nome': 'Folha A'},
+        {'id': 3, 'produto_id': 102, 'mi': '2965-2-NO', 'inom': 'SF-22-Y-D-II-2-NO', 'nome': 'Folha B'},
+        {'id': 4, 'produto_id': 103, 'mi': '2966-1-NO', 'inom': 'SF-23-V-C-I-1-NO', 'nome': 'Folha C'},
+    ],
+}
+
+# As tarefas do banco de edição: o id é UUID v4 (`jobParams` do Joi). A 1 é a
+# criação que termina 'pronta', a 2 a que termina 'com_perda', e a 9 a tarefa
+# já terminada da origem 9, que guarda o relatório de perda.
+JOB_BANCO_1 = 'a0000000-0000-4000-8000-000000000001'
+JOB_BANCO_2 = 'a0000000-0000-4000-8000-000000000002'
+JOB_ORIGEM_7 = 'a0000000-0000-4000-8000-000000000007'
+JOB_ORIGEM_9 = 'a0000000-0000-4000-8000-000000000009'
+FIM_DO_JOB = {JOB_BANCO_1: 'pronta', JOB_BANCO_2: 'com_perda', JOB_ORIGEM_7: 'pronta', JOB_ORIGEM_9: 'com_perda'}
+
+# O relatório de perda do conversor (`resumoDaPerda` de `banco_edicao.js`).
+PERDA = {
+    'classes_sem_mapeamento': {'infra_obstaculo_vertical_p': 12},
+    'escrita_incompleta': {},
+    'descartadas_por_filtro': {'cobter_massa_dagua_a': 3},
+    'erros': 1,
+    'amostra': [{'classe': 'infra_obstaculo_vertical_p', 'tipo': 'sem_mapeamento',
+                 'mensagem': 'classe sem par no Orto 3.0'}],
+}
+
+# As origens de importação registradas (`GET /versionamento/origens_importacao`,
+# a forma de `be.listar`): a 7 e a 8 prontas, a 9 com perda ainda não aceita e
+# a 6 removida (o diálogo não a mostra).
+ORIGENS_IMPORTACAO = [
+    {'id': 9, 'nome': 'edicao_lote_10_orto', 'srid': 31982, 'modelo': 'edgv_orto_30', 'lote_id': 10,
+     'mi': None, 'estado': 'com_perda', 'job_id': JOB_ORIGEM_9, 'criado_em': '2026-12-03T23:00:00Z',
+     'data_fim': '2026-12-03T23:20:00Z', 'erro': None, 'com_perda': True, 'dado_producao_extracao_id': 4,
+     'bases': None},
+    {'id': 8, 'nome': 'origem_sem_base', 'srid': 31983, 'modelo': 'edgv_orto_30', 'lote_id': 10,
+     'mi': ['2966-1-NO'], 'estado': 'pronta', 'job_id': None, 'criado_em': '2026-12-03T22:30:00Z',
+     'data_fim': '2026-12-03T22:40:00Z', 'erro': None, 'com_perda': False, 'dado_producao_extracao_id': 4,
+     'bases': None},
+    {'id': 7, 'nome': 'edicao_lote_10_31982', 'srid': 31982, 'modelo': 'edgv_topo_20', 'lote_id': 10,
+     'mi': None, 'estado': 'pronta', 'job_id': JOB_ORIGEM_7, 'criado_em': '2026-12-03T22:00:00Z',
+     'data_fim': '2026-12-03T22:10:00Z', 'erro': None, 'com_perda': False, 'dado_producao_extracao_id': 4,
+     'bases': None},
+    {'id': 6, 'nome': 'edicao_removida', 'srid': 31982, 'modelo': 'edgv_topo_20', 'lote_id': 10,
+     'mi': None, 'estado': 'removida', 'job_id': None, 'criado_em': '2026-12-02T10:00:00Z',
+     'data_fim': None, 'erro': None, 'com_perda': False, 'dado_producao_extracao_id': 4, 'bases': None},
+]
+
+# A segunda base versionada (o lote 10 com duas bases de extração).
+SEGUNDA_BASE = {'id': 6, 'tipo_dado_producao_id': 4, 'tipo_dado_producao': 'Base versionada',
+                'configuracao_producao': 'base-extracao-2', 'lote_status_execucao_id': 1}
+
+# A base que a importação da origem 7 cadastra (dado de produção tipo 4).
+DADO_IMPORTADO = {'id': 40, 'tipo_dado_producao_id': 4, 'tipo_dado_producao': 'Base versionada',
+                  'configuracao_producao': 'base-importada-7', 'lote_status_execucao_id': 1}
+
+
+def _arquivoCampo():
+    # O arquivo de campo do clone da atividade 77 (contrato 9.1): um SQLite de
+    # verdade, com a parte do repositório do versionamento que a devolução lê
+    # (`dsg_meta`, `dsg_seq`, `dsg_revisions`), porque o "Preparar campo" grava
+    # a tabela `sap_campo` nele. Passa de 3 MiB, para o download em fluxo passar
+    # por vários pedaços. Uma versão capturada, já registrada.
+    import sqlite3
+    import tempfile
+    caminho = os.path.join(tempfile.mkdtemp(prefix='falso_clone_'), 'atividade-77.gpkg')
+    conexao = sqlite3.connect(caminho, isolation_level=None)
+    try:
+        conexao.executescript('''
+            CREATE TABLE dsg_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE dsg_seq (k INTEGER PRIMARY KEY CHECK (k = 1), last INTEGER NOT NULL);
+            INSERT INTO dsg_seq VALUES (1, 1);
+            CREATE TABLE dsg_revisions (rev_seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
+              seq_first INTEGER, seq_last INTEGER);
+            INSERT INTO dsg_revisions VALUES (1, 'rev-1', 1, 1);
+            CREATE TABLE f_teste (dsg_id TEXT PRIMARY KEY, nome TEXT);
+            INSERT INTO f_teste VALUES ('f-1', 'do servidor');
+            CREATE TABLE dsg_enchimento (k INTEGER PRIMARY KEY, dados BLOB);
+        ''')
+        conexao.executemany('INSERT INTO dsg_meta VALUES (?, ?)', [
+            ('family', 'dsg-versioning'), ('repo_id', 'atividade-77'), ('parent_id', 'bloco-20'),
+            ('schema_generation', '0')])
+        conexao.executemany('INSERT INTO dsg_enchimento VALUES (?, ?)',
+                            [(i, bytes(range(256)) * 1024) for i in range(13)])
+    finally:
+        conexao.close()
+    with open(caminho, 'rb') as f:
+        return f.read()
+
+
+ARQUIVO_CAMPO = _arquivoCampo()
+
+
+# --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) ----
+# A forma das rotas do servidor 3.56.0 (`server/src/versionamento/conflitos.js`
+# do `controle_acervo`, `conflitos.resumo`, `presenca`, `decisoes`, `exportar`;
+# o histórico é o `decision_brief` do serviço): datas em ISO UTC; `nome` ao lado
+# do login, nulo quando o SAP não conhece a pessoa. A sessão nova vem primeiro
+# de propósito, para provar que a tela ordena pela idade; o operador dela não
+# é usuário do SAP (nome nulo), para provar que a tela mostra o login.
+SESSAO_VELHA = 'sessao-velha-1'
+SESSAO_NOVA = 'sessao-nova-2'
+CLASSE_CONFLITO = 'edgv.cobter_area_construida_a'
+LOGIN_SEM_NOME = 'cb.beltrano'
+
+
+def _isoHa(**delta):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(**delta)).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def conflitosDoNivel(nivel, alvoId):
+    return {
+        '{0}_id'.format(nivel): alvoId, 'total_conflitos': 5,
+        'por_tipo': {'concurrent_update': 3, 'concurrent_insert': 1, 'delete_update': 1},
+        # `conflitos.resumo`: por nome, o login quando o SAP não conhece a pessoa.
+        'por_operador': {'Sgt Fulano': 3, LOGIN_SEM_NOME: 2},
+        'sessao_mais_velha_em': _isoHa(days=3, hours=2),
+        'sessoes': [
+            {'sessao_id': SESSAO_NOVA, 'repo_id': 'lote-10' if nivel == 'lote' else 'bloco-20',
+             'atividade_id': None, 'operador_nome': None, 'operador_login': LOGIN_SEM_NOME,
+             'aberta_em': _isoHa(hours=5), 'conflitos': 2,
+             'por_tipo': {'concurrent_insert': 1, 'delete_update': 1}, 'truncado': True},
+            {'sessao_id': SESSAO_VELHA, 'repo_id': 'bloco-20', 'atividade_id': 90,
+             'operador_nome': 'Sgt Fulano', 'operador_login': 'sgt.fulano', 'aberta_em': _isoHa(days=3, hours=2),
+             'conflitos': 3, 'por_tipo': {'concurrent_update': 3}, 'truncado': False},
+        ],
+    }
+
+
+ITENS_SESSAO_VELHA = [
+    {'dataset': CLASSE_CONFLITO, 'feature_id': 'f-11', 'status': 'conflict',
+     'conflicts': [{'field': 'nome', 'reason': 'concurrent_update', 'kind': 'concurrent_update'}],
+     'base': {'properties': {'nome': 'Original', 'tipo': 1}, 'geometry': None},
+     'ours': {'properties': {'nome': 'Do bloco', 'tipo': 1}, 'geometry': None},
+     'theirs': {'properties': {'nome': 'Do operador', 'tipo': 2}, 'geometry': None},
+     'result': None,
+     'ours_meta': {'actor': LOGIN_SEM_NOME, 'nome': None, 'at': '2026-12-01T13:05:00Z'},
+     'theirs_meta': {'actor': 'sgt.fulano', 'nome': 'Sgt Fulano', 'at': '2026-12-02T18:30:00Z'},
+     'review': {'reviewed': True, 'note': 'Conferir com a imagem de 2025', 'by': 'sgt.fulano',
+                'nome': 'Sgt Fulano', 'at': '2026-12-02T19:00:00Z'}},
+    {'dataset': CLASSE_CONFLITO, 'feature_id': 'f-12', 'status': 'conflict',
+     'conflicts': [{'field': '$feature', 'reason': 'concurrent_insert', 'kind': 'concurrent_insert'}],
+     'base': None, 'ours': {'properties': {'nome': 'Nova no bloco'}, 'geometry': None},
+     'theirs': {'properties': {'nome': 'Nova do operador'}, 'geometry': None}, 'result': None,
+     'ours_meta': None,
+     'theirs_meta': {'actor': 'sgt.fulano', 'nome': 'Sgt Fulano', 'at': '2026-12-02T18:30:00Z'},
+     'review': None},
+]
+
+UUID_RENUMERADA = '7d3c2a10-5b1e-4f7a-9c2d-0e1f2a3b4c5d'
+
+
+def decisoesFalsas(nome='Sgt Fulano', truncada=False):
+    # `{decisions, truncated}`, cada decisão como o `decision_brief` do
+    # serviço, com o `nome` que o SAP põe ao lado do `actor`.
+    linhas = [
+        {'id': 'd-1', 'session_id': SESSAO_VELHA, 'dataset': CLASSE_CONFLITO, 'feature_id': 'f-10',
+         'actor': 'sgt.fulano', 'nome': nome, 'at': '2026-12-02T20:15:00Z',
+         'reason': 'A edição do bloco é a da imagem nova', 'outcome': 'resolved', 'result_kind': 'theirs',
+         'renumbered': None,
+         'conflicts': [{'field': 'nome', 'reason': 'concurrent_update', 'kind': 'concurrent_update'}],
+         'revision': None, 'received_from': None},
+        {'id': 'd-2', 'session_id': SESSAO_VELHA, 'dataset': CLASSE_CONFLITO, 'feature_id': 'f-13',
+         'actor': 'sgt.fulano', 'nome': nome, 'at': '2026-12-02T21:00:00Z',
+         'reason': 'São duas edificações distintas', 'outcome': 'both', 'result_kind': 'both',
+         'renumbered': {'from': 'f-13', 'to': UUID_RENUMERADA},
+         'conflicts': [{'field': '$feature', 'reason': 'concurrent_insert', 'kind': 'concurrent_insert'}],
+         'revision': 'rev-77', 'received_from': None},
+    ]
+    return {'decisions': linhas, 'truncated': truncada}
+
+
+def _quadrado(x, y, lado=0.001):
+    return {'type': 'MultiPolygon', 'coordinates': [[[[x, y], [x, y + lado], [x + lado, y + lado],
+                                                        [x + lado, y], [x, y]]]]}
+
+
+# `?estados=1` (servidor 3.56.0, histórico com os estados): `base`, `ours`,
+# `theirs`, `result` = `{id, properties, geometry}`, GeoJSON no SRID da classe
+# (4674 no `datasets` falso); nulo quando o lado não existe. Em d-1 o nome e a
+# geometria mudaram dos dois lados e o resultado ficou com a origem; em d-2
+# (inclusão concorrente, "ficar com as duas") não há Original e o resultado é
+# a feição renumerada.
+ESTADOS_DECISAO = {
+    'd-1': {
+        'base': {'id': 'f-10', 'properties': {'nome': 'A', 'tipo': 1}, 'geometry': _quadrado(-51.0, -25.0)},
+        'ours': {'id': 'f-10', 'properties': {'nome': 'B', 'tipo': 1}, 'geometry': _quadrado(-51.0005, -25.0)},
+        'theirs': {'id': 'f-10', 'properties': {'nome': 'C', 'tipo': 1}, 'geometry': _quadrado(-51.0, -25.0005)},
+        'result': {'id': 'f-10', 'properties': {'nome': 'C', 'tipo': 1}, 'geometry': _quadrado(-51.0, -25.0005)},
+    },
+    'd-2': {
+        'base': None,
+        'ours': {'id': 'f-13', 'properties': {'nome': 'Casa'}, 'geometry': _quadrado(-50.99, -25.0)},
+        'theirs': {'id': 'f-13', 'properties': {'nome': 'Galpão'}, 'geometry': _quadrado(-50.98, -25.0)},
+        'result': {'id': UUID_RENUMERADA, 'properties': {'nome': 'Galpão'},
+                   'geometry': _quadrado(-50.98, -25.0)},
+    },
+}
+
+
+def _comEstados(estado, corpo):
+    # Os estados só com `?estados=1`, como o serviço.
+    from urllib.parse import parse_qs
+    if (parse_qs(getattr(estado.pedido, 'query', '') or '').get('estados') or [None])[0] != '1':
+        return corpo
+    return dict(corpo, decisions=[dict(d, **ESTADOS_DECISAO.get(d['id'], {}))
+                                  for d in corpo.get('decisions') or []])
+
+
+PRESENCA_BLOCO = {
+    'type': 'FeatureCollection', 'bloco_id': 20, 'nao_lidos': 1,
+    'features': [
+        {'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [
+            [[-51.0, -25.0], [-51.0, -24.9], [-50.9, -24.9], [-50.9, -25.0], [-51.0, -25.0]]]},
+         'properties': {'ut_id': 801, 'atividade_id': 90, 'repo_id': 'atividade-90', 'operador': 'Sgt Fulano',
+                        'operador_login': 'sgt.fulano', 'n_salvamentos': 4,
+                        'ultimo_salvamento': '2026-12-02T18:30:00Z'}},
+        {'type': 'Feature', 'geometry': {'type': 'MultiPolygon', 'coordinates': [[
+            [[-50.9, -25.0], [-50.9, -24.9], [-50.8, -24.9], [-50.8, -25.0], [-50.9, -25.0]]]]},
+         'properties': {'ut_id': 802, 'atividade_id': 91, 'repo_id': 'atividade-91', 'operador': None,
+                        'operador_login': LOGIN_SEM_NOME, 'n_salvamentos': 1,
+                        'ultimo_salvamento': '2026-12-03T11:00:00Z'}},
+    ],
+}
+
+
+def exportacaoFalsa(nivel, alvoId, formato):
+    # O arquivo de `conflitos.exportar`, fora do envelope (uma amostra das
+    # colunas de `COLUNAS_CSV`; o CSV com ponto e vírgula).
+    if formato == 'geojson':
+        corpo = {'type': 'FeatureCollection', 'features': [
+            {'type': 'Feature', 'geometry': None,
+             'properties': {'sessao_id': SESSAO_VELHA, 'dataset': CLASSE_CONFLITO, 'feature_id': 'f-11',
+                            'tipos': 'concurrent_update', 'operador_nome': 'Sgt Fulano'}}]}
+        return json.dumps(corpo, ensure_ascii=False).encode('utf-8'), 'application/geo+json; charset=utf-8'
+    texto = ('sessao_id;dataset;feature_id;tipos;operador_nome;operador_login\n'
+             '{0};{1};f-11;concurrent_update;Sgt Fulano;sgt.fulano\n'
+             '{2};{1};f-12;concurrent_insert;;{3}\n').format(SESSAO_VELHA, CLASSE_CONFLITO, SESSAO_NOVA,
+                                                             LOGIN_SEM_NOME)
+    return texto.encode('utf-8'), 'text/csv; charset=utf-8'
+
+
+def _rotaExportar(estado, m):
+    # `?formato=geojson|csv`; outro formato (ou nenhum) é 400, como o Joi.
+    from urllib.parse import parse_qs
+    formato = (parse_qs(getattr(estado.pedido, 'query', '') or '').get('formato') or [None])[0]
+    if formato not in ('geojson', 'csv'):
+        return 400, {'version': '3.32.0', 'success': False,
+                     'message': 'formato deve ser geojson ou csv', 'dados': None}
+    corpo, tipo = exportacaoFalsa(m.group(1), int(m.group(2)), formato)
+    nome = 'conflitos_{0}_{1}.{2}'.format(m.group(1), m.group(2), formato)
+    return 200, corpo, {'Content-Type': tipo, 'Content-Disposition': 'attachment; filename="{0}"'.format(nome)}
+
+
+def _itensDaSessaoVelha(estado):
+    so = 'conflicts=false' not in (getattr(estado.pedido, 'query', '') or '')
+    itens = [dict(i) for i in ITENS_SESSAO_VELHA]
+    if not so:
+        itens.append({'dataset': CLASSE_CONFLITO, 'feature_id': 'f-10', 'status': 'resolved', 'conflicts': [],
+                      'base': {'properties': {'nome': 'A'}}, 'ours': {'properties': {'nome': 'B'}},
+                      'theirs': {'properties': {'nome': 'C'}}, 'result': {'properties': {'nome': 'C'}},
+                      'ours_meta': None, 'theirs_meta': None, 'review': None})
+    return 200, {'items': itens, 'next': None, 'counts': {'conflict': 2, 'resolved': 1}}
 
 PACOTE_BASE = {
     'usuario_uuid': 'u-1', 'login': 'operador', 'usuario_nome': 'Operador',
@@ -95,6 +351,32 @@ class Estado:
         # Geração do clone de cada atividade no serviço (`status`), relida do
         # último arquivo de campo aceito, como o serviço a conta.
         self.geracaoClone = {}
+        # Camadas de acompanhamento (provedor `sapacompanhamento`, 2.5.0).
+        self.acompanhamento = servidor_falso_acompanhamento.EstadoAcompanhamento()
+        # Acompanhar Versionamento com pendência: o bloco com sessão de
+        # conflito aberta, a integração do lote na base em conflito e uma
+        # linha de atividade sem pendência nenhuma.
+        self.repositoriosComPendencia = False
+        # Preparo da base de edição (2.5.0): as origens de importação, a
+        # leitura da tarefa do banco de edição e a base importada.
+        self.origens = [dict(o) for o in ORIGENS_IMPORTACAO]
+        # Plugins exigidos no login, por cliente (2.5.0): a linha sem
+        # `cliente` é do `sap_fp`, como a do servidor de antes da mudança.
+        self.plugins = [
+            {'id': 1, 'nome': 'SAP_Operador', 'versao_minima': '4.5.0', 'cliente': 'sap_fp'},
+            {'id': 2, 'nome': 'DsgTools', 'versao_minima': '4.10.0'},
+            {'id': 3, 'nome': 'ferramentas_edicao', 'versao_minima': '2.1.0', 'cliente': 'ferramentas_edicao'},
+        ]
+        self.leiturasBancoEdicao = {}
+        self.criacoesBancoEdicao = 0
+        # O lote 10 com duas bases versionadas nas UTs: sem
+        # `dado_producao_id_extracao`, o `POST /banco_edicao` dá 400.
+        self.loteDuasBases = False
+        self.segundaBase = False
+        self.baseImportada = False
+        # A consulta e o `authorization` do pedido em curso, por linha (o
+        # servidor atende em várias): as rotas do acompanhamento os leem.
+        self.pedido = threading.local()
 
 
 def identidadeDoCorpo(bruto):
@@ -251,7 +533,7 @@ def rotas(estado):
             }], 'next': None, 'counts': {'conflict': 1}}
         return 200, {'items': [{
             'dataset': 'edgv.cobter_area_construida_a', 'feature_id': 'f-1', 'status': 'conflict',
-            'conflicts': [{'field': 'nome', 'reason': 'both_changed'}],
+            'conflicts': [{'field': 'nome', 'reason': 'concurrent_update:nome', 'kind': 'concurrent_update'}],
             'base': {'nome': 'A'}, 'ours': {'nome': 'B'}, 'theirs': {'nome': 'C'}, 'result': None,
         }], 'next': None, 'counts': {'conflict': 1}}
 
@@ -276,9 +558,177 @@ def rotas(estado):
         estado.sessaoResolvida = True
         return 200, {'feature_id': (corpo or {}).get('id'), 'status': 'resolved'}
 
+    def repositorios(m, c):
+        linhas = [
+            {'id': 1, 'repo_id': 'lote-10', 'papel': 'lote', 'pai_id': None, 'dado_producao_id': 4,
+             'lote_id': 10, 'bloco_id': None, 'atividade_id': None, 'estado': 'vivo',
+             'job_id': 'job-lote-10', 'sessao_id': None,
+             # A forma de `versionamento_ctrl.listar`: só a linha viva ainda sem
+             # `repo_id` traz a tarefa, com as chaves em português.
+             'tarefa': {'id': 'job-lote-10', 'estado': 'running',
+                        'progresso': {'completed': 20, 'phase': 'Copiando feições'}, 'erro': None}},
+            {'id': 2, 'repo_id': 'bloco-20', 'papel': 'bloco', 'pai_id': 1, 'dado_producao_id': 4,
+             'lote_id': 10, 'bloco_id': 20, 'atividade_id': None, 'estado': 'vivo',
+             'job_id': 'job-bloco-20', 'sessao_id': None, 'tarefa': None},
+        ]
+        if estado.repositoriosComPendencia:
+            # A sessão do MERGE mora no pai e é gravada no filho (`sessao_id`).
+            linhas[1]['sessao_id'] = 'sessao-bloco-1'
+            linhas.append({'id': 3, 'repo_id': 'atividade-90', 'papel': 'atividade', 'pai_id': 2,
+                           'dado_producao_id': 4, 'lote_id': None, 'bloco_id': None, 'atividade_id': 90,
+                           'estado': 'vivo', 'job_id': None, 'sessao_id': None, 'tarefa': None})
+        if estado.baseImportada:
+            # O dado tipo 4 nasce na leitura da lista (`reconciliar`).
+            linhas.append({'id': 50, 'repo_id': 'base-importada-7', 'papel': 'base', 'pai_id': None,
+                           'dado_producao_id': DADO_IMPORTADO['id'], 'lote_id': None, 'bloco_id': None,
+                           'atividade_id': None, 'estado': 'vivo', 'job_id': 'job-import-7',
+                           'sessao_id': None, 'tarefa': None})
+        return 200, envelope(linhas)
+
+    def integracoesBase(m, c):
+        # `portao.listarIntegracoes`: as mais novas primeiro.
+        linhas = [{'id': 1, 'atividade_id': 901, 'lote_id': 10, 'lote_repositorio_id': 1,
+                   'base_repositorio_id': 9, 'etapa': 'merge_aplicacao', 'estado': 'integrada',
+                   'job_id': None, 'sessao_id': None, 'erro': None}]
+        if estado.repositoriosComPendencia:
+            linhas.insert(0, {'id': 2, 'atividade_id': 903, 'lote_id': 10, 'lote_repositorio_id': 1,
+                              'base_repositorio_id': 9, 'etapa': 'merge_preparo', 'estado': 'conflito',
+                              'job_id': None, 'sessao_id': 'sessao-int-2', 'erro': None})
+        return 200, envelope(linhas, 'Integrações do lote na base retornadas')
+
+    def bancoEdicao(m, c):
+        # `bancoEdicao.criar` do servidor 3.56.0: 202 `{job_id, origem_id}`.
+        if estado.loteDuasBases and not (c or {}).get('dado_producao_id_extracao'):
+            return recusa(400, 'As unidades de trabalho do lote 10 apontam 2 bases versionadas (4, 6): '
+                               'informe dado_producao_id_extracao.')
+        estado.criacoesBancoEdicao += 1
+        jobId = JOB_BANCO_1 if estado.criacoesBancoEdicao == 1 else JOB_BANCO_2
+        estado.leiturasBancoEdicao[jobId] = 0
+        return 202, envelope({'job_id': jobId, 'origem_id': 20 + estado.criacoesBancoEdicao},
+                             'Criação do banco de edição iniciada')
+
+    def jobBancoEdicao(m, c):
+        # A forma de `apresentar` em `banco_edicao.js`: `estado` da tarefa
+        # (executando, concluido, falhou, cancelado), `estado_origem`, o
+        # progresso PERCENTUAL pelo peso da etapa, as contagens por classe e a
+        # perda que o conversor relatou.
+        jobId = m.group(1)
+        if jobId not in FIM_DO_JOB:
+            return recusa(404, 'Tarefa de banco de edição não encontrada')
+        fim = FIM_DO_JOB[jobId]
+        n = estado.leiturasBancoEdicao.get(jobId, 99) + 1
+        estado.leiturasBancoEdicao[jobId] = n
+        contagens = [
+            {'classe_origem': 'cobter_area_construida_a', 'classe_destino': 'cobter_area_construida_a',
+             'n_origem': 120, 'n_destino': 118},
+            {'classe_origem': 'elemnat_curva_nivel_l', 'classe_destino': 'elemnat_curva_nivel_l',
+             'n_origem': 900, 'n_destino': 900},
+        ]
+        comum = {'job_id': jobId, 'nome': 'edicao_lote_10', 'modelo': 'edgv_topo_20', 'srid': 31982,
+                 'lote_id': 10, 'mi': None, 'dado_producao_extracao_id': 4, 'avisos': [], 'erro': None,
+                 'criado_em': '2026-12-03T22:00:00Z'}
+        if n < 3:
+            return 200, envelope(dict(comum, estado='executando', estado_origem='criando',
+                                      progresso={'etapa': 'leitura' if n == 1 else 'conversao',
+                                                 'feito': 30 if n == 1 else 60},
+                                      log=['conversão em curso'], contagens=[], totais=None, perda=None,
+                                      data_fim=None), 'Tarefa do banco de edição retornada')
+        return 200, envelope(dict(comum, estado='concluido', estado_origem=fim,
+                                  progresso={'etapa': 'fim', 'feito': 100},
+                                  log=['conversão concluída'], contagens=contagens,
+                                  totais={'molduras': 2, 'conversor': 1018},
+                                  perda=PERDA if fim == 'com_perda' else None,
+                                  data_fim='2026-12-03T22:10:00Z'), 'Tarefa do banco de edição retornada')
+
+    def aceitarPerda(m, c):
+        # A rota da decisão do chefe (03 DEZ 2026): `motivo` obrigatório; só a
+        # origem 'com_perda'; a aceita fica 'pronta'.
+        origemId = int(m.group(1))
+        motivo = str((c or {}).get('motivo') or '').strip()
+        if len(motivo) < 3 or set(c or {}) != {'motivo'}:
+            return recusa(400, 'Informe o motivo para aceitar a perda.')
+        origem = next((o for o in estado.origens if o['id'] == origemId), None)
+        if origem is None:
+            return recusa(404, 'Origem de importação não encontrada')
+        if origem['estado'] != 'com_perda':
+            return recusa(409, 'A origem de importação {0} está {1}, e não com perda.'.format(origemId, origem['estado']))
+        origem['estado'] = 'pronta'
+        return 200, envelope(None, 'Perda da origem de importação {0} aceita'.format(origemId))
+
+    def excluirOrigem(m, c):
+        origemId = int(m.group(1))
+        if origemId == 7 and estado.baseImportada:
+            return recusa(409, 'A origem 7 já tem base importada.')
+        # `be.remover`: a linha fica, no estado 'removida' (o banco é mantido).
+        for origem in estado.origens:
+            if origem['id'] == origemId:
+                origem['estado'] = 'removida'
+        return 200, envelope(None, 'Origem de importação removida')
+
+    def importarBase(m, c):
+        if not (isinstance(c, dict) and c.get('origem_importacao_id')):
+            return recusa(400, 'Informe a origem de importação.')
+        origem = next((o for o in estado.origens if o['id'] == c['origem_importacao_id']), None)
+        if origem is not None and origem['estado'] != 'pronta':
+            return recusa(409, "A origem de importação {0} está '{1}', e só a origem 'pronta' vira base.".format(
+                origem['id'], origem['estado']))
+        estado.baseImportada = True
+        estado.leiturasJob.pop('job-import-7', None)
+        return 202, envelope({'repositorio': {'id': 50, 'papel': 'base', 'estado': 'vivo', 'repo_id': None,
+                                              'job_id': 'job-import-7'},
+                              'job_id': 'job-import-7'}, 'Criação da base pedida ao serviço de versionamento')
+
+    CLIENTES = ('sap_fp', 'ferramentas_edicao')
+
+    def gravarPlugins(m, c):
+        # A forma assumida da rota do agente S2: cada plugin com `cliente`.
+        novos = (c or {}).get('plugins') or []
+        if not novos or any(p.get('cliente') not in CLIENTES for p in novos):
+            return recusa(400, 'Cada plugin precisa do cliente (sap_fp ou ferramentas_edicao).')
+        proximo = max([p['id'] for p in estado.plugins] + [0]) + 1
+        for i, p in enumerate(novos):
+            estado.plugins.append(dict(p, id=proximo + i))
+        return 201, envelope(None, 'Plugins gravados com sucesso')
+
+    def atualizarPlugins(m, c):
+        novos = (c or {}).get('plugins') or []
+        if not novos or any(p.get('cliente') not in CLIENTES for p in novos):
+            return recusa(400, 'Cada plugin precisa do cliente (sap_fp ou ferramentas_edicao).')
+        porId = {p['id']: p for p in novos}
+        estado.plugins = [dict(porId[p['id']]) if p['id'] in porId else p for p in estado.plugins]
+        return 200, envelope(None, 'Plugins atualizados com sucesso')
+
+    def apagarPlugins(m, c):
+        ids = set((c or {}).get('plugins_ids') or [])
+        estado.plugins = [p for p in estado.plugins if p['id'] not in ids]
+        return 200, envelope(None, 'Plugins deletados com sucesso')
+
+    def dadoProducao(m, c):
+        return 200, envelope(DADO_PRODUCAO + ([DADO_IMPORTADO] if estado.baseImportada else [])
+                             + ([SEGUNDA_BASE] if estado.segundaBase else []))
+
     G, P, U, D = 'GET', 'POST', 'PUT', 'DELETE'
-    return [
+    return servidor_falso_acompanhamento.rotas(estado) + [
+        (G, r'/api/gerencia_producao/lote/(\d+)/versoes', lambda m, c: (200, envelope(
+            VERSOES_LOTE.get(int(m.group(1)), []), 'Versões do lote retornadas'))),
+        (G, r'/api/gerencia_producao/plugins', lambda m, c: (200, envelope(
+            [dict(p) for p in estado.plugins], 'Plugins retornados com sucesso'))),
+        (P, r'/api/gerencia_producao/plugins', gravarPlugins),
+        (U, r'/api/gerencia_producao/plugins', atualizarPlugins),
+        (D, r'/api/gerencia_producao/plugins', apagarPlugins),
+        (G, r'/api/versionamento/integracoes_base', integracoesBase),
+        (P, r'/api/versionamento/banco_edicao', bancoEdicao),
+        (G, r'/api/versionamento/banco_edicao/job/([^/]+)', jobBancoEdicao),
+        (G, r'/api/versionamento/origens_importacao', lambda m, c: (200, envelope(estado.origens))),
+        (D, r'/api/versionamento/origens_importacao/(\d+)', excluirOrigem),
+        (P, r'/api/versionamento/origens_importacao/(\d+)/aceitar_perda', aceitarPerda),
+        (P, r'/api/versionamento/base', importarBase),
         (G, r'/api/producao/subfases', lambda m, c: (200, envelope(SUBFASES))),
+        (G, r'/api/producao/linha_producao', lambda m, c: (200, envelope([
+            {'linha_producao_id': 1, 'linha_producao': 'Carta topográfica'},
+        ]))),
+        # "Abrir Atividade do Operador": o pacote da próxima atividade da pessoa.
+        (G, r'/api/gerencia_producao/atividade/usuario/([^/]+)', lambda m, c: (200, pacote(79, 4, True))),
         (P, r'/api/versionamento/lote/(\d+)/integracao', lambda m, c: (201, envelope(
             {'atividade_id': 901, 'unidade_trabalho_id': 801, 'etapa_id': 701},
             'Atividade de integração do lote criada'))),
@@ -288,12 +738,32 @@ def rotas(estado):
             'Atividade de integração do bloco criada'))),
         (G, r'/api/versionamento/atividade/(\d+)/campo', baixarCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo', subirCampo),
+        # Conflitos para o Gerente (obra F3 e F4): antes das rotas genéricas
+        # da sessão, porque a primeira que casa responde.
+        (G, r'/api/versionamento/(bloco|lote)/(\d+)/conflitos', lambda m, c: (200, envelope(
+            conflitosDoNivel(m.group(1), int(m.group(2))), 'Conflitos retornados'))),
+        (G, r'/api/versionamento/(bloco|lote)/(\d+)/exportar_conflitos', lambda m, c: _rotaExportar(estado, m)),
+        (G, r'/api/versionamento/bloco/(\d+)/presenca', lambda m, c: (200, envelope(
+            PRESENCA_BLOCO, 'Presença no bloco retornada'))),
+        # `conflitos.decisoes`: o histórico da sessão pendente e o `repo_id`
+        # onde ela mora.
+        (G, r'/api/versionamento/atividade/(\d+)/sessao/decisoes', lambda m, c: (200, envelope(
+            _comEstados(estado, dict(decisoesFalsas(), repo_id='bloco-20')), 'Decisões da sessão retornadas'))),
+        # Pelo repasse (`COM_NOME` de `repasse.js`): o nome nulo de quem o SAP
+        # não conhece e a lista truncada pelo teto do serviço.
+        (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)/decisions', lambda m, c: (200,
+            _comEstados(estado, decisoesFalsas(nome=None, truncada=True)))),
+        (G, r'/api/versionamento/servico/repos/([^/]+)/features/([^/]+)/([^/]+)/decisions',
+         lambda m, c: (200, _comEstados(estado, {
+            'decisions': [dict(d, dataset=m.group(2), feature_id=m.group(3))
+                          for d in decisoesFalsas()['decisions'][:1]], 'truncated': False}))),
+        (G, r'/api/versionamento/servico/repos/(bloco-20)/sessions/(sessao-velha-1)/items',
+         lambda m, c: _itensDaSessaoVelha(estado)),
         (G, r'/api/versionamento/servico/repos/([^/]+)/status', statusRepo),
         (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)', descreverSessao),
         (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)/items', itensSessao),
         (P, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)/resolve', resolverSessao),
-        (G, r'/api/producao/banco_dados', lambda m, c: (200, envelope(BANCO_DADOS))),
-        (G, r'/api/producao/dado_producao', lambda m, c: (200, envelope(DADO_PRODUCAO))),
+        (G, r'/api/producao/dado_producao', dadoProducao),
         (P, r'/api/producao/dado_producao', lambda m, c: (201, envelope(None, 'Dado de produção criado'))),
         (G, r'/api/producao/tipo_dado_producao', lambda m, c: (200, envelope([
             {'code': 1, 'nome': 'Não controlado'},
@@ -339,19 +809,23 @@ def rotas(estado):
         (G, r'/api/gerencia_producao/habilitacao_usuario', lambda m, c: (200, envelope([
             {'id': 1, 'usuario_uuid': 'u-1', 'usuario': 'Sd Operador', 'habilitacao_id': 1},
         ]))),
-        # Máquina de estado: a revogação volta no envelope (gerencia_producao_route).
+        # Máquina de estado (servidor desde a 3.38.0): pausar devolve `dados`
+        # nulo (o clone passa para a pausada); reiniciar e voltar devolvem o
+        # descarte do clone (`ciclo_atividade.descartarDasAtividades`). Aqui o
+        # reinício falha no serviço e a volta descarta dois clones.
         (P, r'/api/gerencia_producao/atividade/pausar', lambda m, c: (201, envelope(
-            {'revogacao': {
-                'ok': False, 'revogadas': 0,
-                'falhas': [{'atividade_id': 5, 'mensagem': 'O banco de produção não respondeu'}],
-                'providencia': 'A operação foi concluída e as atividades foram pausadas. O acesso '
-                               'ao banco de produção das atividades acima continua aberto até que '
-                               'um gerente o revogue.'}},
-            'Atividade pausada com sucesso'))),
+            None, 'Atividade pausada com sucesso'))),
         (P, r'/api/gerencia_producao/atividade/reiniciar', lambda m, c: (201, envelope(
-            None, 'Atividade reiniciada com sucesso'))),
+            {'versionamento': {
+                'ok': False, 'descartados': 0,
+                'falhas': [{'repositorio_id': 31, 'atividade_id': 5,
+                            'mensagem': 'O serviço de versionamento não respondeu'}],
+                'providencia': 'A operação foi concluída e as atividades foram reiniciadas. Os clones '
+                               'acima continuam vivos no serviço de versionamento até que um gerente '
+                               'os descarte (POST /api/versionamento/repositorio/:id/descartar).'}},
+            'Atividade reiniciada com sucesso'))),
         (P, r'/api/gerencia_producao/atividade/voltar', lambda m, c: (201, envelope(
-            {'revogacao': {'ok': True, 'revogadas': 2}},
+            {'versionamento': {'ok': True, 'descartados': 2}},
             'Atividade voltou para a etapa anterior com sucesso'))),
         (G, r'/api/gerencia_producao/atividade/(77)', lambda m, c: (200, pacote(77, 4, 77 in estado.iniciadas))),
         (G, r'/api/gerencia_producao/atividade/(78)', lambda m, c: (200, pacote(78, 2))),
@@ -364,18 +838,7 @@ def rotas(estado):
             'Versionamento do lote iniciado'))),
         (P, r'/api/versionamento/bloco/(\d+)', lambda m, c: (202, envelope(
             {'job_id': 'job-bloco-{0}'.format(m.group(1))}, 'Versionamento do bloco iniciado'))),
-        (G, r'/api/versionamento/repositorios', lambda m, c: (200, envelope([
-            {'id': 1, 'repo_id': 'lote-10', 'papel': 'lote', 'pai_id': None, 'dado_producao_id': 4,
-             'lote_id': 10, 'bloco_id': None, 'atividade_id': None, 'estado': 'vivo',
-             'job_id': 'job-lote-10',
-             # A forma de `versionamento_ctrl.listar`: só a linha viva ainda sem
-             # `repo_id` traz a tarefa, com as chaves em português.
-             'tarefa': {'id': 'job-lote-10', 'estado': 'running',
-                        'progresso': {'completed': 20, 'phase': 'Copiando feições'}, 'erro': None}},
-            {'id': 2, 'repo_id': 'bloco-20', 'papel': 'bloco', 'pai_id': 1, 'dado_producao_id': 4,
-             'lote_id': 10, 'bloco_id': 20, 'atividade_id': None, 'estado': 'vivo',
-             'job_id': 'job-bloco-20', 'tarefa': None},
-        ]))),
+        (G, r'/api/versionamento/repositorios', repositorios),
         (P, r'/api/versionamento/repositorio/(\d+)/descartar', lambda m, c: (201, envelope(
             None, 'Repositório descartado'))),
         (G, r'/api/versionamento/servico/repos', repos),
@@ -416,6 +879,8 @@ class Manipulador(BaseHTTPRequestHandler):
                 setattr(self.estado, chave, valor)
             return self._enviar(200, {'ok': True})
         status, resposta, padrao, cabecalhos = None, None, False, None
+        self.estado.pedido.query = partes.query
+        self.estado.pedido.autorizacao = self.headers.get('authorization') or ''
         for m_, padraoRota, funcao in self.tabela:
             if m_ != metodo:
                 continue

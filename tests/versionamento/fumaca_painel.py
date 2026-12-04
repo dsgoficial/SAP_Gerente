@@ -166,6 +166,29 @@ DockDirector().constructSapMDock(builder, controller, qgisCtrl, sap)
 dock = builder.getResult()
 controller.dockSap = dock
 
+# Camadas de acompanhamento (provedor `sapacompanhamento`, 2.5.0): a sessão do
+# plugin, como o `initGui` a registra. O temporizador de 10 s é lido aqui e
+# depois alongado, para o delta dos cenários sair só do tique que eles chamam.
+try:
+    from SAP_Gerente.modules import acompanhamento as moduloAcompanhamento
+except ImportError:
+    moduloAcompanhamento = None
+
+
+def _registrarAcompanhamento():
+    if moduloAcompanhamento is None:
+        return None, None
+    agendador = moduloAcompanhamento.registrar(
+        servidor=sap.getServer, token=sap.getToken, reautenticar=lambda: False)
+    intervalo = agendador.intervalo()
+    agendador._temporizador.setInterval(3600 * 1000)
+    agendador.tratado.connect(lambda idCamada, saida: TRATADOS.append((idCamada, saida)))
+    return agendador, intervalo
+
+
+TRATADOS = []
+AGENDADOR, INTERVALO_INICIAL = _registrarAcompanhamento()
+
 RESULTADO = {'acoes': {}, 'cenarios': [], 'mensagens_ao_abrir': {}}
 
 # --- 1. Abrir cada ação do painel --------------------------------------------
@@ -426,57 +449,17 @@ def item5_tipo_etapa_e_padroes_vem_do_servidor():
     return 'padrões {0}, tipos de etapa {1}'.format(padroes, tipos)
 
 
-class BancoLocalFalso:
-    # `public.sap_local` em memória: a fumaça não abre PostgreSQL. Registra as
-    # consultas e guarda a linha que o "Configurar SAP Local" grava e o
-    # "Finalizar SAP Local" lê.
-    def __init__(self):
-        self.linha = None
-        self.consultas = []
-        self.conexoes = []
-        # Falha a próxima gravação do pacote (`UPDATE`), como o banco local
-        # que cai depois de uma devolução aceita.
-        self.falharGravacao = False
+# Campo da base versionada sem banco local (2.5.0, decisão do chefe da DGEO,
+# 2026-12-03): "Preparar campo" grava o pacote na tabela `sap_campo` do
+# GeoPackage baixado e o SHA-256 ao lado; "Devolver campo" lê tudo do arquivo.
+# O contrato da tabela é `modules/versionamento/sapcampo.py` (cópia do SAP
+# Operador). O quadro "Controle" do SAP Operador é imitado por
+# `sapcampo.gravarControle`, a mesma função que ele chama.
 
-    def fabrica(self):
-        banco = self
-
-        class PgFalso:
-            def __init__(self, *args):
-                banco.conexoes.append(args)
-
-            def execute(self, query, params):
-                q = ' '.join(query.split())
-                banco.consultas.append((q, params))
-                if q.startswith('SELECT * FROM public.sap_local'):
-                    return []
-                if q.startswith('SELECT count(*) FROM public.sap_local'):
-                    return [(1 if banco.linha else 0,)]
-                if q.startswith('INSERT INTO public.sap_local'):
-                    banco.linha = {'atividade_id': params[0], 'json': params[1]}
-                    return [(params[0],)]
-                if q.startswith('SELECT atividade_id, data_inicio::text'):
-                    l = banco.linha
-                    return [(l['atividade_id'], '2026-10-13 08:00:00-03', '2026-10-13 12:00:00-03',
-                             '00000000-0000-4000-8000-000000000001', l['json'])]
-                if q.startswith('UPDATE public.sap_local SET json_atividade'):
-                    if banco.falharGravacao:
-                        banco.falharGravacao = False
-                        raise Exception('o banco local caiu (falso)')
-                    banco.linha['json'] = params[0]
-                    return [(banco.linha['atividade_id'],)]
-                raise AssertionError('consulta não esperada no banco local: ' + q)
-        return PgFalso
-
-    def pacote(self):
-        return json.loads(self.linha['json'])
-
-
-DB_LOCAL = {
-    'alias': 'teste', 'database': 'banco_local', 'host': 'servidor-local', 'port': '0',
-    'username': 'usuario_local', 'password': 'senha-do-banco-local-falsa'
-}
 SENHA_GERENTE = 'senha-do-gerente-no-sap-falsa'
+EXECUTOR = '00000000-0000-4000-8000-000000000001'
+INICIO_CAMPO = '2026-10-13T11:00:00Z'
+FIM_CAMPO = '2026-10-13T15:00:00Z'
 
 
 def _settingsFalso(chave):
@@ -496,16 +479,27 @@ def _zerarCampo():
         ESTADO.geracaoClone.clear()
 
 
-def _configurarSAPLocal(banco, atividade, pasta):
-    w = abrir('Configurar SAP Local')
-    w.dbCb.addItem('banco local de teste', json.dumps(DB_LOCAL))
-    w.dbCb.setCurrentIndex(w.dbCb.count() - 1)
+def _sapcampo():
+    from SAP_Gerente.modules.versionamento import sapcampo
+    return sapcampo
+
+
+def _registro(arquivo):
+    return _sapcampo().ler(arquivo)
+
+
+def _preencherControle(arquivo, usuarioUuid=EXECUTOR):
+    # O que o operador grava no quadro "Controle" do SAP Operador.
+    _sapcampo().gravarControle(arquivo, 'Operador de Campo', usuarioUuid, INICIO_CAMPO, FIM_CAMPO)
+
+
+def _prepararNoPainel(atividade, pasta):
+    w = abrir('Preparar campo')
     w.activityIdLe.setText(str(atividade))
     if pasta is not None:
         w.pastaCampoFw.setFilePath(pasta)
     inicio = len(MENSAGENS)
-    with mock.patch.object(moduloSapHttp, 'Postgresql', banco.fabrica()), \
-            mock.patch.object(qgisCtrl, 'getSettingsVariable', side_effect=_settingsFalso):
+    with mock.patch.object(qgisCtrl, 'getSettingsVariable', side_effect=_settingsFalso):
         w.okBtn.click()
     APP.processEvents()
     QtWidgets.QApplication.restoreOverrideCursor()
@@ -513,26 +507,26 @@ def _configurarSAPLocal(banco, atividade, pasta):
     return MENSAGENS[inicio:]
 
 
-def _prepararCampo():
-    # O estado de uma atividade do tipo 4 configurada em modo local: banco
-    # local com o pacote e a pasta com o arquivo de campo.
+def _prepararCampo(controle=True):
+    # O estado de uma atividade do tipo 4 levada a campo: a pasta com o
+    # GeoPackage (com a `sap_campo`) e o `.sha256`, e o controle preenchido
+    # pelo operador.
     _zerarCampo()
-    banco = BancoLocalFalso()
     pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
-    vistas = _configurarSAPLocal(banco, 77, pasta)
-    assert banco.linha, 'o pacote não foi gravado no banco local: {0}'.format(vistas)
-    return banco, pasta
+    vistas = _prepararNoPainel(77, pasta)
+    arquivo = os.path.join(pasta, 'atividade-77.gpkg')
+    assert os.path.isfile(arquivo), 'o Preparar campo não gravou o arquivo: {0}'.format(vistas)
+    if controle:
+        _preencherControle(arquivo)
+    return arquivo
 
 
-def _finalizarSAPLocal(banco, pasta):
-    w = abrir('Finalizar SAP Local')
-    w.dbCb.addItem('banco local de teste', dict(DB_LOCAL))
-    w.dbCb.setCurrentIndex(w.dbCb.count() - 1)
-    if pasta is not None and hasattr(w, 'pastaCampoFw'):
-        w.pastaCampoFw.setFilePath(pasta)
+def _devolverCampo(arquivo):
+    w = abrir('Devolver campo')
+    if arquivo is not None:
+        w.arquivoCampoFw.setFilePath(arquivo)
     inicio = len(MENSAGENS)
-    with mock.patch.object(moduloSapHttp, 'Postgresql', banco.fabrica()):
-        w.okBtn.click()
+    w.okBtn.click()
     APP.processEvents()
     QtWidgets.QApplication.restoreOverrideCursor()
     w.close()
@@ -546,62 +540,86 @@ def _indice(lista, metodo, caminho):
     return None
 
 
-@cenario
-def item7_sap_local_tipo4_baixa_o_campo():
-    """Configurar SAP Local, tipo 4: inicia o modo local, DEPOIS baixa o campo em fluxo e põe arquivo e sha256 no pacote."""
+def _shaDoArquivo(caminho):
     import hashlib
+    with open(caminho, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+@cenario
+def item7_preparar_campo_grava_sap_campo_e_sha256():
+    """Preparar campo: inicia o modo local, DEPOIS baixa o clone em fluxo, grava a sap_campo (atividade, pacote, moldura, sem controle) e SÓ ENTÃO o SHA-256 ao lado."""
+    import hashlib
+    import sqlite3
+    sapcampo = _sapcampo()
     _zerarCampo()
-    banco = BancoLocalFalso()
     pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
     desde = len(ESTADO.chamadas)
-    vistas = _configurarSAPLocal(banco, 77, pasta)
+    vistas = _prepararNoPainel(77, pasta)
     lista = chamadas(desde=desde)
     iniciar = _indice(lista, 'PUT', '/api/gerencia_producao/iniciar_modo_local')
     baixar = _indice(lista, 'GET', '/api/versionamento/atividade/77/campo')
     assert iniciar is not None, 'não iniciou o modo local: {0}'.format(vistas)
     assert baixar is not None and baixar > iniciar, \
         'o campo tem de ser baixado depois do iniciar_modo_local (iniciar {0}, baixar {1})'.format(iniciar, baixar)
+    assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'finalizou no Preparar'
     arquivo = os.path.join(pasta, 'atividade-77.gpkg')
-    assert os.path.isfile(arquivo), 'arquivo de campo ausente: {0}'.format(os.listdir(pasta))
-    assert not [n for n in os.listdir(pasta) if n.endswith('.part')], 'sobrou .part: {0}'.format(os.listdir(pasta))
-    esperado = hashlib.sha256(servidor_falso.ARQUIVO_CAMPO).hexdigest()
-    with open(arquivo, 'rb') as f:
-        assert hashlib.sha256(f.read()).hexdigest() == esperado, 'o arquivo baixado não é o do servidor'
-    pacote = banco.pacote()
-    versionamento = (pacote['dados'].get('atividade') or {}).get('versionamento') or pacote['dados'].get('versionamento')
+    assert sorted(os.listdir(pasta)) == ['atividade-77.gpkg', 'atividade-77.gpkg.sha256'], \
+        'a pasta não tem só o arquivo e o .sha256: {0}'.format(os.listdir(pasta))
+    # O clone baixado está no arquivo: a identidade do repositório é a do servidor.
+    conexao = sqlite3.connect(arquivo)
+    try:
+        repo = conexao.execute("SELECT value FROM dsg_meta WHERE key = 'repo_id'").fetchone()[0]
+        tabelas = [r[0] for r in conexao.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+        casaControle = conexao.execute(
+            'SELECT ' + ' OR '.join("'sap_campo' GLOB ?" for _ in sapcampo.PADROES_DE_CONTROLE_DO_SERVICO),
+            sapcampo.PADROES_DE_CONTROLE_DO_SERVICO).fetchone()[0]
+    finally:
+        conexao.close()
+    assert repo == 'atividade-77', 'o arquivo não é o clone da atividade: {0}'.format(repo)
+    assert 'sap_campo' in tabelas, tabelas
+    assert casaControle == 0, 'o nome sap_campo casa com o que o serviço compara na devolução'
+    registro = sapcampo.ler(arquivo)
+    versionamento = registro['pacote']['dados']['atividade']['versionamento']
+    assert registro['atividade_id'] == 77 and registro['versao_contrato'] == sapcampo.VERSAO_CONTRATO, registro
     assert versionamento['arquivo'] == 'atividade-77.gpkg', versionamento
-    assert versionamento['sha256'] == esperado, versionamento
     assert versionamento['repo_id'] == 'atividade-77', 'o pacote ficou sem o repo_id do clone: {0}'.format(versionamento)
+    assert 'sha256' not in versionamento, 'o SHA-256 foi para dentro do arquivo que ele mede: {0}'.format(versionamento)
+    assert registro['moldura'].upper().startswith('POLYGON'), registro['moldura']
+    assert all(registro[c] is None for c in sapcampo.COLUNAS_CONTROLE + sapcampo.COLUNAS_ENVIO), \
+        'o Preparar campo preencheu controle ou marca: {0}'.format(registro)
+    # O SHA-256 ao lado mede o arquivo COM a sap_campo: calculado depois dela.
+    lado = sapcampo.lerSha256(arquivo)
+    agora = _shaDoArquivo(arquivo)
+    doServidor = hashlib.sha256(servidor_falso.ARQUIVO_CAMPO).hexdigest()
+    assert lado == agora, 'o .sha256 ({0}) não é o do arquivo pronto ({1})'.format(lado, agora)
+    assert lado != doServidor, 'o .sha256 é o do download, calculado antes da sap_campo'
     assert not any(m['tipo'] == 'critical' for m in vistas), vistas
-    return '{0} bytes, sha256 {1}..., arquivo {2}'.format(
-        os.path.getsize(arquivo), esperado[:12], versionamento['arquivo'])
+    assert any(agora in m['texto'] for m in vistas if m['tipo'] == 'information'), vistas
+    return '{0} bytes, sha256 {1}..., moldura {2}'.format(os.path.getsize(arquivo), agora[:12], registro['moldura'][:40])
 
 
 @cenario
-def item7_sap_local_tipo4_sem_pasta_nao_inicia():
-    """Configurar SAP Local, tipo 4 sem a pasta do campo: recusa ANTES de iniciar o modo local."""
+def item7_preparar_sem_pasta_nao_inicia():
+    """Preparar campo sem a pasta: recusa ANTES de iniciar o modo local."""
     _zerarCampo()
-    banco = BancoLocalFalso()
     desde = len(ESTADO.chamadas)
-    vistas = _configurarSAPLocal(banco, 77, None)
-    assert not chamadas('PUT', '/api/gerencia_producao/iniciar_modo_local', desde), \
-        'iniciou o modo local sem ter onde gravar o campo'
+    vistas = _prepararNoPainel(77, None)
+    assert not chamadas(desde=desde), 'chamou o servidor sem ter onde gravar o campo: {0}'.format(
+        [(c['metodo'], c['caminho']) for c in chamadas(desde=desde)])
     assert any('pasta' in m['texto'] for m in vistas if m['tipo'] == 'critical'), vistas
-    assert banco.linha is None, 'gravou pacote sem o campo'
     return 'recusado sem mutar'
 
 
 @cenario
-def item7_sap_local_recusa_atividade_fora_da_base_versionada():
-    """Configurar SAP Local, atividade de dado que não é base versionada (tipo 2, de um servidor 3.37.0): recusa com o motivo ANTES de iniciar o modo local, e nada é gravado."""
+def item7_preparar_recusa_atividade_fora_da_base_versionada():
+    """Preparar campo, atividade de dado que não é base versionada (tipo 2, de um servidor 3.37.0): recusa com o motivo ANTES de iniciar o modo local, e nada é gravado."""
     _zerarCampo()
-    banco = BancoLocalFalso()
     pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
     desde = len(ESTADO.chamadas)
-    vistas = _configurarSAPLocal(banco, 78, pasta)
+    vistas = _prepararNoPainel(78, pasta)
     assert not chamadas('PUT', '/api/gerencia_producao/iniciar_modo_local', desde), \
         'iniciou o modo local de atividade que não é base versionada'
-    assert banco.linha is None and not banco.consultas, 'mexeu no banco local: {0}'.format(banco.consultas)
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
     assert erros and 'não é uma base versionada' in erros[-1] and 'Nada foi iniciado' in erros[-1], vistas
     assert not os.listdir(pasta), 'gravou na pasta do campo: {0}'.format(os.listdir(pasta))
@@ -609,50 +627,94 @@ def item7_sap_local_recusa_atividade_fora_da_base_versionada():
 
 
 @cenario
-def item7_sap_local_nao_grava_segredo():
-    """Configurar SAP Local: o pacote gravado no banco local não leva a senha do gerente no SAP nem a do banco local."""
-    _zerarCampo()
-    banco = BancoLocalFalso()
-    pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
-    vistas = _configurarSAPLocal(banco, 77, pasta)
-    assert banco.linha, 'não gravou o pacote: {0}'.format(vistas)
-    texto = banco.linha['json']
-    achados = [s for s in (SENHA_GERENTE, DB_LOCAL['password']) if s in texto]
-    assert not achados, 'segredo gravado no banco local: {0}'.format(achados)
-    pacote = banco.pacote()
-    assert pacote['local_db'].get('host') == 'localhost' and pacote['local_db'].get('database') == 'banco_local', \
-        pacote['local_db']
-    return 'local_db {0}'.format(sorted(pacote['local_db']))
+def item7_preparar_nao_grava_segredo():
+    """Preparar campo: nem a sap_campo nem o .sha256 levam login, senha do gerente no SAP, banco local, FME ou insumos."""
+    import sqlite3
+    arquivo = _prepararCampo(controle=False)
+    conexao = sqlite3.connect(arquivo)
+    try:
+        linha = conexao.execute('SELECT * FROM sap_campo').fetchone()
+    finally:
+        conexao.close()
+    texto = json.dumps([str(v) for v in linha], ensure_ascii=False)
+    with open(arquivo + '.sha256', encoding='utf-8') as f:
+        texto += f.read()
+    achados = [s for s in (SENHA_GERENTE, '"password"', '"user"', 'local_db', 'login_info') if s in texto]
+    assert not achados, 'segredo gravado no arquivo de campo: {0}'.format(achados)
+    atividade = _registro(arquivo)['pacote']['dados']['atividade']
+    assert 'fme' not in atividade and 'insumos' not in atividade, sorted(atividade)
+    return 'chaves do pacote: {0}'.format(sorted(_registro(arquivo)['pacote']))
 
 
 @cenario
-def item7_finalizar_tipo4_sobe_campo_e_finaliza():
-    """Finalizar SAP Local, tipo 4: sobe o arquivo (binário, em fluxo) e SÓ ENTÃO chama finalizar_modo_local."""
-    import hashlib
-    banco, pasta = _prepararCampo()
+def item7_preparar_falha_depois_de_iniciar_avisa_e_limpa():
+    """Falha ao gravar a sap_campo DEPOIS do iniciar_modo_local: diz o que fazer (reiniciar a atividade) e não deixa arquivo pela metade na pasta."""
+    sapcampo = _sapcampo()
+    _zerarCampo()
+    pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    with mock.patch.object(sapcampo, 'criar', side_effect=sapcampo.SapCampoError('o disco encheu (falso)')):
+        vistas = _prepararNoPainel(77, pasta)
+    assert chamadas('PUT', '/api/gerencia_producao/iniciar_modo_local', desde), 'o cenário não chegou ao iniciar'
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'o disco encheu (falso)' in erros[-1] and 'já foi iniciado no servidor' in erros[-1] \
+        and 'reinicie a atividade' in erros[-1], vistas
+    assert not os.listdir(pasta), 'sobrou arquivo pela metade: {0}'.format(os.listdir(pasta))
+    return erros[-1].replace('\n', ' | ')
+
+
+@cenario
+def item7_devolver_sobe_campo_e_finaliza():
+    """Devolver campo: lê tudo da sap_campo, sobe o arquivo (binário, em fluxo), SÓ ENTÃO chama finalizar_modo_local com o controle do arquivo, e grava as marcas depois."""
+    arquivo = _prepararCampo()
+    sha = _shaDoArquivo(arquivo)
+    desde = len(ESTADO.chamadas)
+    vistas = _devolverCampo(arquivo)
     lista = chamadas(desde=desde)
     subir = _indice(lista, 'POST', '/api/versionamento/atividade/77/campo')
     finalizar = _indice(lista, 'PUT', '/api/gerencia_producao/finalizar_modo_local')
     assert subir is not None, 'não subiu o campo: {0}'.format(vistas)
     assert finalizar is not None and finalizar > subir, 'finalizou antes de subir o campo'
     corpo = lista[subir]['corpo']
-    with open(os.path.join(pasta, 'atividade-77.gpkg'), 'rb') as f:
-        sha = hashlib.sha256(f.read()).hexdigest()
     assert corpo.get('sha256') == sha and corpo.get('content_type') == 'application/geopackage+sqlite3', corpo
     assert lista[finalizar]['status'] == 200, lista[finalizar]
-    assert lista[finalizar]['corpo']['atividade_id'] == 77, lista[finalizar]['corpo']
+    assert lista[finalizar]['corpo'] == {'atividade_id': 77, 'usuario_uuid': EXECUTOR,
+                                        'data_inicio': INICIO_CAMPO, 'data_fim': FIM_CAMPO}, lista[finalizar]['corpo']
+    registro = _registro(arquivo)
+    assert (registro['enviado_sha256'], registro['enviado_repo_id'], registro['enviado_seq']) == (sha, 'atividade-77', 1), \
+        'as marcas da devolução não ficaram na sap_campo: {0}'.format(registro)
     assert any('finalizada' in m['texto'] for m in vistas if m['tipo'] == 'information'), vistas
     assert not any(m['tipo'] == 'critical' for m in vistas), vistas
     return '{0} bytes enviados, finalizar {1}'.format(corpo.get('binario'), lista[finalizar]['status'])
 
 
 @cenario
+def item7_devolver_sem_controle_recusa_sem_servidor():
+    """Devolver campo com o controle incompleto (sem usuario_uuid, sem nada, ou UUID que não é v4): recusa com o campo que falta, SEM nenhuma chamada ao servidor."""
+    vistos = []
+    for nome, preencher in (('sem usuario_uuid', lambda a: _preencherControle(a, usuarioUuid=None)),
+                            ('sem controle', lambda a: None),
+                            ('uuid que não é v4', lambda a: _preencherControle(a, usuarioUuid='u-1'))):
+        arquivo = _prepararCampo(controle=False)
+        preencher(arquivo)
+        antes = _shaDoArquivo(arquivo)
+        desde = len(ESTADO.chamadas)
+        vistas = _devolverCampo(arquivo)
+        feitas = [(c['metodo'], c['caminho']) for c in chamadas(desde=desde)]
+        assert not feitas, '{0}: chamou o servidor: {1}'.format(nome, feitas)
+        erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+        assert erros and 'usuario_uuid' in erros[-1] and 'Nada foi enviado' in erros[-1], (nome, vistas)
+        assert 77 in ESTADO.emCampo, '{0}: a atividade saiu de campo'.format(nome)
+        assert _shaDoArquivo(arquivo) == antes, '{0}: a recusa mexeu no arquivo'.format(nome)
+        vistos.append(erros[-1])
+    return vistos[0]
+
+
+@cenario
 def item7_finalizar_tipo4_conflito_abre_resolucao():
-    """Finalizar SAP Local, tipo 4: o 409 conflito_versionamento abre a resolução do módulo comum e finaliza de novo."""
+    """Devolver campo, tipo 4: o 409 conflito_versionamento abre a resolução do módulo comum e finaliza de novo."""
     from SAP_Gerente.modules.versionamento import painel
-    banco, pasta = _prepararCampo()
+    arquivo = _prepararCampo()
     ESTADO.conflitosFinalizar = 1
     visto = {}
 
@@ -660,13 +722,15 @@ def item7_finalizar_tipo4_conflito_abre_resolucao():
         visto['linhas'] = dialogo.table.rowCount()
         visto['sessao'] = (dialogo.resolver.repo, dialogo.resolver.session)
         dialogo.table.selectRow(0)
-        dialogo.decide('mine', ask=False)
+        # "Manter a minha" descarta a edição do outro lado: com justificativa
+        # (decisão do chefe de 2026-12-03, em branco é recusada).
+        dialogo.decide('mine', reason='o campo confere com a vistoria', ask=False)
         visto['pendentes'] = dialogo.pending
         return QtWidgets.QDialog.DialogCode.Accepted
 
     desde = len(ESTADO.chamadas)
     with mock.patch.object(painel.ConflictDialog, 'exec', execFalso):
-        vistas = _finalizarSAPLocal(banco, pasta)
+        vistas = _devolverCampo(arquivo)
     finais = chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)
     assert [c['status'] for c in finais] == [409, 200], [c['status'] for c in finais]
     assert visto.get('sessao') == ('bloco-20', 'sessao-1'), visto
@@ -684,31 +748,37 @@ def item7_finalizar_tipo4_conflito_abre_resolucao():
 
 @cenario
 def item7_finalizar_tipo4_conflito_fechado_e_reenvio():
-    """Conflito com a tela fechada: mensagem com a sessão; a segunda finalização NÃO sobe o mesmo campo de novo."""
+    """Conflito com a tela fechada: mensagem com a sessão; a segunda devolução NÃO sobe o mesmo campo de novo (a marca na sap_campo muda os bytes, e vale a identidade)."""
     from SAP_Gerente.modules.versionamento import painel
-    banco, pasta = _prepararCampo()
+    arquivo = _prepararCampo()
     ESTADO.conflitosFinalizar = 1
+    sha = _shaDoArquivo(arquivo)
     desde = len(ESTADO.chamadas)
     with mock.patch.object(painel.ConflictDialog, 'exec',
                            lambda d: QtWidgets.QDialog.DialogCode.Rejected):
-        vistas = _finalizarSAPLocal(banco, pasta)
+        vistas = _devolverCampo(arquivo)
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
     assert erros and 'sessao-1' in erros[-1] and 'continua em modo local' in erros[-1], vistas
     assert [c['status'] for c in chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)] == [409]
-    versionamento = banco.pacote()['dados']['atividade']['versionamento']
-    assert versionamento.get('enviado_sha256') == versionamento.get('sha256'), versionamento
+    registro = _registro(arquivo)
+    assert registro['enviado_sha256'] == sha and registro['enviado_seq'] == 1, registro
+    assert _shaDoArquivo(arquivo) != sha, 'a marca não mudou os bytes: o reenvio não exercita a identidade'
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert not chamadas('POST', '/api/versionamento/atividade/77/campo', desde), 'subiu de novo o mesmo campo'
     assert [c['status'] for c in chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)] == [200]
     return erros[-1].replace('\n', ' | ')
 
 
 # Justificativa da resolução (decisão de 2026-10-15, a mesma do SAP Operador
-# 4.4.1): opcional em "Manter o meu", "Manter o deles" e na depreciação, que em
-# branco vão com o nome da decisão (os textos do dsg-edit); obrigatória em
-# "Editar resultado", recusada na tela antes de enviar. O servidor falso recusa
-# a justificativa em branco como o serviço real (409). Um cenário por eixo.
+# 4.4.1, e decisão do chefe de 2026-12-03 na tela nova do Operador,
+# `conflitos/dialogo.py`): obrigatória em "Editar resultado" e quando o
+# resultado DESCARTA a edição do outro lado ("Manter a minha" contra a outra
+# edição, `conflitos.nucleo.discarded_fields`), recusada na tela antes de
+# enviar; opcional em "Manter a outra" e na depreciação, que em branco vão com
+# o nome da decisão (`painel.UNJUSTIFIED`, os textos do dsg-edit). O servidor
+# falso recusa a justificativa em branco como o serviço real (409). Um cenário
+# por eixo.
 
 RESOLVE = '/api/versionamento/servico/repos/bloco-20/sessions/sessao-1/resolve'
 
@@ -716,7 +786,7 @@ RESOLVE = '/api/versionamento/servico/repos/bloco-20/sessions/sessao-1/resolve'
 def _telaDeConflito(depreciado=False):
     # A tela de conflito do módulo comum sobre a sessão do 409 do finalizar
     # (merge no bloco-20, "o meu" é o trabalho de campo), com o cliente do
-    # serviço montado como o `endSAPLocal.resolverConflito` monta.
+    # serviço montado como o `devolverCampo.resolverConflito` monta.
     from SAP_Gerente.modules.versionamento import client as clienteVersionamento
     from SAP_Gerente.modules.versionamento import painel
     with ESTADO.lock:
@@ -750,6 +820,13 @@ def _textoDoPainel(painel, nome):
     return getattr(painel, nome, '(ausente no plugin: {0})'.format(nome))
 
 
+def _recusaDoDescarte(painel):
+    # O texto da recusa da justificativa em branco quando o resultado descarta
+    # a edição do outro lado; o plugin anterior à tela nova não o tem.
+    regras = getattr(painel, 'conflict_rules', None)
+    return getattr(regras, 'DISCARD_REASON_REQUIRED', '(ausente no plugin: DISCARD_REASON_REQUIRED)')
+
+
 def _decisao(desde):
     # A única decisão do trecho: o corpo do POST resolve, aceito (200).
     feitas = chamadas('POST', RESOLVE, desde)
@@ -761,13 +838,30 @@ def _decisao(desde):
 
 
 @cenario
-def item7_resolucao_manter_o_meu_sem_justificativa():
-    """"Manter o meu" pelo botão, com a justificativa em branco: grava com "Manter o meu (sem justificativa)" e o lado do campo."""
+def item7_resolucao_manter_a_minha_em_branco_recusada():
+    """"Manter a minha" pelo botão (`resolveMine`), com a justificativa em branco, descarta a edição do outro lado (o nome B do bloco): recusada na tela com o motivo (`conflitos.nucleo.DISCARD_REASON_REQUIRED`) e nada vai ao serviço (decisão do chefe de 2026-12-03). Reprova a tela anterior, que gravava "Manter o meu (sem justificativa)"."""
     painel, dialogo = _telaDeConflito()
+    assert dialogo.mine.objectName() == 'resolveMine' and dialogo.mine.text() == 'Manter a minha', \
+        (dialogo.mine.objectName(), dialogo.mine.text())
+    desde = len(ESTADO.chamadas)
+    dialogo.mine.click()
+    feitas = chamadas('POST', RESOLVE, desde)
+    assert not feitas, '"Manter a minha" em branco foi ao serviço: {0}'.format(
+        [(c['status'], c['corpo']) for c in feitas])
+    assert dialogo.notice.text().startswith(_recusaDoDescarte(painel)), dialogo.notice.text()
+    dialogo.close()
+    return dialogo.notice.text()
+
+
+@cenario
+def item7_resolucao_manter_a_minha_com_justificativa():
+    """"Manter a minha" pelo botão com a justificativa no campo da tela: grava a justificativa digitada e o lado do campo (caminho feliz)."""
+    painel, dialogo = _telaDeConflito()
+    dialogo.reason.setText('o campo confere com a vistoria')
     desde = len(ESTADO.chamadas)
     dialogo.mine.click()
     corpo = _decisao(desde)
-    assert corpo['reason'] == 'Manter o meu (sem justificativa)', corpo
+    assert corpo['reason'] == 'o campo confere com a vistoria', corpo
     assert corpo['result'] == {'nome': 'C'} and corpo['delete'] is False, corpo
     assert dialogo.notice.text().startswith('Decisão gravada'), dialogo.notice.text()
     dialogo.close()
@@ -775,13 +869,15 @@ def item7_resolucao_manter_o_meu_sem_justificativa():
 
 
 @cenario
-def item7_resolucao_manter_o_deles_sem_justificativa():
-    """"Manter o deles" pelo botão, com a justificativa em branco: grava com "Manter o deles (sem justificativa)" e o lado do bloco."""
+def item7_resolucao_manter_a_outra_sem_justificativa():
+    """"Manter a outra" pelo botão (`resolveTheirs`), com a justificativa em branco: não descarta a edição do outro lado, então grava com o nome da decisão (`painel.UNJUSTIFIED['theirs']`) e o lado do bloco."""
     painel, dialogo = _telaDeConflito()
+    assert dialogo.theirs.objectName() == 'resolveTheirs' and dialogo.theirs.text() == 'Manter a outra', \
+        (dialogo.theirs.objectName(), dialogo.theirs.text())
     desde = len(ESTADO.chamadas)
     dialogo.theirs.click()
     corpo = _decisao(desde)
-    assert corpo['reason'] == 'Manter o deles (sem justificativa)', corpo
+    assert corpo['reason'] == painel.UNJUSTIFIED['theirs'], corpo
     assert corpo['result'] == {'nome': 'B'} and corpo['delete'] is False, corpo
     dialogo.close()
     return 'reason {0!r}, result {1}'.format(corpo['reason'], corpo['result'])
@@ -789,19 +885,21 @@ def item7_resolucao_manter_o_deles_sem_justificativa():
 
 @cenario
 def item7_resolucao_justificativa_so_espacos():
-    """Justificativa só de espaços vale como em branco: "Manter o meu" vai com "Manter o meu (sem justificativa)"."""
+    """Justificativa só de espaços vale como em branco: "Manter a minha", que descarta a outra edição, é recusada e nada vai ao serviço."""
     painel, dialogo = _telaDeConflito()
     desde = len(ESTADO.chamadas)
     dialogo.guard(lambda: dialogo.decide('mine', reason='   ', ask=False))
-    corpo = _decisao(desde)
-    assert corpo['reason'] == 'Manter o meu (sem justificativa)', corpo
+    feitas = chamadas('POST', RESOLVE, desde)
+    assert not feitas, 'justificativa só de espaços foi ao serviço: {0}'.format(
+        [(c['status'], c['corpo']) for c in feitas])
+    assert dialogo.notice.text().startswith(_recusaDoDescarte(painel)), dialogo.notice.text()
     dialogo.close()
-    return 'reason {0!r}'.format(corpo['reason'])
+    return dialogo.notice.text()
 
 
 @cenario
 def item7_resolucao_justificativa_digitada_vai_aparada():
-    """Justificativa digitada vai sem os espaços das pontas: "Manter o deles" com "  o bloco vale  " grava "o bloco vale"."""
+    """Justificativa digitada vai sem os espaços das pontas: "Manter a outra" com "  o bloco vale  " grava "o bloco vale"."""
     painel, dialogo = _telaDeConflito()
     desde = len(ESTADO.chamadas)
     dialogo.guard(lambda: dialogo.decide('theirs', reason='  o bloco vale  ', ask=False))
@@ -813,7 +911,7 @@ def item7_resolucao_justificativa_digitada_vai_aparada():
 
 @cenario
 def item7_resolucao_campo_justificativa_na_tela():
-    """A tela de conflito tem o campo "Justificativa": o texto digitado nele vai com "Manter o meu" e o campo se limpa depois de gravar."""
+    """A tela de conflito tem o campo "Justificativa": o texto digitado nele vai com "Manter a minha" e o campo se limpa depois de gravar."""
     painel, dialogo = _telaDeConflito()
     campo = dialogo.findChild(QtWidgets.QLineEdit, 'conflictReason')
     assert campo is not None, 'a tela de conflito não tem o campo de justificativa (conflictReason)'
@@ -895,70 +993,75 @@ def item7_resolucao_depreciacao_sem_justificativa():
 
 @cenario
 def item7_finalizar_tipo4_campo_ja_devolvido():
-    """nao_em_campo na devolução: sem marca local, confere o arquivo com o clone no servidor e finaliza; com a marca de OUTRO arquivo, para sem finalizar."""
-    banco, pasta, arquivo = _campoReal()
+    """nao_em_campo na devolução: sem marca na sap_campo, confere o arquivo com o clone no servidor e finaliza; com a marca de uma devolução ANTERIOR a uma edição, para sem finalizar."""
+    sapcampo = _sapcampo()
+    arquivo = _campoReal()
     ESTADO.emCampo.discard(77)
     ESTADO.geracaoClone[77] = _versoesCapturadas(arquivo)
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     finais = chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)
     assert [c['status'] for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde)] == [409]
     assert [c['status'] for c in chamadas('GET', '/api/versionamento/servico/repos/atividade-77/status', desde)] == [200], \
         'finalizou sem conferir o arquivo com o clone no servidor'
     assert [c['status'] for c in finais] == [200], vistas
     assert not any(m['tipo'] == 'critical' for m in vistas), vistas
-    assert banco.pacote()['dados']['atividade']['versionamento'].get('enviado_seq') == 3, 'a marca conferida não foi gravada'
-    banco, pasta = _prepararCampo()
+    assert _registro(arquivo)['enviado_seq'] == 3, 'a marca conferida não foi gravada'
+    arquivo = _prepararCampo()
     ESTADO.emCampo.discard(77)
-    pacote = banco.pacote()
-    pacote['dados']['atividade']['versionamento']['enviado_sha256'] = '0' * 64
-    banco.linha['json'] = json.dumps(pacote)
+    # A marca diz que voltou o arquivo com 0 versões capturadas; este tem 1.
+    sapcampo.gravarEnvio(arquivo, '0' * 64, 'atividade-77', 0)
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'finalizou com edições perdidas'
+    assert not chamadas('POST', '/api/versionamento/atividade/77/campo', desde), 'tentou subir de novo'
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
-    assert erros and 'mudou depois de devolvido' in erros[-1], vistas
+    assert erros and 'depois de devolvido' in erros[-1], vistas
     return erros[-1]
 
 
 @cenario
-def item7_finalizar_tipo4_arquivo_aberto_no_qgis():
-    """Arquivo aberto no QGIS (bytes mudados) e com o .sap-conferido.json ao lado: sobe o arquivo de agora e finaliza."""
-    import hashlib
-    banco, pasta = _prepararCampo()
-    arquivo = os.path.join(pasta, 'atividade-77.gpkg')
-    # O SAP Operador mediu: abrir o GeoPackage no QGIS já muda os bytes, e
-    # ele grava a conferência ao lado.
-    with open(arquivo, 'ab') as f:
-        f.write(b'aberto no QGIS')
+def item7_finalizar_tipo4_arquivo_mudado_no_campo():
+    """Arquivo mudado no campo (o quadro Controle gravou na sap_campo, o SAP Operador deixou a conferência ao lado): sobe o arquivo de agora, não o SHA-256 do Preparar."""
+    arquivo = _prepararCampo(controle=False)
+    lado = _sapcampo().lerSha256(arquivo)
+    _preencherControle(arquivo)
     with open(arquivo + '.sap-conferido.json', 'w', encoding='utf-8') as f:
-        json.dump({'repo_id': 'atividade-77', 'sha256': 'do download'}, f)
-    with open(arquivo, 'rb') as f:
-        agora = hashlib.sha256(f.read()).hexdigest()
-    versionamento = banco.pacote()['dados']['atividade']['versionamento']
-    assert versionamento['sha256'] != agora, 'a preparação não mudou os bytes'
+        json.dump({'repo_id': 'atividade-77', 'sha256': lado}, f)
+    agora = _shaDoArquivo(arquivo)
+    assert lado != agora, 'o controle não mudou os bytes: o cenário não exercita nada'
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     subidas = chamadas('POST', '/api/versionamento/atividade/77/campo', desde)
     assert len(subidas) == 1 and subidas[0]['corpo']['sha256'] == agora, subidas
     assert [c['status'] for c in chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)] == [200], vistas
-    assert banco.pacote()['dados']['atividade']['versionamento']['enviado_sha256'] == agora
+    assert _registro(arquivo)['enviado_sha256'] == agora
     assert not any(m['tipo'] == 'critical' for m in vistas), vistas
-    return 'subiu o sha256 de agora ({0}...), não o do pacote'.format(agora[:12])
+    return 'subiu o sha256 de agora ({0}...), não o do Preparar ({1}...)'.format(agora[:12], lado[:12])
 
 
 def _gpkgComEdicaoSoNoWal(destino):
     # O estado de um GeoPackage que o QGIS editou e não consolidou: a edição
-    # está só no `-wal`. Copiado enquanto a conexão que editou está aberta (o
-    # fechamento faria o checkpoint).
+    # está só no `-wal`, e a `sap_campo` com o controle está no arquivo.
+    # Copiado enquanto a conexão que editou está aberta (o fechamento faria o
+    # checkpoint).
     import shutil
     import sqlite3
+    sapcampo = _sapcampo()
+    registro = sapcampo.ler(destino)
+    for resto in (destino, destino + '-wal', destino + '-shm'):
+        if os.path.exists(resto):
+            os.remove(resto)
     origem = os.path.join(tempfile.mkdtemp(prefix='fumaca_wal_'), 'origem.gpkg')
     conexao = sqlite3.connect(origem)
-    conexao.execute('PRAGMA journal_mode=WAL')
     conexao.execute('CREATE TABLE f_teste (dsg_id TEXT PRIMARY KEY, nome TEXT)')
     conexao.execute("INSERT INTO f_teste VALUES ('f-1', 'antes')")
     conexao.commit()
+    conexao.close()
+    sapcampo.criar(origem, registro['atividade_id'], registro['pacote'], registro['moldura'])
+    _preencherControle(origem)
+    conexao = sqlite3.connect(origem)
+    conexao.execute('PRAGMA journal_mode=WAL')
     conexao.execute('PRAGMA wal_checkpoint(TRUNCATE)')
     conexao.execute('PRAGMA wal_autocheckpoint=0')
     conexao.execute("UPDATE f_teste SET nome = 'editado em campo' WHERE dsg_id = 'f-1'")
@@ -983,16 +1086,14 @@ def _nomeNoArquivo(conteudo):
 
 @cenario
 def item7_finalizar_tipo4_consolida_o_wal():
-    """Edição só no -wal: o checkpoint TRUNCATE a leva para o arquivo ANTES de subir; sem ele, ela não chegaria."""
-    banco, pasta = _prepararCampo()
-    arquivo = os.path.join(pasta, 'atividade-77.gpkg')
-    os.remove(arquivo)
+    """Edição só no -wal: o checkpoint TRUNCATE a leva para o arquivo ANTES de ler a sap_campo e subir; sem ele, ela não chegaria."""
+    arquivo = _prepararCampo()
     _gpkgComEdicaoSoNoWal(arquivo)
     with open(arquivo, 'rb') as f:
         semGuarda = _nomeNoArquivo(f.read())
     assert semGuarda == 'antes', 'a preparação não deixou a edição só no -wal: {0}'.format(semGuarda)
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert chamadas('POST', '/api/versionamento/atividade/77/campo', desde), 'não subiu: {0}'.format(vistas)
     recebido = _nomeNoArquivo(ESTADO.ultimoBinario)
     assert recebido == 'editado em campo', 'a edição do -wal não chegou ao corpo enviado: {0}'.format(recebido)
@@ -1006,16 +1107,14 @@ def item7_finalizar_tipo4_consolida_o_wal():
 def item7_finalizar_tipo4_wal_em_uso_recusa():
     """Arquivo em uso (leitor aberto segura o -wal): recusa com mensagem clara e não sobe nem finaliza."""
     import sqlite3
-    banco, pasta = _prepararCampo()
-    arquivo = os.path.join(pasta, 'atividade-77.gpkg')
-    os.remove(arquivo)
+    arquivo = _prepararCampo()
     _gpkgComEdicaoSoNoWal(arquivo)
     leitor = sqlite3.connect(arquivo, isolation_level=None)
     try:
         leitor.execute('BEGIN')
         leitor.execute('SELECT count(*) FROM f_teste').fetchone()
         desde = len(ESTADO.chamadas)
-        vistas = _finalizarSAPLocal(banco, pasta)
+        vistas = _devolverCampo(arquivo)
     finally:
         leitor.execute('COMMIT')
         leitor.close()
@@ -1031,19 +1130,19 @@ def item7_finalizar_tipo4_recusas_do_campo():
     """field_diverged, field_tampered e campo_pendente: mensagem clara e nenhuma finalização calada."""
     vistos = []
     for recusa in ('field_diverged', 'field_tampered'):
-        banco, pasta = _prepararCampo()
+        arquivo = _prepararCampo()
         ESTADO.campoRecusa = recusa
         desde = len(ESTADO.chamadas)
-        vistas = _finalizarSAPLocal(banco, pasta)
+        vistas = _devolverCampo(arquivo)
         erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
         assert erros and recusa in erros[-1] and 'Nada mudou no servidor' in erros[-1], (recusa, vistas)
         assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), \
             '{0}: finalizou com o campo recusado'.format(recusa)
-        assert 'enviado_sha256' not in banco.pacote()['dados']['atividade']['versionamento'], recusa
+        assert _registro(arquivo)['enviado_sha256'] is None, recusa
         vistos.append(recusa)
-    banco, pasta = _prepararCampo()
+    arquivo = _prepararCampo()
     ESTADO.campoPendenteSempre = True
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
     assert erros and 'campo_pendente' in erros[-1], vistas
     assert not any(m['tipo'] == 'information' for m in vistas), vistas
@@ -1117,60 +1216,63 @@ def _abrirNoQgis(caminho, editar=False):
     return lidas
 
 
-def _devolverComConflito(banco, pasta):
-    # Primeira finalização: o arquivo volta ao servidor e o merge para num
+def _devolverComConflito(arquivo):
+    # Primeira devolução: o arquivo volta ao servidor e o merge para num
     # conflito, com a tela fechada. A atividade continua em modo local.
     from SAP_Gerente.modules.versionamento import painel
     ESTADO.conflitosFinalizar = 1
     desde = len(ESTADO.chamadas)
     with mock.patch.object(painel.ConflictDialog, 'exec',
                            lambda d: QtWidgets.QDialog.DialogCode.Rejected):
-        vistas = _finalizarSAPLocal(banco, pasta)
+        vistas = _devolverCampo(arquivo)
     assert [c['status'] for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde)] == [200], vistas
     assert [c['status'] for c in chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)] == [409], vistas
-    return banco.pacote()['dados']['atividade']['versionamento']
+    return _registro(arquivo)
 
 
 def _campoReal():
-    banco, pasta = _prepararCampo()
-    arquivo = os.path.join(pasta, 'atividade-77.gpkg')
+    # O arquivo preparado trocado por um repositório que o QGIS abre pelo
+    # `ogr` (3 versões capturadas), com a MESMA `sap_campo` e o controle.
+    sapcampo = _sapcampo()
+    arquivo = _prepararCampo(controle=False)
+    registro = sapcampo.ler(arquivo)
     os.remove(arquivo)
     _repositorioDeCampo(arquivo)
-    return banco, pasta, arquivo
+    sapcampo.criar(arquivo, registro['atividade_id'], registro['pacote'], registro['moldura'])
+    _preencherControle(arquivo)
+    return arquivo
 
 
 @cenario
 def item7_finalizar_tipo4_devolvido_e_reaberto_no_qgis():
-    """Devolvido, reaberto no QGIS (bytes mudados, nenhuma edição) e finalizado de novo: compara a identidade do repositório, não sobe de novo e finaliza."""
-    import hashlib
-    banco, pasta, arquivo = _campoReal()
-    versionamento = _devolverComConflito(banco, pasta)
+    """Devolvido, reaberto no QGIS (nenhuma edição) e devolvido de novo: compara a identidade do repositório, não sobe de novo e finaliza."""
+    arquivo = _campoReal()
+    registro = _devolverComConflito(arquivo)
     lidas = _abrirNoQgis(arquivo)
     assert lidas == ['de campo, editado', 'do servidor'], lidas
-    with open(arquivo, 'rb') as f:
-        agora = hashlib.sha256(f.read()).hexdigest()
-    assert agora != versionamento['enviado_sha256'], 'reabrir no QGIS não mudou os bytes: o cenário não exercita nada'
+    agora = _shaDoArquivo(arquivo)
+    assert agora != registro['enviado_sha256'], 'os bytes não mudaram: o cenário não exercita a identidade'
     assert _versoesCapturadas(arquivo) == 3, 'reabrir capturou versão nova'
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert not chamadas('POST', '/api/versionamento/atividade/77/campo', desde), 'subiu de novo o arquivo já devolvido'
     assert [c['status'] for c in chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)] == [200], vistas
     assert not any(m['tipo'] == 'critical' for m in vistas), vistas
-    assert versionamento.get('enviado_repo_id') == 'atividade-77' and versionamento.get('enviado_seq') == 3, \
-        'a devolução não marcou a identidade e as versões do arquivo: {0}'.format(versionamento)
+    assert registro.get('enviado_repo_id') == 'atividade-77' and registro.get('enviado_seq') == 3, \
+        'a devolução não marcou a identidade e as versões do arquivo: {0}'.format(registro)
     return 'bytes mudaram ({0}... -> {1}...), identidade igual, finalizado sem subir de novo'.format(
-        versionamento['enviado_sha256'][:10], agora[:10])
+        registro['enviado_sha256'][:10], agora[:10])
 
 
 @cenario
 def item7_finalizar_tipo4_edicao_depois_da_devolucao_recusa():
     """Devolvido e editado depois no QGIS: a edição nova não some calada; recusa com o motivo, sem subir nem finalizar."""
-    banco, pasta, arquivo = _campoReal()
-    _devolverComConflito(banco, pasta)
+    arquivo = _campoReal()
+    _devolverComConflito(arquivo)
     _abrirNoQgis(arquivo, editar=True)
     assert _versoesCapturadas(arquivo) == 4, 'a edição no QGIS não foi capturada'
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'finalizou com edição perdida'
     assert not chamadas('POST', '/api/versionamento/atividade/77/campo', desde), 'tentou subir o arquivo editado'
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
@@ -1180,19 +1282,22 @@ def item7_finalizar_tipo4_edicao_depois_da_devolucao_recusa():
 
 @cenario
 def item7_finalizar_tipo4_marca_perdida_e_edicao_nova_recusa():
-    """Devolução aceita e a marca não gravada (banco local caiu); depois, edição nova no QGIS: sem a marca, confere com o clone no servidor e recusa, sem finalizar."""
-    banco, pasta, arquivo = _campoReal()
-    banco.falharGravacao = True
+    """Devolução aceita e a marca não gravada na sap_campo; depois, edição nova no QGIS: sem a marca, confere com o clone no servidor e recusa, sem finalizar."""
+    sapcampo = _sapcampo()
+    arquivo = _campoReal()
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    with mock.patch.object(sapcampo, 'gravarEnvio', side_effect=sapcampo.SapCampoError('o disco encheu (falso)')):
+        vistas = _devolverCampo(arquivo)
     assert [c['status'] for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde)] == [200], vistas
     assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), vistas
-    assert 'enviado_sha256' not in banco.pacote()['dados']['atividade']['versionamento'], 'a marca foi gravada'
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'a marca da devolução não foi gravada' in erros[-1], vistas
+    assert _registro(arquivo)['enviado_sha256'] is None, 'a marca foi gravada'
     assert ESTADO.geracaoClone.get(77) == 3, ESTADO.geracaoClone
     _abrirNoQgis(arquivo, editar=True)
     assert _versoesCapturadas(arquivo) == 4, 'a edição no QGIS não foi capturada'
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'finalizou com a edição nova perdida'
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
     assert erros and 'marca da devolução não foi gravada' in erros[-1] and '1 versão(ões) capturada(s) que o clone no servidor não tem' in erros[-1], vistas
@@ -1201,17 +1306,18 @@ def item7_finalizar_tipo4_marca_perdida_e_edicao_nova_recusa():
 
 @cenario
 def item7_finalizar_tipo4_servidor_sem_todas_as_versoes():
-    """A resposta da devolução diz menos versões capturadas que o arquivo tem: para sem finalizar, agora e na próxima tentativa."""
-    banco, pasta, arquivo = _campoReal()
+    """A resposta da devolução diz menos versões capturadas que o arquivo tem: para sem finalizar, agora e na próxima tentativa (enviado_divergente na sap_campo)."""
+    arquivo = _campoReal()
     ESTADO.pendentesServidor = 1
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert [c['status'] for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde)] == [200], vistas
     assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'finalizou com versão de campo a menos'
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
     assert erros and 'servidor tem 1 versão(ões)' in erros[-1] and 'o arquivo tem 2' in erros[-1], vistas
+    assert _registro(arquivo)['enviado_divergente'] in erros[-1], _registro(arquivo)['enviado_divergente']
     desde = len(ESTADO.chamadas)
-    vistas = _finalizarSAPLocal(banco, pasta)
+    vistas = _devolverCampo(arquivo)
     assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'a segunda tentativa finalizou'
     assert not chamadas('POST', '/api/versionamento/atividade/77/campo', desde), 'a segunda tentativa subiu de novo'
     segunda = [m['texto'] for m in vistas if m['tipo'] == 'critical']
@@ -1354,28 +1460,500 @@ def _maquinaDeEstado(nome, campo, valor):
 
 
 @cenario
-def item8_pausar_mostra_revogacao_que_falhou():
-    """Pausar: mostra a mensagem do servidor e a revogação ok:false, como erro."""
-    vistas = _maquinaDeEstado('Pausar Atividades em Execução', 'activityIdLe', '5')
+def item8_reiniciar_mostra_descarte_do_clone_que_falhou():
+    """Reiniciar: o servidor (desde a 3.38.0) devolve `dados.versionamento {ok: false, falhas, providencia}` quando o clone da atividade encerrada não foi descartado no serviço; a tela mostra a mensagem do servidor, a falha com a atividade e o repositório e a providência, COMO ERRO. Reprova a 2.5.0 sem esta correção, que só lia `dados.revogacao` (o servidor parou de mandar) e dizia sucesso calado."""
+    vistas = _maquinaDeEstado('Reiniciar Atividades em Execução ou Pausadas', 'activityIdLe', '5')
     texto = '\n'.join(m['texto'] for m in vistas)
-    assert 'Atividade pausada com sucesso' in texto, vistas
-    assert 'FALHOU' in texto and 'O banco de produção não respondeu' in texto, vistas
-    assert 'continua aberto' in texto, vistas
-    assert any(m['tipo'] == 'critical' for m in vistas), 'a falha da revogação não saiu como erro'
+    assert 'Atividade reiniciada com sucesso' in texto, vistas
+    assert 'FALHOU' in texto and 'O serviço de versionamento não respondeu' in texto, vistas
+    assert 'repositório 31' in texto and 'continuam vivos' in texto, vistas
+    assert any(m['tipo'] == 'critical' for m in vistas), 'a falha do descarte não saiu como erro'
     assert 'Executado com sucesso!' not in texto, vistas
     return texto.replace('\n', ' | ')
 
 
 @cenario
-def item8_reiniciar_e_voltar_mostram_a_mensagem_do_servidor():
-    """Reiniciar e Retornar: a mensagem é a do servidor (e a revogação ok:true quando vem)."""
-    vistas = _maquinaDeEstado('Reiniciar Atividades em Execução ou Pausadas', 'activityIdLe', '5')
+def item8_pausar_e_voltar_mostram_a_mensagem_do_servidor():
+    """Pausar (`dados` nulo, o clone passa para a pausada) e Retornar (`versionamento.ok: true`, dois clones descartados): a mensagem é a do servidor, como aviso, e a volta diz quantos clones descartou. Reprova a leitura da `revogacao`, que não diria nada do descarte."""
+    vistas = _maquinaDeEstado('Pausar Atividades em Execução', 'activityIdLe', '5')
     texto = '\n'.join(m['texto'] for m in vistas)
-    assert 'Atividade reiniciada com sucesso' in texto, vistas
+    assert 'Atividade pausada com sucesso' in texto, vistas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
     vistas = _maquinaDeEstado('Retornar Atividades para Etapa Anterior', 'activityIdLe', '6')
     texto2 = '\n'.join(m['texto'] for m in vistas)
-    assert 'voltou para a etapa anterior' in texto2 and 'revogado em 2' in texto2, vistas
+    assert 'voltou para a etapa anterior' in texto2 and 'descartado em 2' in texto2, vistas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
     return (texto + ' | ' + texto2).replace('\n', ' | ')
+
+
+def _semCursorDeEspera():
+    while QtWidgets.QApplication.overrideCursor() is not None:
+        QtWidgets.QApplication.restoreOverrideCursor()
+
+
+@cenario
+def item1_alteracoes_e_problemas_abrem_so_para_ver():
+    """"Alterações de Fluxo" e "Problemas Reportados" abrem a atividade no SAP Operador SÓ PARA VER, com a sessão do Gerente (`openSapActivity`), e o cursor de espera volta sempre, inclusive quando o Operador não está instalado (aí sai uma caixa de erro, sem exceção). Reprova a 2.5.0 sem esta correção: `startSapFP` sem sessão levanta exceção e o cursor fica preso."""
+    vistos = []
+    for nome in ('Alterações de Fluxo', 'Problemas Reportados'):
+        w = abrir(nome)
+        novo = _OperadorNovo()
+        _semCursorDeEspera()
+        with mock.patch.dict(qgis.utils.plugins, {'SAP_Operador': novo}):
+            try:
+                w.openActivity(77)
+            except Exception as e:
+                raise AssertionError('{0}: abrir a atividade levantou {1}: {2}'.format(nome, type(e).__name__, e))
+        assert QtWidgets.QApplication.overrideCursor() is None, '{0}: o cursor de espera ficou preso'.format(nome)
+        assert len(novo.chamadas) == 1, '{0}: o Operador não recebeu a atividade: {1}'.format(nome, novo.chamadas)
+        dados, sessao = novo.chamadas[0]
+        assert isinstance(sessao, dict) and sessao.get('somente_leitura') is True, sessao
+        assert callable(sessao.get('token')), 'token não é função: {0!r}'.format(sessao)
+        assert dados['dados']['atividade']['id'] == 77, dados
+        inicio = len(MENSAGENS)
+        semOperador = {k: v for k, v in qgis.utils.plugins.items() if k != 'SAP_Operador'}
+        with mock.patch.dict(qgis.utils.plugins, semOperador, clear=True):
+            try:
+                w.openActivity(77)
+            except Exception as e:
+                raise AssertionError('{0}: sem o Operador levantou {1}: {2}'.format(nome, type(e).__name__, e))
+        assert QtWidgets.QApplication.overrideCursor() is None, '{0}: cursor preso sem o Operador'.format(nome)
+        assert any('SAP Operador' in t for t in textos('critical', inicio)), textos(None, inicio)
+        w.close()
+        vistos.append(nome)
+    return 'só para ver e cursor livre em {0}'.format(vistos)
+
+
+def _chavesDeExtracao():
+    """Cada `getValuesFromLayer('<função>', '<campo>')` escrito nos widgets."""
+    import re as _re
+    achadas = []
+    pasta = os.path.join(PLUGIN, 'widgets')
+    for arquivo in sorted(os.listdir(pasta)):
+        if not arquivo.endswith('.py'):
+            continue
+        with open(os.path.join(pasta, arquivo), encoding='utf-8') as f:
+            for m in _re.finditer(r"getValuesFromLayer\(\s*'(\w+)'\s*,\s*'(\w+)'", f.read()):
+                achadas.append((arquivo, m.group(1), m.group(2)))
+    return achadas
+
+
+@cenario
+def item2_redefinir_propriedades_ut_extrai_da_camada():
+    """"Redefinir Propriedades da Unidade de Trabalho": o botão de extrair lê os IDs da camada pela chave certa (`resetEstimatedTimeAndDifficulty`), toda chave de extração escrita nos widgets existe no `functionsSettings`, e uma chave sem configuração vira caixa de erro, não KeyError. Reprova a 2.5.0 sem esta correção, que pedia `resetEstimatedTimeAndDifficultys` e estourava KeyError antes do try."""
+    from SAP_Gerente.factories.functionsSettingsSingleton import FunctionsSettingsSingleton
+    configuracao = FunctionsSettingsSingleton.getInstance()
+    faltam = []
+    for arquivo, funcao, campo in _chavesDeExtracao():
+        try:
+            configuracao.getSettings(funcao, campo)
+        except KeyError:
+            faltam.append('{0}: {1}/{2}'.format(arquivo, funcao, campo))
+    assert not faltam, 'chave de extração sem configuração: {0}'.format(faltam)
+    w = abrir('Redefinir Propriedades da Unidade de Trabalho')
+    pedidos = []
+
+    def valores(camada, campo, todos, escolher):
+        pedidos.append(camada)
+        return [11, 12] if camada == 'subfase_' else []
+    with mock.patch.object(qgisCtrl, 'getFieldValuesFromLayer', side_effect=valores):
+        try:
+            w.on_extractFieldBtn_clicked()
+        except Exception as e:
+            raise AssertionError('extrair levantou {0}: {1}'.format(type(e).__name__, e))
+    assert w.workspacesIdLe.text() == '11,12', 'IDs extraídos: {0!r} (camadas pedidas {1})'.format(
+        w.workspacesIdLe.text(), pedidos)
+    w.close()
+    inicio = len(MENSAGENS)
+    try:
+        saida = controller.getValuesFromLayer('funcaoQueNaoExiste', 'activity')
+    except Exception as e:
+        raise AssertionError('chave desconhecida levantou {0}: {1}'.format(type(e).__name__, e))
+    assert saida == '', saida
+    assert any('funcaoQueNaoExiste' in t for t in textos('critical', inicio)), textos(None, inicio)
+    return '{0} chaves de extração conferidas; extraiu {1}'.format(len(_chavesDeExtracao()), w.workspacesIdLe.text())
+
+
+def _camadaMemoria(nome, epsg, geometrias, soLeitura=False):
+    from qgis.core import QgsFeature, QgsGeometry, QgsVectorLayer
+    camada = QgsVectorLayer('Polygon?crs=EPSG:{0}&field=nome:string'.format(epsg), nome, 'memory')
+    feicoes = []
+    for rotulo, wkt in geometrias:
+        f = QgsFeature(camada.fields())
+        f.setAttributes([rotulo])
+        f.setGeometry(QgsGeometry.fromWkt(wkt))
+        feicoes.append(f)
+    camada.dataProvider().addFeatures(feicoes)
+    camada.setReadOnly(soLeitura)
+    QgsProject.instance().addMapLayer(camada)
+    return camada
+
+
+def _emSrc(wkt, de, para):
+    from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry
+    g = QgsGeometry.fromWkt(wkt)
+    g.transform(QgsCoordinateTransform(QgsCoordinateReferenceSystem(de), QgsCoordinateReferenceSystem(para),
+                                       QgsProject.instance()))
+    return g.asWkt()
+
+
+def _naTela(pontos, de, para):
+    from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY
+    t = QgsCoordinateTransform(QgsCoordinateReferenceSystem(de), QgsCoordinateReferenceSystem(para),
+                               QgsProject.instance())
+    saida = []
+    for x, y in pontos:
+        p = t.transform(QgsPointXY(x, y))
+        saida.append((p.x(), p.y()))
+    return saida
+
+
+def _desenharArea(ferramenta, cantos):
+    from qgis.core import QgsPointXY
+    ferramenta.start()
+    for x, y in cantos:
+        ferramenta.mouseClick(QgsPointXY(x, y), QtCore.Qt.MouseButton.LeftButton)
+    ferramenta.mouseClick(QgsPointXY(*cantos[0]), QtCore.Qt.MouseButton.RightButton)
+    APP.processEvents()
+
+
+def _nomes(camada):
+    return sorted(f['nome'] for f in camada.getFeatures())
+
+
+@cenario
+def item3_remover_feicoes_so_em_camada_editavel_e_na_area():
+    """"Remover Feições em Área": a área desenhada na tela (EPSG:3857) vai ao SRC de cada camada; só camada vetorial visível que o provedor deixa editar entra (a marcada só leitura fica intacta e fora de edição); a camada sem feição na área nem entra em edição; o pedido de feições vai pelo retângulo da área no SRC da camada; e o corte (clip) muda só a feição que toca a área. Reprova a 2.5.0 sem esta correção: ela comparava a área da tela com a geometria no SRC da camada (não apagava a feição da camada em EPSG:31982), punha toda camada visível em edição e lia a camada inteira."""
+    from qgis.core import QgsCoordinateReferenceSystem, QgsRectangle
+    from SAP_Gerente.modules.qgis.mapTools.removeByIntersect import RemoveByIntersect
+    from SAP_Gerente.modules.qgis.mapTools.removeByClip import RemoveByClip
+    _limparProjeto()
+    canvas = qgis.utils.iface.mapCanvas()
+    canvas.setDestinationCrs(QgsCoordinateReferenceSystem('EPSG:3857'))
+    # A área desenhada vai de -51 a -49 de longitude e de -16 a -14 de
+    # latitude; `dentro` está toda nela, `meio` atravessa a borda leste (-49) e
+    # `longe` fica fora.
+    dentro = 'POLYGON((-50.2 -15.2,-49.8 -15.2,-49.8 -14.8,-50.2 -14.8,-50.2 -15.2))'
+    meio = 'POLYGON((-49.5 -15.2,-48.5 -15.2,-48.5 -14.8,-49.5 -14.8,-49.5 -15.2))'
+    longe = 'POLYGON((10 10,11 10,11 11,10 11,10 10))'
+    a4326 = _camadaMemoria('editavel_4326', 4326, [('dentro', dentro), ('meio', meio), ('longe', longe)])
+    a31982 = _camadaMemoria('editavel_31982', 31982, [('dentro', _emSrc(dentro, 'EPSG:4326', 'EPSG:31982'))])
+    soLeitura = _camadaMemoria('so_leitura', 4326, [('dentro', dentro)], soLeitura=True)
+    semNada = _camadaMemoria('sem_nada_na_area', 4326, [('longe', longe)])
+    cantos = _naTela([(-51, -16), (-49, -16), (-49, -14), (-51, -14)], 'EPSG:4326', 'EPSG:3857')
+    pedidos = []
+    original = a31982.getFeatures
+
+    def espiao(*args):
+        pedidos.append(QgsFeatureRequest(args[0]) if args and isinstance(args[0], QgsFeatureRequest) else None)
+        return original(*args)
+    a31982.getFeatures = espiao
+    try:
+        _desenharArea(RemoveByIntersect(), cantos)
+        assert _nomes(a4326) == ['longe'], 'EPSG:4326: {0}'.format(_nomes(a4326))
+        assert _nomes(a31982) == [], 'EPSG:31982 (área levada ao SRC da camada): {0}'.format(_nomes(a31982))
+        assert _nomes(soLeitura) == ['dentro'] and not soLeitura.isEditable(), 'a camada só leitura foi tocada'
+        assert not semNada.isEditable(), 'a camada sem feição na área entrou em edição'
+        filtrados = [p for p in pedidos if p is not None and not p.filterRect().isNull()]
+        assert filtrados, 'o pedido de feições não foi pelo retângulo: {0}'.format(pedidos)
+        retangulo = filtrados[0].filterRect()
+        assert retangulo.xMinimum() > 100000 and retangulo.yMinimum() > 1000000, \
+            'o retângulo não está no SRC da camada (EPSG:31982): {0}'.format(retangulo.toString())
+        for camada in (a4326, a31982):
+            camada.rollBack()
+        assert _nomes(a4326) == ['dentro', 'longe', 'meio'], _nomes(a4326)
+        # O corte: só as feições que tocam a área mudam; a que atravessa a
+        # borda fica só com a parte de fora (a leste de -49).
+        _desenharArea(RemoveByClip(), cantos)
+        ids = {f['nome']: f.id() for f in a4326.getFeatures()}
+        mudadas = set(a4326.editBuffer().changedGeometries()) if a4326.editBuffer() else set()
+        assert mudadas == {ids['dentro'], ids['meio']}, 'o corte mudou {0}, as feições na área são {1}'.format(
+            sorted(mudadas), [ids['dentro'], ids['meio']])
+        resto = a4326.getFeature(ids['meio']).geometry().boundingBox()
+        assert abs(resto.xMinimum() - (-49)) < 1e-6 and abs(resto.xMaximum() - (-48.5)) < 1e-6, \
+            'o que sobrou da feição na borda: {0}'.format(resto.toString())
+        assert not soLeitura.isEditable() and not semNada.isEditable()
+    finally:
+        for camada in (a4326, a31982, soLeitura, semNada):
+            if camada.isEditable():
+                camada.rollBack()
+        _limparProjeto()
+    return 'intersecção e corte só nas editáveis, área no SRC de cada camada, pedido por retângulo'
+
+
+@cenario
+def item4_acompanhar_mostra_sessao_integracao_e_filtra_pendencia():
+    """"Acompanhar Versionamento" mostra a sessão de conflito aberta (`sessao_id` do repositório) e, na linha do lote, a integração dele na base (`GET /versionamento/integracoes_base`, a mais nova: em conflito, com a sessão); "Só com pendência" esconde a linha sem pendência, e o descarte age na linha visível. Reprova a 2.5.0 sem esta correção, que não tinha as colunas, não lia a trilha do portão nem tinha o filtro."""
+    cenario_falso(repositoriosComPendencia=True)
+    try:
+        desde = len(ESTADO.chamadas)
+        w = abrir('Acompanhar Versionamento')
+        assert chamadas('GET', '/api/versionamento/integracoes_base', desde), 'não leu a integração do lote na base'
+        cabecalhos = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())]
+        assert 'Sessão de conflito' in cabecalhos and 'Integração na base' in cabecalhos, cabecalhos
+        colSessao, colIntegracao = cabecalhos.index('Sessão de conflito'), cabecalhos.index('Integração na base')
+        linhas = {w.tabela.item(i, 2).text(): (w.tabela.item(i, colSessao).text(), w.tabela.item(i, colIntegracao).text())
+                  for i in range(w.tabela.rowCount())}
+        assert linhas['bloco-20'][0] == 'sessao-bloco-1', linhas
+        assert 'conflito' in linhas['lote-10'][1] and 'sessao-int-2' in linhas['lote-10'][1], linhas
+        assert set(linhas) == {'lote-10', 'bloco-20', 'atividade-90'}, linhas
+        w.pendenciaCkb.setChecked(True)
+        APP.processEvents()
+        visiveis = sorted(w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount()))
+        assert visiveis == ['bloco-20', 'lote-10'], 'com o filtro: {0}'.format(visiveis)
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('bloco-20'))
+        desde = len(ESTADO.chamadas)
+        w.descartar()
+        descartes = chamadas('POST', '/api/versionamento/repositorio/', desde)
+        assert descartes and descartes[-1]['caminho'] == '/api/versionamento/repositorio/2/descartar', descartes
+        w.close()
+    finally:
+        cenario_falso(repositoriosComPendencia=False)
+    return 'sessão {0}; integração "{1}"; filtro {2}'.format(linhas['bloco-20'][0], linhas['lote-10'][1], visiveis)
+
+
+@cenario
+def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
+    """"Criar Banco de Edição" (grupo das bases versionadas), contra as formas do servidor 3.56.0: lista os MI do lote (sem repetir a folha de duas versões); oferece só o SRID que o servidor aceita (EPSG:31965 a 31985) e o sugere pelo fuso do INOM (22S: EPSG:31982), exigindo a escolha quando as folhas caem em dois fusos (22S e 23S); recusa o nome fora do padrão do banco; oferece a base de extração (as bases versionadas de `GET /producao/dado_producao`, mais "Automática"), e o lote com duas bases mostra a recusa 400 do servidor até a escolha, que vai em `dado_producao_id_extracao`; acompanha `GET /banco_edicao/job/:id` (id UUID) com o progresso PERCENTUAL até 100%, mostra as contagens por classe e, quando a origem termina `com_perda`, avisa como erro com o relatório por classe. Reprova a 2.5.0 sem esta função (a ação não existe no painel) e a primeira versão dela (SRID 6210 e 5396 no combo, sem a base de extração, `feito` lido como contagem e a perda calada)."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.3
+    cenario_falso(loteDuasBases=True, segundaBase=True, criacoesBancoEdicao=0, leiturasBancoEdicao={})
+    try:
+        w = abrir('Criar Banco de Edição')
+        srids = [w.sridCb.itemData(i) for i in range(1, w.sridCb.count())]
+        assert srids and all(31965 <= s <= 31985 for s in srids), 'SRID fora da faixa do servidor: {0}'.format(srids)
+        extracao = [w.extracaoCb.itemData(i) for i in range(w.extracaoCb.count())]
+        assert extracao == [None, 4, 6], 'bases de extração oferecidas: {0}'.format(extracao)
+        w.lotesCb.setCurrentIndex(w.lotesCb.findData(10))
+        APP.processEvents()
+        mis = [w.misLw.item(i).data(QtCore.Qt.ItemDataRole.UserRole) for i in range(w.misLw.count())]
+        assert mis == ['2965-2-NE', '2965-2-NO', '2966-1-NO'], 'MI do lote: {0}'.format(mis)
+        # Todos os MI: dois fusos, o SRID fica por escolher e o pedido é recusado.
+        assert w.sridCb.itemData(w.sridCb.currentIndex()) is None, 'escolheu SRID com folhas em dois fusos'
+        assert '22S' in w.sugestaoLb.text() and '23S' in w.sugestaoLb.text(), w.sugestaoLb.text()
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.okBtn.click()
+        assert not chamadas('POST', '/api/versionamento/banco_edicao', desde), 'pediu o banco sem SRID'
+        assert textos('critical', inicio), 'a falta do SRID não foi avisada'
+        # Só as duas folhas do 22S: o SRID sugerido é o 31982.
+        w.todosCkb.setChecked(False)
+        for i in range(w.misLw.count()):
+            if w.misLw.item(i).data(QtCore.Qt.ItemDataRole.UserRole).startswith('2965'):
+                w.misLw.item(i).setCheckState(QtCore.Qt.CheckState.Checked)
+        APP.processEvents()
+        assert w.sridCb.itemData(w.sridCb.currentIndex()) == 31982, 'SRID sugerido: {0!r} ({1})'.format(
+            w.sridCb.itemData(w.sridCb.currentIndex()), w.sugestaoLb.text())
+        w.modeloCb.setCurrentIndex(w.modeloCb.findData('edgv_topo_20'))
+        # Nome fora do padrão do banco: recusado antes do servidor.
+        w.nomeLe.setText('Edição Lote 10')
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.okBtn.click()
+        assert not chamadas('POST', '/api/versionamento/banco_edicao', desde), 'pediu o banco com nome fora do padrão'
+        assert textos('critical', inicio), 'o nome fora do padrão não foi avisado'
+        w.nomeLe.setText('')
+        # "Automática" com o lote de duas bases: o 400 do servidor aparece.
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.okBtn.click()
+        recusado = chamadas('POST', '/api/versionamento/banco_edicao', desde)
+        assert recusado and 'dado_producao_id_extracao' not in recusado[-1]['corpo'], recusado
+        assert any('dado_producao_id_extracao' in t for t in textos('critical', inicio)), textos(None, inicio)
+        assert not chamadas('GET', '/api/versionamento/banco_edicao/job/', desde), 'acompanhou tarefa recusada'
+        # A base 4 escolhida: o pedido vai e a tarefa é acompanhada até 100%.
+        w.extracaoCb.setCurrentIndex(w.extracaoCb.findData(4))
+        desde = len(ESTADO.chamadas)
+        w.okBtn.click()
+        posts = chamadas('POST', '/api/versionamento/banco_edicao', desde)
+        assert posts, 'não pediu o banco de edição'
+        assert posts[-1]['corpo'] == {'lote_id': 10, 'mi': ['2965-2-NE', '2965-2-NO'], 'srid': 31982,
+                                      'modelo': 'edgv_topo_20', 'dado_producao_id_extracao': 4}, posts[-1]['corpo']
+        assert esperar(lambda: 'succeeded' in w.statusLb.text(), 20), 'a tarefa não terminou: {0!r}'.format(
+            w.statusLb.text())
+        assert '(100%)' in w.statusLb.text(), 'o progresso não saiu percentual: {0!r}'.format(w.statusLb.text())
+        leituras = chamadas('GET', '/api/versionamento/banco_edicao/job/' + servidor_falso.JOB_BANCO_1, desde)
+        assert len(leituras) >= 3, 'leu a tarefa {0} vezes'.format(len(leituras))
+        contagens = [[w.contagensTb.item(i, c).text() for c in range(4)] for i in range(w.contagensTb.rowCount())]
+        assert ['elemnat_curva_nivel_l', 'elemnat_curva_nivel_l', '900', '900'] in contagens, contagens
+        assert ['cobter_area_construida_a', 'cobter_area_construida_a', '120', '118'] in contagens, contagens
+        # Todos os MI do lote com o SRID escolhido à mão (`mi` nulo); a origem
+        # termina com perda, e o aviso traz o relatório por classe.
+        w.todosCkb.setChecked(True)
+        w.sridCb.setCurrentIndex(w.sridCb.findData(31983))
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.okBtn.click()
+        corpo = chamadas('POST', '/api/versionamento/banco_edicao', desde)[-1]['corpo']
+        assert corpo['mi'] is None and corpo['srid'] == 31983, corpo
+        assert esperar(lambda: any('COM PERDA' in t for t in textos('critical', inicio)), 20), \
+            'a perda não foi avisada: {0}'.format(textos(None, inicio))
+        aviso = [t for t in textos('critical', inicio) if 'COM PERDA' in t][-1]
+        assert 'infra_obstaculo_vertical_p: 12' in aviso and 'Aceitar perda' in aviso, aviso
+        w.close()
+    finally:
+        cenario_falso(loteDuasBases=False, segundaBase=False)
+    return 'corpo {0}; {1} classes contadas; perda avisada'.format(posts[-1]['corpo'], len(contagens))
+
+
+@cenario
+def item6_importar_banco_como_base_e_excluir_origem():
+    """"Importar Banco como Base", contra as formas do servidor 3.56.0: lista as origens (`GET /versionamento/origens_importacao`) sem a removida, com o estado, a perda e as bases; a origem `com_perda` mostra o relatório por classe (lido da tarefa dela), não se importa (o botão fica desligado e o pedido direto é recusado sem ir ao servidor) e se libera por "Aceitar perda", com motivo obrigatório (`POST /origens_importacao/:id/aceitar_perda {motivo}`); a pronta se importa por `POST /versionamento/base {origem_importacao_id, nome}`, com a tarefa `import` acompanhada e a base nova aberta em "Bases versionadas"; a origem sem base se exclui por `DELETE /origens_importacao/:id`. Reprova a 2.5.0 sem esta função (a ação não existe no painel) e a primeira versão dela (sem estado de perda, sem relatório e sem "Aceitar perda")."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.3
+    textoAntes = RESPOSTA_INPUT['texto']
+    try:
+        w = abrir('Importar Banco como Base')
+        cabecalhos = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())]
+        colEstado, colPerda = cabecalhos.index('Estado'), cabecalhos.index('Perda')
+
+        def linhas():
+            return [(w.tabela.item(i, 0).text(), w.tabela.item(i, colEstado).text(), w.tabela.item(i, colPerda).text())
+                    for i in range(w.tabela.rowCount())]
+        assert linhas() == [('9', 'com_perda', 'pendente'), ('8', 'pronta', ''), ('7', 'pronta', '')], linhas()
+        # A origem com perda: relatório por classe, sem importação.
+        desde = len(ESTADO.chamadas)
+        w.tabela.selectRow(0)
+        APP.processEvents()
+        assert chamadas('GET', '/api/versionamento/banco_edicao/job/' + servidor_falso.JOB_ORIGEM_9, desde), \
+            'não leu o relatório da tarefa da origem'
+        relatorio = w.perdaTe.toPlainText()
+        assert 'infra_obstaculo_vertical_p: 12' in relatorio and 'cobter_massa_dagua_a: 3' in relatorio, relatorio
+        assert not w.importarBtn.isEnabled() and w.aceitarPerdaBtn.isEnabled(), 'botões da origem com perda'
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.importar()
+        assert not chamadas('POST', '/api/versionamento/base', desde), 'pediu a base de origem com perda'
+        assert any('aceite a perda' in t for t in textos('critical', inicio)), textos(None, inicio)
+        # Aceitar a perda: o motivo é obrigatório.
+        RESPOSTA_INPUT['texto'] = '  '
+        inicio = len(MENSAGENS)
+        w.aceitarPerdaBtn.click()
+        assert not chamadas('POST', '/api/versionamento/origens_importacao/', desde), 'aceitou sem motivo'
+        assert textos('critical', inicio), 'a falta do motivo não foi avisada'
+        RESPOSTA_INPUT['texto'] = textoAntes
+        w.aceitarPerdaBtn.click()
+        aceites = chamadas('POST', '/api/versionamento/origens_importacao/', desde)
+        assert aceites and aceites[-1]['caminho'] == '/api/versionamento/origens_importacao/9/aceitar_perda', aceites
+        assert aceites[-1]['corpo'] == {'motivo': textoAntes}, aceites[-1]['corpo']
+        assert linhas()[0] == ('9', 'pronta', 'aceita'), 'a lista não foi relida: {0}'.format(linhas())
+        # A origem 7, pronta: importada.
+        w.tabela.selectRow(2)
+        APP.processEvents()
+        assert w.importarBtn.isEnabled() and not w.aceitarPerdaBtn.isEnabled(), 'botões da origem pronta'
+        assert w.nomeLe.text() == 'edicao_lote_10_31982', 'nome sugerido: {0!r}'.format(w.nomeLe.text())
+        w.nomeLe.setText('Base de edição do lote 10')
+        desde = len(ESTADO.chamadas)
+        w.importarBtn.click()
+        posts = chamadas('POST', '/api/versionamento/base', desde)
+        assert posts and posts[-1]['corpo'] == {'origem_importacao_id': 7, 'nome': 'Base de edição do lote 10'}, posts
+        assert esperar(lambda: w.baseDlg is not None, 20), 'a base nova não foi mostrada: {0!r}'.format(
+            w.statusLb.text())
+        assert chamadas('GET', '/api/versionamento/servico/jobs/job-import-7', desde), 'não acompanhou a importação'
+        assert chamadas('GET', '/api/versionamento/repositorios', desde), 'não leu a lista onde o dado tipo 4 nasce'
+        bases = [w.baseDlg.getRowData(i) for i in range(w.baseDlg.tableWidget.rowCount())]
+        assert 40 in [b['id'] for b in bases], 'a base 40 não está em "Bases versionadas": {0}'.format(bases)
+        selecionadas = w.baseDlg.tableWidget.selectionModel().selectedRows()
+        assert selecionadas and w.baseDlg.getRowData(selecionadas[0].row())['id'] == 40, 'a base nova não ficou selecionada'
+        w.baseDlg.close()
+        # Excluir a origem sem base: ela some da lista (fica 'removida').
+        w.tabela.selectRow([l[0] for l in linhas()].index('8'))
+        desde = len(ESTADO.chamadas)
+        w.excluirBtn.click()
+        apagadas = chamadas('DELETE', '/api/versionamento/origens_importacao/', desde)
+        assert apagadas and apagadas[-1]['caminho'] == '/api/versionamento/origens_importacao/8', apagadas
+        assert [l[0] for l in linhas()] == ['9', '7'], 'a lista não foi relida: {0}'.format(linhas())
+        w.close()
+    finally:
+        RESPOSTA_INPUT['texto'] = textoAntes
+        cenario_falso(baseImportada=False, origens=[dict(o) for o in servidor_falso.ORIGENS_IMPORTACAO])
+    return 'perda da origem 9 aceita com motivo; origem 7 importada como dado de produção 40; origem 8 excluída'
+
+
+@cenario
+def item7_codigo_morto_fora():
+    """O código morto saiu: os 18 widgets sem referência, as telas .ui sem uso, os mapas de ferramenta sem uso, os stubs do grupo de regras no `sapHttp.py`, os métodos do controlador que pediam widget que a fábrica não conhece, e a revogação que o servidor não manda desde a 3.38.0; e toda tela .ui pedida pelo nome existe com a caixa exata (o `addAliasProfileLot.ui` pedido em minúsculas não abre fora do Windows). O `subphasesSelector` FICA: é widget promovido do `associateBlockInputs.ui`. Reprova a 2.5.0 sem esta limpeza."""
+    import re as _re
+    mortos = ['addRuleForm', 'mLastCompletedActivities', 'mRunningActivities', 'openMMenu', 'openMMenuProfile',
+              'openMModelProfiles', 'openMModels', 'openMRules', 'openMRuleProfiles', 'openMStyleGroups',
+              'openMStyleProfiles', 'openMStyles', 'openAssociateUserToProfiles', 'importLayers', 'setupLayers',
+              'mRuleSet', 'addRuleSetForm', 'addRulesCsvForm']
+    sobram = [w for w in mortos if os.path.exists(os.path.join(PLUGIN, 'widgets', w + '.py'))]
+    uisMortas = ['addAtividadeGeral', 'addAtividadePeriodo', 'blocPage', 'inputsPage', 'productionDataPage',
+                 'selectField', 'setupLayers', 'workUnitPage', 'openManagement', 'mRulesGroup']
+    sobram += ['uis/{0}.ui'.format(u) for u in uisMortas if os.path.exists(os.path.join(PLUGIN, 'uis', u + '.ui'))]
+    sobram += ['mapTools/' + m for m in ('filterBySelection.py', 'spatialFilter.py')
+               if os.path.exists(os.path.join(PLUGIN, 'modules', 'qgis', 'mapTools', m))]
+    assert not sobram, 'código morto ainda no plugin: {0}'.format(sobram)
+    assert os.path.exists(os.path.join(PLUGIN, 'widgets', 'subphasesSelector.py')), 'o widget promovido saiu'
+    with open(os.path.join(PLUGIN, 'modules', 'sap', 'api', 'sapHttp.py'), encoding='utf-8') as f:
+        fonteSap = f.read()
+    stubs = [n for n in ('getRuleSet', 'createRuleSet', 'updateRuleSet', 'deleteRuleSet')
+             if _re.search(r'def {0}\('.format(n), fonteSap)]
+    assert not stubs, 'stubs do grupo de regras: {0}'.format(stubs)
+    with open(os.path.join(PLUGIN, 'controllers', 'mToolCtrl.py'), encoding='utf-8') as f:
+        fonteCtrl = f.read()
+    with open(os.path.join(PLUGIN, 'factories', 'widgetFactory.py'), encoding='utf-8') as f:
+        conhecidas = set(_re.findall(r"'(\w+)': lambda", f.read()))
+    pedidas = set(_re.findall(r"widgetFactory\.create\(\s*'(\w+)'", fonteCtrl))
+    assert pedidas <= conhecidas, 'o controlador pede widget que a fábrica não conhece: {0}'.format(
+        sorted(pedidas - conhecidas))
+    assert 'revogacao' not in fonteCtrl and 'Revogacao' not in fonteCtrl, 'o controlador ainda lê a revogação'
+    existentes = set(os.listdir(os.path.join(PLUGIN, 'uis')))
+    erradas = []
+    for pasta, _, arquivos in os.walk(os.path.join(PLUGIN, 'widgets')):
+        for arquivo in arquivos:
+            if arquivo.endswith('.py'):
+                with open(os.path.join(pasta, arquivo), encoding='utf-8') as f:
+                    for ui in _re.findall(r"['\"](\w+\.ui)['\"]", f.read()):
+                        if ui not in existentes:
+                            erradas.append('{0}: {1}'.format(arquivo, ui))
+    assert not erradas, 'tela .ui pedida com nome que não existe (caixa exata): {0}'.format(erradas)
+    return 'sem os {0} widgets, as telas e os stubs mortos; {1} widgets pedidos, todos conhecidos'.format(
+        len(mortos), len(pedidas))
+
+
+def _nomesPlugins(w):
+    return sorted(w.getRowData(i)['nome'] for i in range(w.tableWidget.rowCount()))
+
+
+@cenario
+def plugins_exigidos_por_cliente():
+    """"Gerenciador Plugins" mostra e edita a lista de plugins exigidos no login POR CLIENTE (decisão do chefe, 2026-12-03): o combo escolhe SAP Operador (`sap_fp`, padrão; a linha sem `cliente` é dele) ou Ferramentas de Edição (`ferramentas_edicao`), a lista mostra só as linhas do cliente, e o plugin novo ou editado vai com `cliente` no corpo. Reprova a 2.5.0 sem esta mudança: não há o combo, a lista mistura os clientes e o corpo vai sem `cliente` (o servidor falso recusa com 400)."""
+    w = abrir('Gerenciador Plugins')
+    assert w.clienteCb.itemData(w.clienteCb.currentIndex()) == 'sap_fp', 'o cliente padrão não é o SAP Operador'
+    assert _nomesPlugins(w) == ['DsgTools', 'SAP_Operador'], 'lista do sap_fp: {0}'.format(_nomesPlugins(w))
+    w.clienteCb.setCurrentIndex(w.clienteCb.findData('ferramentas_edicao'))
+    APP.processEvents()
+    assert _nomesPlugins(w) == ['ferramentas_edicao'], 'lista do ferramentas_edicao: {0}'.format(_nomesPlugins(w))
+    inicio = len(MENSAGENS)
+    desde = len(ESTADO.chamadas)
+    w.on_addFormBtn_clicked()
+    form = w.addForm
+    form.nameLe.setText('DsgTools')
+    form.versionLe.setText('4.11.0')
+    form.okBtn.click()
+    APP.processEvents()
+    posts = chamadas('POST', '/api/gerencia_producao/plugins', desde)
+    assert posts and posts[-1]['corpo'] == {'plugins': [
+        {'nome': 'DsgTools', 'versao_minima': '4.11.0', 'cliente': 'ferramentas_edicao'}]}, posts
+    assert not textos('critical', inicio), textos('critical', inicio)
+    assert _nomesPlugins(w) == ['DsgTools', 'ferramentas_edicao'], 'lista relida: {0}'.format(_nomesPlugins(w))
+    linha = [w.getRowData(i)['nome'] for i in range(w.tableWidget.rowCount())].index('ferramentas_edicao')
+    desde = len(ESTADO.chamadas)
+    w.handleEditBtn(w.tableWidget.model().index(linha, 2))
+    w.addForm.versionLe.setText('2.2.0')
+    w.addForm.okBtn.click()
+    APP.processEvents()
+    puts = chamadas('PUT', '/api/gerencia_producao/plugins', desde)
+    assert puts and puts[-1]['corpo'] == {'plugins': [
+        {'id': 3, 'nome': 'ferramentas_edicao', 'versao_minima': '2.2.0', 'cliente': 'ferramentas_edicao'}]}, puts
+    w.clienteCb.setCurrentIndex(w.clienteCb.findData('sap_fp'))
+    APP.processEvents()
+    assert _nomesPlugins(w) == ['DsgTools', 'SAP_Operador'], 'o plugin novo vazou para o sap_fp: {0}'.format(
+        _nomesPlugins(w))
+    w.close()
+    return 'sap_fp {0}; ferramentas_edicao gravado e editado com cliente'.format(_nomesPlugins(w))
 
 
 @cenario
@@ -1393,6 +1971,452 @@ def item6_remover_feicoes_nao_depende_de_postgres():
     return 'sem dependência de provedor'
 
 
+# --- Camadas de acompanhamento pelo provedor `sapacompanhamento` (2.5.0) ------
+#
+# Decisão do chefe, 2026-12-03: as camadas de acompanhamento vêm das rotas
+# `/api/camadas_acompanhamento` por um provedor próprio, só leitura, e não mais
+# das views do PostgreSQL com a credencial do banco. Cada cenário diz, na
+# docstring, a degradação do provedor que ele reprova.
+
+from qgis.core import (  # noqa: E402
+    Qgis, QgsDataSourceUri, QgsFeatureRequest, QgsProject, QgsRectangle
+)
+from qgis.PyQt.QtCore import QMetaType  # noqa: E402
+
+NOMES_ACOMPANHAMENTO = ['bloco', 'lote_10_linha_1', 'lote_10_subfase_31', 'lote_10_subfase_32']
+ROTA_ACOMPANHAMENTO = '/api/camadas_acompanhamento'
+
+
+def _acompanhamento():
+    if moduloAcompanhamento is None or AGENDADOR is None:
+        raise AssertionError('o plugin não tem o provedor de acompanhamento (modules/acompanhamento)')
+    from SAP_Gerente.modules.acompanhamento import camadas, provedor, cliente
+    return camadas, provedor, cliente
+
+
+def _limparProjeto():
+    QgsProject.instance().removeAllMapLayers()
+    QgsProject.instance().layerTreeRoot().removeAllChildren()
+    APP.processEvents()
+
+
+def _abrirCamada(nome, rotulo=None, noProjeto=False):
+    camadas, _, _ = _acompanhamento()
+    camada = camadas.abrirCamada(sap.getServer(), nome, rotulo or nome)
+    assert camada.isValid(), 'camada {0} inválida: {1}'.format(nome, camadas.erroDaCamada(camada))
+    if noProjeto:
+        QgsProject.instance().addMapLayer(camada)
+    return camada
+
+
+def _tique(camada):
+    n = len(TRATADOS)
+    AGENDADOR.tique()
+    assert esperar(lambda: any(i == camada.id() for i, _ in TRATADOS[n:])), 'o delta da camada não voltou'
+    return [s for i, s in TRATADOS[n:] if i == camada.id()][-1]
+
+
+def _carregarPeloPainel():
+    _limparProjeto()
+    w = abrir('Carregar Camadas de Acompanhamento')
+    w.runFunction()
+    APP.processEvents()
+    return {c.dataProvider().uri().table(): c for c in QgsProject.instance().mapLayers().values()}
+
+
+def _caminhoExato(caminho):
+    return [c for c in ESTADO.chamadas if c['caminho'] == caminho]
+
+
+@cenario
+def acompanhamento_carregar_pelo_provedor_sem_postgres():
+    """Carregar Camadas de Acompanhamento abre as quatro camadas do catálogo pelo provedor `sapacompanhamento`, sem camada `postgres`, sem `/gerencia_producao/banco_dados` e sem `/view_acompanhamento`. Reprova a 2.4.x (que abre `postgres` com a credencial do banco) e um carregador que caia de volta na view."""
+    _acompanhamento()
+    desde = len(ESTADO.chamadas)
+    inicio = len(MENSAGENS)
+    porNome = _carregarPeloPainel()
+    provedores = sorted({c.providerType() for c in porNome.values()})
+    assert provedores == ['sapacompanhamento'], 'provedores no projeto: {0}'.format(provedores)
+    assert sorted(porNome) == NOMES_ACOMPANHAMENTO, sorted(porNome)
+    assert all(c.isValid() for c in porNome.values()), [n for n, c in porNome.items() if not c.isValid()]
+    proibidas = [c for c in chamadas(desde=desde)
+                 if c['caminho'] in ('/api/gerencia_producao/banco_dados', '/api/gerencia_producao/view_acompanhamento')]
+    assert not proibidas, 'chamou a credencial do banco ou a view: {0}'.format(proibidas)
+    catalogos = [c for c in chamadas('GET', desde=desde) if c['caminho'] == ROTA_ACOMPANHAMENTO]
+    assert len(catalogos) == 1, catalogos
+    filtros = set(catalogos[0]['query'].split('&'))
+    assert {'em_andamento_projeto=true', 'em_andamento_lote=true'} <= filtros, catalogos[0]['query']
+    assert not textos('critical', inicio), textos('critical', inicio)
+    # O bloco em andamento: o filtro do painel vale sobre o provedor.
+    bloco = porNome['bloco']
+    assert bloco.subsetString().startswith('bloco_status NOT IN'), bloco.subsetString()
+    assert sorted(f['id'] for f in bloco.getFeatures()) == [20], 'o filtro do bloco não valeu'
+    return 'camadas: {0}; catálogo ?{1}'.format(sorted(porNome), catalogos[0]['query'])
+
+
+@cenario
+def acompanhamento_nome_da_camada_preservado():
+    """O nome no servidor é o `uri().table()` (esquema `acompanhamento`), o rótulo é o de antes, e as ferramentas que acham a camada pelo nome seguem achando: `getValuesFromLayer` (id da seleção), `getScreenLayers`, `CreateNewMapView.getLayersByName` e `findVectorLayer`. Reprova um endereço sem `table` (forma urlencoded) e um rótulo trocado pelo nome técnico."""
+    porNome = _carregarPeloPainel()
+    rotulos = {n: c.name() for n, c in porNome.items()}
+    assert rotulos == {
+        'lote_10_subfase_31': 'Edição da base', 'lote_10_subfase_32': 'Integração na base',
+        'lote_10_linha_1': 'Lote 10 - Carta topográfica', 'bloco': 'bloco'}, rotulos
+    esquemas = {c.dataProvider().uri().schema() for c in porNome.values()}
+    assert esquemas == {'acompanhamento'}, esquemas
+    sub = porNome['lote_10_subfase_31']
+    bloco = porNome['bloco']
+    sub.selectByIds([1, 2])
+    qgis.utils.iface.activeLayer = lambda: sub
+    try:
+        valores = controller.getValuesFromLayer('alterBlock', 'workUnit', raiseOnError=True)
+    finally:
+        del qgis.utils.iface.activeLayer
+    assert sorted(valores.split(',')) == ['1', '2'], 'ids da seleção: {0!r}'.format(valores)
+
+    class Arvore:
+        def selectedLayers(self):
+            return [sub, bloco]
+
+        def selectAll(self):
+            pass
+
+        def clearSelection(self):
+            pass
+    arvore = Arvore()
+    qgis.utils.iface.layerTreeView = lambda: arvore
+    try:
+        telas = controller.getScreenLayers('createScreens', 'primary')
+        from SAP_Gerente.modules.qgis.mapFunctions.createNewMapView import CreateNewMapView
+        achadas = CreateNewMapView().getLayersByName(['lote_10_subfase_31'])
+    finally:
+        del qgis.utils.iface.layerTreeView
+    assert telas == 'lote_10_subfase_31,bloco', telas
+    assert achadas == [sub], achadas
+    from SAP_Gerente.modules.qgis.api.qgisApi import QgisApi
+    assert QgisApi().findVectorLayer('acompanhamento', 'lote_10_subfase_31') == [sub]
+    return 'rótulos {0}; seleção -> {1}; telas -> {2}'.format(rotulos, valores, telas)
+
+
+@cenario
+def acompanhamento_extensao_na_abertura_e_contagem():
+    """A abertura lê só o descritor (extensão do servidor, nenhuma página de feição); a leitura inteira traz as 12 UTs com os tipos do esquema (integer, bigint, boolean, texto) e sem `dado_producao` e `configuracao_producao`. Reprova um provedor que tipe tudo como texto, que leia só a primeira página ou que leia as feições já na abertura."""
+    camada = _abrirCamada('lote_10_subfase_31')
+    fonte = camada.dataProvider()
+    leituras = dict(fonte.carregador.leituras)
+    assert leituras['paginas'] == 0, 'a abertura leu feições: {0}'.format(leituras)
+    esperada = ESTADO.acompanhamento.camadas['lote_10_subfase_31'].extensao()
+    e = camada.extent()
+    lida = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
+    assert all(abs(a - b) < 1e-9 for a, b in zip(lida, esperada)), (lida, esperada)
+    assert camada.featureCount() == -1, 'contagem antes da leitura: {0}'.format(camada.featureCount())
+    feicoes = list(camada.getFeatures())
+    ids = sorted(f['id'] for f in feicoes)
+    assert ids == list(range(1, 13)), ids
+    assert camada.featureCount() == 12, camada.featureCount()
+    campos = camada.fields()
+    tipos = {n: campos.field(n).type() for n in ('id', 'lote_id', 'disponivel', 's_1_execucao_situacao')}
+    assert tipos == {'id': QMetaType.Type.Int, 'lote_id': QMetaType.Type.LongLong,
+                     'disponivel': QMetaType.Type.Bool, 's_1_execucao_situacao': QMetaType.Type.QString}, tipos
+    assert not {'dado_producao', 'configuracao_producao'} & set(campos.names()), campos.names()
+    um = next(f for f in feicoes if f['id'] == 1)
+    assert um['disponivel'] is True and um['lote_id'] == 10 and um['bloco'] == 'Bloco 20', um.attributes()
+    assert camada.wkbType() == Qgis.WkbType.Polygon and camada.crs().authid() == 'EPSG:4674'
+    assert um.id() == 1, 'o fid não é o id: {0}'.format(um.id())
+    bloco = _abrirCamada('bloco')
+    assert bloco.wkbType() == Qgis.WkbType.MultiPolygon, bloco.wkbType()
+    return 'extensão {0}; 12 feições; tipos {1}'.format(lida, sorted(tipos))
+
+
+@cenario
+def acompanhamento_bbox_pagina_por_pagina():
+    """Um retângulo que não cobre a camada lê a região pelo `bbox`, página a página pelo `proximo` (teto do servidor baixado para 4: 9 UTs em 3 páginas), e um retângulo dentro da região já lida não volta ao servidor. Reprova um carregador que ignore `proximo` (só 4 UTs), que leia a camada inteira sem `bbox`, ou que releia a região."""
+    ESTADO.acompanhamento.limiteMaximo = 4
+    try:
+        camada = _abrirCamada('lote_10_subfase_31')
+        desde = len(ESTADO.chamadas)
+        retangulo = QgsRectangle(-50.99, -29.99, -50.71, -29.71)
+        ids = sorted(f['id'] for f in camada.getFeatures(QgsFeatureRequest().setFilterRect(retangulo)))
+        assert ids == [1, 2, 3, 5, 6, 7, 9, 10, 11], ids
+        pedidos = [c for c in chamadas('GET', desde=desde)
+                   if c['caminho'] == ROTA_ACOMPANHAMENTO + '/lote_10_subfase_31/feicoes']
+        assert len(pedidos) == 3, [c['query'] for c in pedidos]
+        assert all('bbox=' in c['query'] for c in pedidos), [c['query'] for c in pedidos]
+        apos = [dict(p.split('=', 1) for p in c['query'].split('&')).get('apos') for c in pedidos]
+        assert apos[0] is None and apos[1] is not None and int(apos[2]) > int(apos[1]), apos
+        assert not camada.dataProvider().carregador.inteira
+        antes = len(ESTADO.chamadas)
+        dentro = QgsRectangle(-50.98, -29.98, -50.9, -29.9)
+        list(camada.getFeatures(QgsFeatureRequest().setFilterRect(dentro)))
+        assert len(ESTADO.chamadas) == antes, 'releu a região já lida'
+    finally:
+        ESTADO.acompanhamento.limiteMaximo = 5000
+    return '9 UTs em 3 páginas; apos {0}'.format(apos)
+
+
+@cenario
+def acompanhamento_delta_altera_insere_e_remove():
+    """Com a camada lida e no projeto, o servidor muda a situação da UT 3, cria a 13 e apaga a 5; UM tique do agendador pede `/delta?cursor=` e o cache passa a mostrar as três mudanças, sem reler as feições. Reprova um delta que ignore `removidos` (a 5 fica), que ignore `alterados` (a 3 não muda, a 13 não aparece) ou que releia a camada inteira."""
+    _limparProjeto()
+    camada = _abrirCamada('lote_10_subfase_31', noProjeto=True)
+    assert camada.id() in AGENDADOR.camadas(), 'o agendador não pegou a camada'
+    list(camada.getFeatures())
+    assert camada.dataProvider().carregador.cursor, 'sem cursor depois da leitura'
+    acomp = ESTADO.acompanhamento
+    acomp.alterar('lote_10_subfase_31', 3, s_1_execucao_situacao='Finalizada')
+    acomp.inserir('lote_10_subfase_31', 13, 0, 3)
+    acomp.remover('lote_10_subfase_31', 5)
+    desde = len(ESTADO.chamadas)
+    saida = _tique(camada)
+    deltas = [c for c in chamadas('GET', desde=desde) if c['caminho'] == ROTA_ACOMPANHAMENTO + '/lote_10_subfase_31/delta']
+    assert len(deltas) == 1 and deltas[0]['query'].startswith('cursor='), deltas
+    assert saida.get('removidos') == 1 and saida.get('alterados', 0) >= 2, saida
+    porId = {f['id']: f for f in camada.getFeatures()}
+    assert porId[3]['s_1_execucao_situacao'] == 'Finalizada', porId[3]['s_1_execucao_situacao']
+    assert 13 in porId, 'a UT 13 criada no servidor não apareceu'
+    assert 5 not in porId, 'a UT 5 apagada no servidor continua na camada'
+    relidas = [c for c in chamadas('GET', desde=desde) if c['caminho'].endswith('/feicoes')]
+    assert not relidas, 'o delta releu feições: {0}'.format(relidas)
+    return 'delta {0}; ids {1}'.format(saida, sorted(porId))
+
+
+@cenario
+def acompanhamento_recarregar_quando_o_esquema_muda():
+    """Etapa nova na subfase (coluna nova): o delta responde `recarregar`, e o agendador relê o descritor, zera o cache, atualiza os campos da camada e reaplica o estilo. Reprova um agendador que trate `recarregar` como delta vazio (o campo novo não aparece)."""
+    camada = _abrirCamada('lote_10_subfase_32', 'Integração na base', noProjeto=True)
+    _acompanhamento()[0].aplicarEstilo(camada)
+    list(camada.getFeatures())
+    carregador = camada.dataProvider().carregador
+    geracao = carregador.geracao
+    ESTADO.acompanhamento.novaEtapa('lote_10_subfase_32')
+    saida = _tique(camada)
+    assert saida.get('recarregar') == 'esquema', saida
+    assert 's_2_revisao_situacao' in camada.fields().names(), camada.fields().names()
+    assert carregador.geracao == geracao + 1, (geracao, carregador.geracao)
+    valores = {f['id']: f['s_2_revisao_situacao'] for f in camada.getFeatures()}
+    assert valores and set(valores.values()) == {'Não iniciada'}, valores
+    assert camada.renderer().type() == 'RuleRenderer', camada.renderer().type()
+    return 'recarregou; campos {0}'.format(len(camada.fields()))
+
+
+@cenario
+def acompanhamento_estilo_do_servidor():
+    """O QML de `/:nome/estilo` é aplicado na carga (regras do servidor); a camada de bloco, de estilo `null`, abre com o estilo padrão e sem erro. Reprova um carregamento que não peça o estilo."""
+    _limparProjeto()
+    desde = len(ESTADO.chamadas)
+    inicio = len(MENSAGENS)
+    sub = qgisCtrl.loadAcompanhamentoLayer(sap.getServer(), 'lote_10_subfase_31', 'Edição da base')
+    bloco = qgisCtrl.loadAcompanhamentoLayer(sap.getServer(), 'bloco', 'bloco')
+    assert sub.renderer().type() == 'RuleRenderer', sub.renderer().type()
+    rotulos = [r.label() for r in sub.renderer().rootRule().children()]
+    import servidor_falso_acompanhamento
+    assert servidor_falso_acompanhamento.ROTULO_DA_REGRA in rotulos, rotulos
+    assert bloco.renderer().type() != 'RuleRenderer', bloco.renderer().type()
+    estilos = [c['caminho'] for c in chamadas('GET', desde=desde) if c['caminho'].endswith('/estilo')]
+    assert sorted(estilos) == [ROTA_ACOMPANHAMENTO + '/bloco/estilo',
+                               ROTA_ACOMPANHAMENTO + '/lote_10_subfase_31/estilo'], estilos
+    assert not textos('critical', inicio), textos('critical', inicio)
+    return 'regras {0}'.format(rotulos)
+
+
+@cenario
+def acompanhamento_token_so_na_sessao():
+    """O token nunca vai para o endereço da camada nem para o projeto salvo; todo pedido leva `Bearer` da sessão; e a camada de OUTRO servidor (um segundo servidor falso) é pedida SEM token, e só abre depois que a sessão passa a ser a dele. Reprova um endereço com o token, um cliente sem `Authorization` e um cliente que mande o token a qualquer servidor."""
+    porNome = _carregarPeloPainel()
+    token = sap.getToken()
+    for nome, camada in porNome.items():
+        assert token not in camada.source(), nome
+        assert token not in camada.dataProvider().dataSourceUri(), nome
+        assert not QgsDataSourceUri(camada.source()).param('token'), nome
+    arquivo = os.path.join(tempfile.mkdtemp(prefix='fumaca_projeto_'), 'acompanhamento.qgs')
+    assert QgsProject.instance().write(arquivo), 'projeto não gravado'
+    with open(arquivo, encoding='utf-8') as f:
+        conteudo = f.read()
+    assert token not in conteudo, 'o token foi gravado no projeto'
+    assert 'sapacompanhamento' in conteudo
+    pedidos = [c for c in ESTADO.chamadas if c['caminho'].startswith(ROTA_ACOMPANHAMENTO)]
+    semBearer = [c['caminho'] for c in pedidos if not c['bearer']]
+    assert pedidos and not semBearer, 'pedidos sem Bearer: {0}'.format(semBearer)
+
+    camadas, provedor, cliente = _acompanhamento()
+    servidorB, estadoB, baseB = servidor_falso.iniciar()
+    try:
+        camadaB = camadas.abrirCamada(baseB + '/api', 'lote_10_subfase_31', 'Outro servidor')
+        assert not camadaB.isValid(), 'abriu a camada de outro servidor sem a sessão dele'
+        pedidosB = [c for c in estadoB.chamadas if c['caminho'].startswith(ROTA_ACOMPANHAMENTO)]
+        assert pedidosB and not any(c['autorizacao'] for c in pedidosB), \
+            'o token da sessão foi mandado a outro servidor: {0}'.format(pedidosB)
+        cliente.registrarSessao(lambda: baseB + '/api', sap.getToken, lambda: False)
+        camadaB.setDataSource(camadaB.source(), camadaB.name(), provedor.CHAVE_PROVEDOR)
+        assert camadaB.isValid(), 'a camada não reabriu com a sessão do servidor dela'
+    finally:
+        cliente.registrarSessao(sap.getServer, sap.getToken, lambda: False)
+        servidorB.shutdown()
+    return '{0} pedidos com Bearer; outro servidor recusado sem token e aberto com a sessão dele'.format(len(pedidos))
+
+
+@cenario
+def acompanhamento_so_leitura():
+    """A camada não entra em edição e o provedor não declara escrita. Reprova um provedor com AddFeatures, DeleteFeatures, ChangeAttributeValues ou ChangeGeometries."""
+    camada = _abrirCamada('lote_10_subfase_31')
+    assert not camada.startEditing(), 'a camada de acompanhamento entrou em edição'
+    capacidades = camada.dataProvider().capabilities()
+    c = Qgis.VectorProviderCapability
+    escrita = [nome for nome, flag in (('AddFeatures', c.AddFeatures), ('DeleteFeatures', c.DeleteFeatures),
+                                        ('ChangeAttributeValues', c.ChangeAttributeValues),
+                                        ('ChangeGeometries', c.ChangeGeometries)) if capacidades & flag]
+    assert not escrita, escrita
+    return 'só leitura'
+
+
+@cenario
+def acompanhamento_agendador_10s_recuo_e_parada():
+    """O temporizador é de 10 s, liga com a primeira camada e para com a última; erro do servidor no delta não abre caixa e faz o agendador esperar (o tique seguinte não pede de novo). Reprova um agendador sem recuo, que mostre caixa a cada falha, ou que siga ligado sem camadas."""
+    assert INTERVALO_INICIAL == 10 * 1000, INTERVALO_INICIAL
+    _limparProjeto()
+    assert not AGENDADOR.ativo(), 'agendador ligado sem camada'
+    camada = _abrirCamada('lote_10_subfase_31', noProjeto=True)
+    assert AGENDADOR.ativo() and camada.id() in AGENDADOR.camadas()
+    list(camada.getFeatures())
+    ESTADO.acompanhamento.falhaDelta = 500
+    inicio = len(MENSAGENS)
+    try:
+        desde = len(ESTADO.chamadas)
+        saida = _tique(camada)
+        assert saida.get('status') == 500, saida
+        AGENDADOR.tique()
+        time.sleep(0.3)
+        APP.processEvents()
+        deltas = [c for c in chamadas('GET', desde=desde) if c['caminho'].endswith('/delta')]
+        assert len(deltas) == 1, 'sem recuo: {0} pedidos de delta'.format(len(deltas))
+        assert len(MENSAGENS) == inicio, 'caixa de mensagem na falha do delta: {0}'.format(MENSAGENS[inicio:])
+    finally:
+        ESTADO.acompanhamento.falhaDelta = None
+    QgsProject.instance().removeMapLayer(camada.id())
+    APP.processEvents()
+    assert not AGENDADOR.ativo(), 'o agendador seguiu ligado sem camada'
+    return 'intervalo {0} ms; falha 500 com recuo e sem caixa'.format(INTERVALO_INICIAL)
+
+
+# Ações que saíram do painel, e o que no código as denunciaria de volta.
+ACOES_REMOVIDAS = ('Atualizar Camadas de Acompanhamento', 'Configurar SAP Local', 'Finalizar SAP Local')
+TERMOS_REMOVIDOS = ('refresh_views', 'view_acompanhamento', 'gerencia_producao/banco_dados',
+                    'loadPostgresLayer', 'updateLayersQgisProject', 'postgres')
+
+
+def _textosDoCodigo(caminho):
+    """As constantes de texto de um .py que não são docstring (o comentário não
+    entra no ast): é onde mora uma rota ou um nome de provedor."""
+    import ast
+    with open(caminho, encoding='utf-8') as f:
+        arvore = ast.parse(f.read())
+    docstrings = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and no.body:
+            primeiro = no.body[0]
+            if isinstance(primeiro, ast.Expr) and isinstance(getattr(primeiro, 'value', None), ast.Constant):
+                docstrings.add(id(primeiro.value))
+    return [no.value for no in ast.walk(arvore)
+            if isinstance(no, ast.Constant) and isinstance(no.value, str) and id(no) not in docstrings]
+
+
+@cenario
+def acoes_obsoletas_fora_do_painel_e_do_codigo():
+    """Saíram do painel "Atualizar Camadas de Acompanhamento" (`PUT /refresh_views`: o delta de 10 s substitui) e as do SAP Local; nenhum texto de código do plugin (fora de tests/ e da cópia do versionamento) cita `refresh_views`, `view_acompanhamento`, `/banco_dados` ou o provedor `postgres`, e a fumaça inteira não chamou essas rotas. Reprova a volta de qualquer entrada ou chamada."""
+    voltaram = [n for n in ACOES_REMOVIDAS if n in dock.widgets]
+    assert not voltaram, 'ações removidas de volta ao painel: {0}'.format(voltaram)
+    achados = []
+    for pasta, _, arquivos in os.walk(PLUGIN):
+        relativa = os.path.relpath(pasta, PLUGIN).replace(os.sep, '/')
+        if relativa.startswith(('tests', '.git', '.dev', 'modules/versionamento')):
+            continue
+        for arquivo in arquivos:
+            if arquivo == 'updateLayersQgisProject.ui':
+                achados.append('{0}/{1}'.format(relativa, arquivo))
+            if not arquivo.endswith('.py'):
+                continue
+            for texto in _textosDoCodigo(os.path.join(pasta, arquivo)):
+                for termo in TERMOS_REMOVIDOS:
+                    if (termo == 'postgres' and texto.strip().lower() == 'postgres') or \
+                            (termo != 'postgres' and termo in texto):
+                        achados.append('{0}/{1}: {2!r}'.format(relativa, arquivo, texto[:80]))
+    assert not achados, 'o código ainda cita o que saiu: {0}'.format(achados)
+    with ESTADO.lock:
+        todas = list(ESTADO.chamadas)
+    vistas = sorted({c['caminho'] for c in todas if any(
+        c['caminho'].endswith(r) for r in ('/refresh_views', '/view_acompanhamento', '/gerencia_producao/banco_dados'))})
+    assert not vistas, vistas
+    return 'painel e código sem as ações e rotas removidas'
+
+
+class _OperadorNovo:
+    def __init__(self):
+        self.chamadas = []
+
+    def startPluginExternally(self, activityData, sessao=None):
+        self.chamadas.append((activityData, sessao))
+
+
+class _OperadorAntigo:
+    def __init__(self):
+        self.chamadas = []
+
+    def startPluginExternally(self, activityData):
+        self.chamadas.append(activityData)
+
+
+@cenario
+def abrir_atividade_do_operador_so_para_ver():
+    """"Abrir Atividade do Operador" e "Abrir Atividade" entregam ao SAP Operador o servidor, o token do GERENTE como função (lida a cada pedido), o re-login e `somente_leitura: True` (decisão do chefe, 2026-12-03); o Operador que não aceita `sessao` não abre e o aviso pede a 4.5.0. Reprova o token como texto fixo, a falta de `somente_leitura` e a abertura no Operador antigo."""
+    novo = _OperadorNovo()
+    with mock.patch.dict(qgis.utils.plugins, {'SAP_Operador': novo}):
+        inicio = len(MENSAGENS)
+        assert controller.openSapNextActivityByUser(EXECUTOR, False), textos(None, inicio)
+        controller.openSapActivity(77)
+    assert len(novo.chamadas) == 2, novo.chamadas
+    for dados, sessao in novo.chamadas:
+        assert isinstance(sessao, dict), 'sem sessão: {0!r}'.format(sessao)
+        assert sessao.get('somente_leitura') is True, sessao
+        assert callable(sessao.get('token')), 'token não é função: {0!r}'.format(sessao.get('token'))
+        assert callable(sessao.get('reautenticar')), sessao
+        assert sessao.get('servidor') == BASE, sessao.get('servidor')
+        tokenAntes = sap.getToken()
+        sap.setToken('token-renovado-falso')
+        try:
+            assert sessao['token']() == 'token-renovado-falso', 'o token não é lido a cada pedido'
+        finally:
+            sap.setToken(tokenAntes)
+    assert novo.chamadas[0][0]['dados']['atividade']['id'] == 79
+    antigo = _OperadorAntigo()
+    with mock.patch.dict(qgis.utils.plugins, {'SAP_Operador': antigo}):
+        inicio = len(MENSAGENS)
+        controller.openSapNextActivityByUser(EXECUTOR, False)
+    assert antigo.chamadas == [], 'abriu no Operador antigo'
+    assert any('4.5.0' in t for t in textos(None, inicio)), textos(None, inicio)
+    return 'sessão {0}'.format(sorted(novo.chamadas[0][1]))
+
+
+@cenario
+def acompanhamento_desligar_no_unload():
+    """O `unload` (desregistrar) para o temporizador e esquece a sessão: a camada aberta depois disso não leva token. Reprova um desregistrar que deixe o temporizador ligado. Roda por último entre os do acompanhamento e registra de novo."""
+    global AGENDADOR
+    _limparProjeto()
+    camada = _abrirCamada('lote_10_subfase_31', noProjeto=True)
+    temporizador = AGENDADOR._temporizador
+    assert temporizador.isActive()
+    moduloAcompanhamento.desregistrar()
+    assert not temporizador.isActive(), 'o temporizador seguiu ligado depois do unload'
+    from SAP_Gerente.modules.acompanhamento import camadas as modCamadas
+    desde = len(ESTADO.chamadas)
+    depois = modCamadas.abrirCamada(sap.getServer(), 'lote_10_subfase_31', 'sem sessão')
+    pedidos = [c for c in chamadas(desde=desde) if c['caminho'].startswith(ROTA_ACOMPANHAMENTO)]
+    AGENDADOR, _ = _registrarAcompanhamento()
+    _limparProjeto()
+    assert pedidos and not any(c['autorizacao'] for c in pedidos), 'pedido com token depois do unload'
+    assert not depois.isValid()
+    return 'temporizador parado e sessão esquecida'
+
+
 # As rotas que só existem por causa dos tipos 1 a 3 do dado de produção
 # (PostGIS e não controlado): o domínio de tipos, a lista e o login do banco de
 # produção, e a permissão no banco de produção.
@@ -1405,6 +2429,334 @@ ROTAS_DOS_TIPOS_1_A_3 = [
     ('POST', '/api/gerencia_producao/banco_dados/revogar_permissoes_usuario'),
 ]
 ACOES_DOS_TIPOS_1_A_3 = ('Redefinir Permissões', 'Revogar Permissões', 'Revogar Permissões Usuários')
+
+
+# --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) ----
+# Contra a forma ASSUMIDA das rotas do servidor (servidor_falso.py), que nascem
+# em paralelo. Todos reprovam a 2.5.0 anterior a esta obra: a ação "Conflitos
+# do Versionamento" não existe no painel e "Acompanhar Versionamento" não tem
+# os botões da sessão.
+
+def _conflitos(nivel='bloco', alvo=20):
+    w = abrir('Conflitos do Versionamento')
+    w.nivelCb.setCurrentIndex(w.nivelCb.findData(nivel))
+    APP.processEvents()
+    w.alvoCb.setCurrentIndex(w.alvoCb.findData(alvo))
+    APP.processEvents()
+    return w
+
+
+def _linhaDaSessao(w, sessaoId):
+    for i in range(w.sessoesTb.rowCount()):
+        if w.sessoesTb.item(i, 0).text() == sessaoId:
+            return i
+    raise AssertionError('a sessão {0} não está na tabela'.format(sessaoId))
+
+
+def _tabelaTexto(tabela, colunas):
+    return [[tabela.item(i, c).text() for c in range(colunas)] for i in range(tabela.rowCount())]
+
+
+def _escritasDoVersionamento(desde):
+    return ['{0} {1}'.format(c['metodo'], c['caminho']) for c in chamadas(None, '/api/versionamento/', desde)
+            if c['metodo'] != 'GET']
+
+
+@cenario
+def f3_conflitos_por_bloco_e_lote_ordenados_pela_idade():
+    """"Conflitos do Versionamento", contra a forma de `conflitos.resumo` do servidor 3.56.0: por bloco (`GET /versionamento/bloco/:id/conflitos`) e por lote (`lote/:id/conflitos`), a contagem por tipo com o rótulo em português dos tipos REAIS do serviço (`concurrent_update`, `concurrent_insert`, `delete_update`), por operador (com o LOGIN quando o SAP não conhece a pessoa e `operador_nome` vem nulo) e as sessões abertas da MAIS VELHA para a mais nova (o servidor falso manda a nova primeiro), com a parada há mais de 2 dias destacada em cor e marcada "(parada)", a nova sem destaque e a sessão `truncado` marcada "(lista truncada)" também no resumo; "Presença no bloco" só no nível bloco. Reprova a 2.5.0 sem esta obra (a ação não existe no painel), a primeira versão desta tela (rótulos inventados, `both_changed`, que deixavam a chave crua, e operador vazio com o nome nulo) e uma tela que mostrasse as sessões na ordem do servidor ou sem o destaque."""
+    desde = len(ESTADO.chamadas)
+    w = _conflitos('bloco', 20)
+    assert chamadas('GET', '/api/versionamento/bloco/20/conflitos', desde), 'não leu os conflitos do bloco 20'
+    tipos = {linha[0]: linha[1] for linha in _tabelaTexto(w.tiposTb, 2)}
+    assert tipos == {'edição concorrente do mesmo campo': '3', 'inclusão concorrente': '1',
+                     'exclusão contra edição': '1'}, tipos
+    operadores = _tabelaTexto(w.operadoresTb, 3)
+    assert operadores == [['Sgt Fulano', '1', '3'], [servidor_falso.LOGIN_SEM_NOME, '1', '2']], operadores
+    sessoes = [w.sessoesTb.item(i, 0).text() for i in range(w.sessoesTb.rowCount())]
+    assert sessoes == [servidor_falso.SESSAO_VELHA, servidor_falso.SESSAO_NOVA], 'ordem: {0}'.format(sessoes)
+    assert w.sessoesTb.item(1, 1).text() == servidor_falso.LOGIN_SEM_NOME, 'operador sem nome: {0!r}'.format(
+        w.sessoesTb.item(1, 1).text())
+    assert w.sessoesTb.item(0, 7).text() == 'edição concorrente do mesmo campo: 3', w.sessoesTb.item(0, 7).text()
+    assert w.sessoesTb.item(1, 6).text() == '2 (lista truncada)', w.sessoesTb.item(1, 6).text()
+    assert 'lista truncada' in w.resumoLb.text() and servidor_falso.SESSAO_NOVA in w.resumoLb.text(), \
+        w.resumoLb.text()
+    idadeVelha, idadeNova = w.sessoesTb.item(0, 5).text(), w.sessoesTb.item(1, 5).text()
+    assert idadeVelha.startswith('3 d') and '(parada)' in idadeVelha, idadeVelha
+    assert '(parada)' not in idadeNova, idadeNova
+    cor = moduloVersionamento.COR_SESSAO_PARADA
+    fundos = [w.sessoesTb.item(i, 1).background().color().name() for i in range(2)]
+    assert fundos[0] == cor and fundos[1] != cor, 'destaque: {0}'.format(fundos)
+    assert '1 parada(s) há mais de 2 dias' in w.resumoLb.text() and '5 conflito(s)' in w.resumoLb.text(), \
+        w.resumoLb.text()
+    import re as _re
+    assert _re.fullmatch(r'\d{2}/\d{2}/\d{4} \d{2}:\d{2}', w.sessoesTb.item(0, 4).text()), w.sessoesTb.item(0, 4).text()
+    assert w.presencaBtn.isEnabled(), 'presença desligada no nível bloco'
+    desde = len(ESTADO.chamadas)
+    w.nivelCb.setCurrentIndex(w.nivelCb.findData('lote'))
+    APP.processEvents()
+    assert w.alvoCb.itemData(w.alvoCb.currentIndex()) == 10, itens(w.alvoCb)
+    assert chamadas('GET', '/api/versionamento/lote/10/conflitos', desde), 'não leu os conflitos do lote 10'
+    assert not w.presencaBtn.isEnabled(), 'presença ligada no nível lote'
+    assert not _escritasDoVersionamento(desde), 'o painel escreveu: {0}'.format(_escritasDoVersionamento(desde))
+    w.close()
+    return 'sessões {0}; destaque {1}'.format(sessoes, fundos)
+
+
+@cenario
+def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
+    """"Abrir sessão só para ver": localiza a sessão no repositório onde ela mora (`GET .../sessions/:sid`), lista os itens (`GET .../items`, com o `nome` que o repasse põe ao lado de cada login) com o tipo do conflito em português (o `kind`), e, no item, os campos em Original, as duas edições com o AUTOR (o login quando o `nome` vem nulo) e a DATA em Brasília (01/12/2026 13:05 UTC sai 10:05) e o Resultado "(a decidir)", mais a revisão com a nota; sem nenhum botão de decisão nem campo de justificativa, e sem NENHUMA escrita no versionamento; o histórico da feição sai de `GET .../features/:classe/:dsg_id/decisions`. Quando a cópia da tela de conflito do Operador aceitar `somenteLeitura`, é ela que abre, com o sinal ligado. Reprova a 2.5.0 sem esta obra e uma tela que mostrasse "ours/theirs", a chave crua do tipo, a hora em UTC ou botões de decisão."""
+    w = _conflitos('bloco', 20)
+    w.sessoesTb.selectRow(_linhaDaSessao(w, servidor_falso.SESSAO_VELHA))
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(moduloVersionamento.SessaoSomenteLeitura, 'exec', lambda self: 0):
+        w.verSessao()
+    v = w.ultimoDialogo
+    assert isinstance(v, moduloVersionamento.SessaoSomenteLeitura), type(v)
+    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-velha-1', desde), \
+        'não localizou a sessão'
+    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-velha-1/items', desde), \
+        'não leu os itens da sessão'
+    assert v.itensTb.rowCount() == 2, v.itensTb.rowCount()
+    situacoes = [v.itensTb.item(i, 2).text() for i in range(2)]
+    assert situacoes == ['conflito: nome: edição concorrente do mesmo campo',
+                         'conflito: Feição: inclusão concorrente'], situacoes
+    botoes = [b.text() for b in v.findChildren(QtWidgets.QPushButton)]
+    decisao = [t for t in botoes if any(p in t for p in ('Manter', 'Editar', 'Resolver', 'Aceitar', 'Finalizar',
+                                                          'Aplicar', 'Revisado', 'Ficar'))]
+    assert not decisao, 'botões de decisão na tela só para ver: {0}'.format(decisao)
+    editaveis = [e.objectName() for e in v.findChildren(QtWidgets.QLineEdit) if not e.isReadOnly()]
+    assert not editaveis, 'campo editável na tela só para ver: {0}'.format(editaveis)
+    v.itensTb.selectRow(0)
+    APP.processEvents()
+    cabecalho = [v.camposTb.horizontalHeaderItem(i).text() for i in range(5)]
+    assert cabecalho[2] == 'Edição de {0} em 01/12/2026 10:05 (destino)'.format(servidor_falso.LOGIN_SEM_NOME), \
+        cabecalho
+    assert cabecalho[3] == 'Edição de Sgt Fulano em 02/12/2026 15:30 (origem)', cabecalho
+    campos = {linha[0]: linha[1:] for linha in _tabelaTexto(v.camposTb, 5)}
+    assert campos.get('nome') == ['Original', 'Do bloco', 'Do operador', '(a decidir)'], campos
+    detalhes = v.detalhesTe.toPlainText()
+    assert 'Revisado por Sgt Fulano em 02/12/2026 16:00: Conferir com a imagem de 2025' in detalhes, detalhes
+    v.itensTb.selectRow(1)
+    APP.processEvents()
+    cabecalho2 = [v.camposTb.horizontalHeaderItem(i).text() for i in range(5)]
+    assert cabecalho2[2] == 'Edição do destino', cabecalho2
+    assert {linha[0]: linha[1] for linha in _tabelaTexto(v.camposTb, 5)}.get('nome') == '(feição ausente)'
+    assert 'Não revisado.' in v.detalhesTe.toPlainText(), v.detalhesTe.toPlainText()
+    v.soPendentesCkb.setChecked(False)
+    APP.processEvents()
+    assert v.itensTb.rowCount() == 3, 'sem o filtro: {0} itens'.format(v.itensTb.rowCount())
+    assert any('conflicts=false' in c['query'] for c in chamadas(
+        'GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-velha-1/items', desde))
+    linhaF11 = [v.itensTb.item(i, 0).text() for i in range(v.itensTb.rowCount())].index('f-11')
+    v.itensTb.selectRow(linhaF11)
+    with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
+        v.historicoFeicaoBtn.click()
+    h = v.ultimoDialogo
+    assert isinstance(h, moduloVersionamento.HistoricoDecisoes), type(h)
+    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/features/{0}/f-11/decisions'.format(
+        servidor_falso.CLASSE_CONFLITO), desde), 'não leu o histórico da feição'
+    assert h.tabela.rowCount() == 1 and h.tabela.item(0, 1).text() == 'f-11', _tabelaTexto(h.tabela, 8)
+    assert not _escritasDoVersionamento(desde), 'a tela só para ver escreveu: {0}'.format(
+        _escritasDoVersionamento(desde))
+    # A cópia da tela do Operador com o sinal só leitura: é ela que abre.
+    from SAP_Gerente.modules.versionamento import painel
+
+    class TelaComSinal:
+        visto = None
+
+        # A assinatura do construtor real (SAP_Operador `conflitos/dialogo.py`).
+        def __init__(self, parent, resolver, payload=None, retryLabel='Finalizar de novo', iface=None,
+                     somenteLeitura=False):
+            TelaComSinal.visto = (resolver.repo, resolver.session, somenteLeitura)
+            TelaComSinal.iface = iface
+
+        def exec(self):
+            return 0
+    with mock.patch.object(painel, 'ConflictDialog', TelaComSinal):
+        w.verSessao()
+    assert TelaComSinal.visto == ('bloco-20', servidor_falso.SESSAO_VELHA, True), TelaComSinal.visto
+    assert TelaComSinal.iface is qgis.utils.iface, 'a tela do Operador abriu sem o iface (sem mapa)'
+    w.close()
+    return 'cabeçalho {0}; tela do Operador com o sinal: {1}'.format(cabecalho[2:4], TelaComSinal.visto)
+
+
+@cenario
+def f3_historico_de_decisoes_da_sessao_com_nome_hora_de_brasilia_e_renumeracao():
+    """"Histórico de decisões" de uma sessão, contra a forma `{decisions, truncated}` do serviço (`decision_brief`): a da atividade pelo SAP (`GET /versionamento/atividade/:id/sessao/decisoes`, com o NOME), a da integração pelo repasse (`GET .../sessions/:sid/decisions`, com o login quando o `nome` vem nulo); quem, quando em Brasília (20:15 UTC sai 17:15), a escolha pelo `result_kind` em português, a justificativa, a renumeração de "ficar com as duas" (`renumbered {from, to}`) e o tipo do conflito; no detalhe, a revisão que publicou (ou "Ainda não publicada"); a lista `truncated` avisa. Reprova a 2.5.0 sem esta obra, a primeira versão desta tela (lia `class`/`dsg_id`, que o serviço não manda, e calava `truncated`) e uma tela que mostrasse a hora em UTC ou calasse a renumeração."""
+    w = _conflitos('bloco', 20)
+    w.sessoesTb.selectRow(_linhaDaSessao(w, servidor_falso.SESSAO_VELHA))
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
+        w.historico()
+    assert chamadas('GET', '/api/versionamento/atividade/90/sessao/decisoes', desde), 'não leu pelo SAP'
+    h = w.ultimoDialogo
+    linhas = _tabelaTexto(h.tabela, 8)
+    assert linhas[0] == [servidor_falso.CLASSE_CONFLITO, 'f-10', 'Sgt Fulano', '02/12/2026 17:15',
+                         'Manter a edição da origem', 'A edição do bloco é a da imagem nova', '',
+                         'edição concorrente do mesmo campo'], linhas[0]
+    assert linhas[1][3] == '02/12/2026 18:00' and linhas[1][4] == 'Ficar com as duas', linhas[1]
+    assert linhas[1][6] == 'f-13 -> ' + servidor_falso.UUID_RENUMERADA, linhas[1]
+    assert 'truncada' not in h.resumoLb.text(), h.resumoLb.text()
+    assert all(c['query'] == 'estados=1' for c in chamadas(
+        'GET', '/api/versionamento/atividade/90/sessao/decisoes', desde)), 'pediu sem os estados'
+    h.tabela.selectRow(0)
+    APP.processEvents()
+    assert 'Ainda não publicada' in h.detalhesTe.toPlainText(), h.detalhesTe.toPlainText()
+    # Os campos lado a lado, com a diferença ao Original destacada.
+    cabecalho = [h.camposTb.horizontalHeaderItem(i).text() for i in range(5)]
+    assert cabecalho == ['Campo', 'Original', 'Minha (destino)', 'Outra (origem)', 'Resultado'], cabecalho
+    campos = {linha[0]: linha[1:] for linha in _tabelaTexto(h.camposTb, 5)}
+    assert campos.get('nome') == ['A', 'B', 'C', 'C'] and campos.get('tipo') == ['1', '1', '1', '1'], campos
+    assert 'Geometria' in campos, campos
+    cor = moduloVersionamento.COR_DIFERENCA
+
+    def destacadas(campo):
+        i = [h.camposTb.item(r, 0).text() for r in range(h.camposTb.rowCount())].index(campo)
+        return [h.camposTb.item(i, j).background().color().name() == cor for j in range(1, 5)]
+    assert destacadas('nome') == [False, True, True, True], destacadas('nome')
+    assert destacadas('tipo') == [False, False, False, False], destacadas('tipo')
+    assert h.verNoMapaBtn.isEnabled(), '"Ver no mapa" desligado com geometria'
+    # "Ver no mapa": quatro bandas, do SRID da classe (4674, lido do
+    # `datasets` do repositório da sessão) para o CRS do projeto (3857 aqui).
+    from qgis.core import QgsCoordinateReferenceSystem, QgsProject
+    crsAntes = QgsProject.instance().crs()
+    QgsProject.instance().setCrs(QgsCoordinateReferenceSystem('EPSG:3857'))
+    try:
+        desdeMapa = len(ESTADO.chamadas)
+        h.verNoMapaBtn.click()
+        assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/datasets', desdeMapa), \
+            'não leu o SRID da classe'
+        assert len(h.bandas) == 4, 'bandas: {0}'.format(len(h.bandas))
+        centro = h.bandas[0].asGeometry().centroid().asPoint()
+        assert -5680000 < centro.x() < -5670000 and -2890000 < centro.y() < -2870000, \
+            'a banda não foi para o CRS do projeto: {0}'.format(centro.toString())
+        h.done(0)
+        assert h.bandas == [], 'as bandas ficaram no mapa depois de fechar'
+    finally:
+        QgsProject.instance().setCrs(crsAntes)
+    h.tabela.selectRow(1)
+    APP.processEvents()
+    assert 'Publicada na revisão rev-77.' in h.detalhesTe.toPlainText(), h.detalhesTe.toPlainText()
+    campos2 = {linha[0]: linha[1:] for linha in _tabelaTexto(h.camposTb, 5)}
+    assert campos2.get('nome') == ['(feição ausente)', 'Casa', 'Galpão', 'Galpão'], campos2
+    w.sessoesTb.selectRow(_linhaDaSessao(w, servidor_falso.SESSAO_NOVA))
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
+        w.historico()
+    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-nova-2/decisions', desde), \
+        'não leu a sessão sem atividade pelo repasse'
+    h2 = w.ultimoDialogo
+    assert h2.tabela.item(0, 2).text() == 'sgt.fulano', _tabelaTexto(h2.tabela, 8)
+    assert 'Lista truncada' in h2.resumoLb.text(), h2.resumoLb.text()
+    w.close()
+    return 'linhas {0}'.format(linhas)
+
+
+@cenario
+def f3_exportar_conflitos_em_geojson_e_csv():
+    """"Exportar conflitos": `GET /versionamento/(bloco|lote)/:id/exportar_conflitos?formato=geojson|csv` gravado no arquivo que o gerente escolheu (com a extensão do formato), byte a byte igual ao que o servidor mandou e sem sobrar `.part`; cancelar a escolha não chama o servidor. Reprova a 2.5.0 sem esta obra e uma exportação que gravasse o envelope, outro formato ou outro nível."""
+    w = _conflitos('bloco', 20)
+    pasta = tempfile.mkdtemp(prefix='fumaca_exportar_')
+    base = os.path.join(pasta, 'reuniao')
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(QtWidgets.QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: ('', ''))):
+        w.exportar()
+    assert not chamadas('GET', '/api/versionamento/bloco/20/exportar_conflitos', desde), 'exportou sem destino'
+    gravados = []
+    for nivel, alvo in (('bloco', 20), ('lote', 10)):
+        if nivel == 'lote':
+            w.nivelCb.setCurrentIndex(w.nivelCb.findData('lote'))
+            APP.processEvents()
+        for formato in ('geojson', 'csv'):
+            w.formatoCb.setCurrentIndex(w.formatoCb.findData(formato))
+            destino = '{0}_{1}'.format(base, nivel)
+            desde = len(ESTADO.chamadas)
+            with mock.patch.object(QtWidgets.QFileDialog, 'getSaveFileName',
+                                   staticmethod(lambda *a, **k: (destino, ''))):
+                w.exportar()
+            pedidos = chamadas('GET', '/api/versionamento/{0}/{1}/exportar_conflitos'.format(nivel, alvo), desde)
+            assert pedidos and pedidos[-1]['query'] == 'formato=' + formato, pedidos
+            arquivo = destino + '.' + formato
+            with open(arquivo, 'rb') as f:
+                dados = f.read()
+            esperado, _ = servidor_falso.exportacaoFalsa(nivel, alvo, formato)
+            assert dados == esperado, '{0}: {1!r}'.format(arquivo, dados[:120])
+            assert not os.path.exists(arquivo + '.part'), 'sobrou o .part'
+            gravados.append(os.path.basename(arquivo))
+    w.close()
+    return 'gravados {0}'.format(gravados)
+
+
+@cenario
+def f4_presenca_no_bloco_como_camada_de_memoria():
+    """"Presença no bloco", contra a forma de `conflitos.presenca` do servidor 3.56.0: `GET /versionamento/bloco/:id/presenca` vira UMA camada de memória em EPSG:4326, "Presença no bloco <nome>", com as UTs (polígono e multipolígono), o nome do operador no rótulo (o login quando o nome vem nulo), `operador_login`, `repo_id` e o último salvamento em Brasília (18:30 UTC sai 15:30); `nao_lidos` do topo aparece na tela; pedir de novo substitui a camada. Reprova a 2.5.0 sem esta obra, a primeira versão desta camada (sem login nem `repo_id`, operador vazio com o nome nulo, `nao_lidos` calado) e uma camada que duplicasse a cada pedido ou mostrasse a hora em UTC."""
+    from qgis.core import QgsProject
+    w = _conflitos('bloco', 20)
+    desde = len(ESTADO.chamadas)
+    w.presenca()
+    assert chamadas('GET', '/api/versionamento/bloco/20/presenca', desde), 'não leu a presença'
+    nome = 'Presença no bloco Bloco 20'
+    camadas = QgsProject.instance().mapLayersByName(nome)
+    assert len(camadas) == 1, 'camadas: {0}'.format(len(camadas))
+    camada = camadas[0]
+    assert camada.providerType() == 'memory' and camada.crs().authid() == 'EPSG:4326', \
+        (camada.providerType(), camada.crs().authid())
+    atributos = sorted([f['ut_id'], f['operador'], f['atividade_id'], f['n_salvamentos'], f['ultimo_salvamento'],
+                        f['operador_login'], f['repo_id']] for f in camada.getFeatures())
+    login = servidor_falso.LOGIN_SEM_NOME
+    assert atributos == [[801, 'Sgt Fulano', 90, 4, '02/12/2026 15:30', 'sgt.fulano', 'atividade-90'],
+                         [802, login, 91, 1, '03/12/2026 08:00', login, 'atividade-91']], atributos
+    assert '1 clone(s) não lido(s)' in w.statusLb.text(), w.statusLb.text()
+    assert all(not f.geometry().isNull() for f in camada.getFeatures()), 'feição sem geometria'
+    assert camada.labelsEnabled(), 'sem rótulo do operador'
+    w.presenca()
+    assert len(QgsProject.instance().mapLayersByName(nome)) == 1, 'a camada duplicou'
+    for antiga in QgsProject.instance().mapLayersByName(nome):
+        QgsProject.instance().removeMapLayer(antiga.id())
+    w.close()
+    return '{0} UT(s): {1}'.format(len(atributos), atributos)
+
+
+@cenario
+def f3_acompanhar_abre_sessao_historico_e_painel_de_conflitos():
+    """"Acompanhar Versionamento" ganha "Abrir sessão só para ver" e "Histórico de decisões" na linha com sessão (a do bloco, que mora no próprio repositório ou no pai: procurada nos dois) e "Conflitos por bloco ou lote", que abre o painel no nível do filtro; a linha sem sessão avisa e não chama o serviço. Reprova a 2.5.0 sem esta obra (os botões não existem)."""
+    cenario_falso(repositoriosComPendencia=True)
+    try:
+        w = abrir('Acompanhar Versionamento')
+        repos = [w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())]
+        w.tabela.selectRow(repos.index('lote-10'))
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.verSessaoBtn.click()
+        assert any('não tem sessão' in t for t in textos(None, inicio)), textos(None, inicio)
+        assert not chamadas('GET', '/api/versionamento/servico/', desde), 'chamou o serviço sem sessão'
+        w.tabela.selectRow(repos.index('bloco-20'))
+        desde = len(ESTADO.chamadas)
+        with mock.patch.object(moduloVersionamento.SessaoSomenteLeitura, 'exec', lambda self: 0):
+            w.verSessaoBtn.click()
+        v = w.ultimoDialogo
+        assert isinstance(v, moduloVersionamento.SessaoSomenteLeitura), type(v)
+        assert (v.repoId, v.sessaoId) == ('bloco-20', 'sessao-bloco-1'), (v.repoId, v.sessaoId)
+        assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-bloco-1/items', desde)
+        desde = len(ESTADO.chamadas)
+        with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
+            w.historicoBtn.click()
+        assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-bloco-1/decisions', desde), \
+            'não leu o histórico da sessão do bloco'
+        assert isinstance(w.ultimoDialogo, moduloVersionamento.HistoricoDecisoes), type(w.ultimoDialogo)
+        w.lotesCb.setCurrentIndex(w.lotesCb.findData(10))
+        APP.processEvents()
+        w.conflitosBtn.click()
+        APP.processEvents()
+        painelConflitos = w.conflitosDlg
+        assert painelConflitos.nivel() == 'lote' and painelConflitos.alvo() == 10, \
+            (painelConflitos.nivel(), painelConflitos.alvo())
+        painelConflitos.close()
+        w.close()
+    finally:
+        cenario_falso(repositoriosComPendencia=False)
+    return 'sessão {0} no {1}'.format(v.sessaoId, v.repoId)
 
 
 @cenario

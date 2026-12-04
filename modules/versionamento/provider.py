@@ -65,6 +65,8 @@ Without the capability or without a model nothing changes.
 """
 import atexit
 from dataclasses import dataclass,field
+from datetime import datetime,timedelta,timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -76,15 +78,15 @@ from urllib.parse import parse_qsl
 from uuid import uuid4
 import weakref
 
-from qgis.PyQt.QtCore import QObject,pyqtSignal
+from qgis.PyQt.QtCore import QObject,QTimer,pyqtSignal
 from qgis.core import (Qgis,QgsAbstractFeatureIterator,QgsAbstractFeatureSource,QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,QgsCsException,QgsDataProvider,QgsDataSourceUri,QgsEditorWidgetSetup,QgsError,QgsExpression,
     QgsExpressionContext,QgsExpressionContextUtils,QgsFeatureIterator,QgsFeatureRequest,
-    QgsField,QgsFieldConstraints,QgsFields,QgsGeometry,QgsMessageLog,QgsProviderMetadata,QgsProviderRegistry,
+    QgsField,QgsFieldConstraints,QgsFields,QgsGeometry,QgsMessageLog,QgsProject,QgsProviderMetadata,QgsProviderRegistry,
     QgsRectangle,QgsVectorDataProvider)
 from qgis.PyQt.QtCore import QMetaType
 
-from .client import Client,ServiceError,check_url,query
+from .client import REQUEST_REUSED,Client,ServiceError,check_url,query
 from . import compat
 from . import model as model_rules
 from . import values
@@ -110,6 +112,18 @@ INT32_MIN=-(2**31); INT32_MAX=2**31-1
 
 LOG_TAG='SAP Versionamento'
 NOT_CONNECTED=' Entre no plugin do SAP com seu usuário: o token não é gravado no projeto.'
+
+# Camada SÓ PARA VER (decisão do chefe da DGEO de 2026-12-03, "Abrir Atividade
+# do Operador" no SAP Gerente): o parâmetro `somente_leitura=1` do endereço
+# tira do provedor as capacidades de edição, a camada fica só de leitura no
+# QGIS e acompanha a geração do clone enquanto o operador salva. O servidor
+# também recusa a escrita do gerente no clone de outro (repasse.js).
+READ_ONLY_PARAM='somente_leitura'
+READ_ONLY_REFUSAL=('Camada aberta só para ver ("Abrir Atividade do Operador"): o clone é do operador, e nada se grava '
+                   'nele por aqui. Para corrigir, pause a atividade ou transfira-a.')
+# Intervalo, em milissegundos, da conferência da geração das camadas só para
+# ver: um GET /status por repositório a cada volta, não um por camada.
+FOLLOW_INTERVAL_MS=10000
 
 
 class Connection:
@@ -192,19 +206,25 @@ def connection_for(url):
     with _connections_lock: return _connections.get(check_url(url))
 
 
-def make_uri(service,repo,dataset,schema='',table=None,subset=''):
+def make_uri(service,repo,dataset,schema='',table=None,subset='',read_only=False):
     """Address of a layer in the key='value' form QgsDataSourceUri reads:
     `service`, `repo` and `dataset` for the provider, `schema` and `table`
     (the layer of the SAP package) for whoever matches layers by
     `dataProvider().uri().schema()/table()`, and the layer filter
     (setSubsetString) in `sql`, as PostGIS keeps it, so a saved project
-    reopens the layer filtered."""
+    reopens the layer filtered. `read_only` adds `somente_leitura=1`: the
+    layer opens without edit capabilities (and a saved project reopens it so)."""
     uri=QgsDataSourceUri()
     uri.setDataSource(str(schema or ''),str(table or dataset),'',str(subset or ''))
     uri.setParam('service',check_url(service))
     uri.setParam('repo',str(repo))
     uri.setParam('dataset',str(dataset))
+    if read_only: uri.setParam(READ_ONLY_PARAM,'1')
     return uri.uri(False).strip()
+
+
+def _is_true(value):
+    return str(value or '').strip().lower() in ('1','true','sim','yes')
 
 
 def parse_uri(uri):
@@ -215,9 +235,10 @@ def parse_uri(uri):
         source=QgsDataSourceUri(text)
         parts={'service':source.service() or source.param('service'),'repo':source.param('repo'),
                'dataset':source.param('dataset'),'schema':source.schema(),'table':source.table(),
-               'subset':source.sql()}
+               'subset':source.sql(),'read_only':_is_true(source.param(READ_ONLY_PARAM))}
     else:
         parts=dict(parse_qsl(text,keep_blank_values=True))
+        parts['read_only']=_is_true(parts.pop(READ_ONLY_PARAM,''))
     missing=[key for key in ('service','repo','dataset') if not parts.get(key)]
     if missing:
         raise ValueError('Endereço de camada do versionamento incompleto: falta '+', '.join(missing)+'.')
@@ -273,11 +294,263 @@ class ProviderEvents(QObject):
 
     kind is 'stale' (the activity changed in the service; reload), 'refused'
     (the service refused the save), 'local' (refused before any write) or
-    'saved'."""
+    'saved'.
+
+    `pendingSave` (repositório, situação, mensagem) diz, ao reabrir a
+    atividade, se o salvamento que ficou sem resposta (QGIS fechado depois
+    do envio) chegou ao serviço: situação 'chegou', 'nao_chegou' ou
+    'indeterminado' (`check_pending_saves`)."""
     saveReport=pyqtSignal(str,str,str)
+    pendingSave=pyqtSignal(str,str,str)
 
 
 events=ProviderEvents()
+
+
+# Edição sobre geração vencida -------------------------------------------------------
+# Depois de "Recarregar camada" (a atividade mudou no serviço), o salvamento
+# aplica os campos que o buffer mudou sobre o estado relido. Quando o serviço
+# também mudou um desses campos desde a leitura em que o operador editou, o
+# último a salvar venceria em silêncio: o provedor lista as sobreposições e
+# pede a decisão a quem a interface registrou aqui (`set_overlap_decider`,
+# painel.SaveReports). A função recebe (nome da camada, [sobreposições]) e
+# devolve OVERLAP_KEEP_MINE, OVERLAP_TAKE_SERVER ou None (cancelar). Sem quem
+# decida, o salvamento é recusado com a lista: nunca sobrescreve calado.
+OVERLAP_KEEP_MINE='mine'
+OVERLAP_TAKE_SERVER='server'
+GEOMETRY_KEY='$geometry'
+_overlap_decider=None
+
+
+def set_overlap_decider(callback):
+    global _overlap_decider
+    _overlap_decider=callback if callable(callback) else None
+
+
+def state_value(state,name):
+    """Valor de um campo (ou da geometria, `$geometry`) num estado `{id, properties, geometry}`."""
+    if state is None: return None
+    if name==GEOMETRY_KEY: return state.get('geometry')
+    return (state.get('properties') or {}).get(name)
+
+
+def same_value(left,right):
+    """Igualdade de dois valores da API como texto canônico (o lexema do número vale)."""
+    return values.dumps(left)==values.dumps(right)
+
+
+def overlap_text(overlaps,limit=12):
+    lines=[]
+    for item in overlaps[:limit]:
+        field_name='geometria' if item['field']==GEOMETRY_KEY else item['field']
+        lines.append('feição '+item['id']+', '+field_name)
+    more=len(overlaps)-limit
+    return '; '.join(lines)+(' e mais '+str(more) if more>0 else '')
+
+
+# Salvamento sem resposta (QGIS fechado depois do envio) ----------------------------
+# Antes de mandar o POST /features, o provedor grava um registro pequeno no
+# perfil do QGIS: repositório, classe, request_id, o resumo SHA-256 do pedido,
+# a geração esperada e as identidades de cada operação. Qualquer resposta do
+# serviço (gravou ou recusou) apaga o registro; só a falta de resposta o deixa.
+# Ao reabrir a atividade (`check_pending_saves`), o registro que sobrou é
+# conferido no serviço, e o operador sabe se o salvamento chegou antes de
+# redesenhar (uma feição redesenhada ganharia identidade nova e duplicaria a
+# que chegou). Repetir o mesmo pedido, mesmo noutra instância do provedor,
+# reusa o request_id do registro: o serviço responde o resultado guardado em
+# vez de gravar duas vezes. O registro não leva estado de feição.
+PENDING_DIRECTORY=None
+PENDING_ENV='SAP_VERSIONAMENTO_PENDENTES'
+BRASILIA=timezone(timedelta(hours=-3))
+
+
+def pending_directory():
+    if PENDING_DIRECTORY is not None: return Path(PENDING_DIRECTORY)
+    override=os.environ.get(PENDING_ENV)
+    if override: return Path(override)
+    try:
+        from qgis.core import QgsApplication
+        base=Path(QgsApplication.qgisSettingsDirPath())
+    except Exception:
+        base=CACHE_DIRECTORY
+    return base/'sap_versionamento'/'salvamentos_pendentes'
+
+
+def _repo_tag(service,repo):
+    return hashlib.sha256((check_url(service)+'|'+str(repo)).encode('utf-8')).hexdigest()[:20]
+
+
+def _pending_path(service,repo,request_id):
+    return pending_directory()/(_repo_tag(service,repo)+'-'+hashlib.sha256(str(request_id).encode('utf-8')).hexdigest()[:16]+'.json')
+
+
+def write_pending(service,repo,record):
+    """Grava o registro antes do envio (escrita atômica). False quando o disco recusa: o salvamento segue."""
+    path=_pending_path(service,repo,record['request_id'])
+    try:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        temporary=path.with_suffix('.tmp')
+        temporary.write_text(json.dumps(record,ensure_ascii=False),encoding='utf-8')
+        os.replace(temporary,path)
+        return True
+    except OSError as error:
+        QgsMessageLog.logMessage('Registro do salvamento em andamento não gravado: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+        return False
+
+
+def drop_pending(service,repo,request_id):
+    try: _pending_path(service,repo,request_id).unlink()
+    except OSError: pass
+
+
+def pending_records(service,repo):
+    """Registros de salvamento sem resposta de `repo`, do mais antigo ao mais novo."""
+    directory=pending_directory(); found=[]
+    try: paths=list(directory.glob(_repo_tag(service,repo)+'-*.json'))
+    except OSError: return []
+    for path in paths:
+        try: record=json.loads(path.read_text(encoding='utf-8'))
+        except (OSError,ValueError): continue
+        if isinstance(record,dict) and record.get('request_id') and str(record.get('repo'))==str(repo): found.append(record)
+    return sorted(found,key=lambda record:record.get('epoch',0))
+
+
+def pending_request_id(service,repo,digest):
+    """request_id de um pedido idêntico (mesmo resumo) que ficou sem resposta, ou None."""
+    return next((record['request_id'] for record in pending_records(service,repo) if record.get('digest')==digest),None)
+
+
+def _counts_text(record):
+    n=len(record.get('inserts') or []); m=len(record.get('updates') or []); k=len(record.get('deletes') or [])
+    return str(n)+' inclusão(ões), '+str(m)+' alteração(ões), '+str(k)+' exclusão(ões)'
+
+
+def _brasilia(record):
+    try: moment=datetime.fromtimestamp(float(record['epoch']),BRASILIA)
+    except (KeyError,TypeError,ValueError,OverflowError,OSError): return 'em data desconhecida'
+    return 'em '+moment.strftime('%d/%m/%Y às %H:%M')+' (horário de Brasília)'
+
+
+PENDING_KINDS={True:'chegou',False:'nao_chegou',None:'indeterminado'}
+
+
+def _clock(record):
+    """HH:mm (Brasília) do salvamento: o `at` do recibo do serviço, senão a hora do envio."""
+    moment=None
+    at=record.get('receipt_at')
+    if at:
+        try: moment=datetime.fromisoformat(str(at).replace('Z','+00:00'))
+        except ValueError: moment=None
+        if moment is not None and moment.tzinfo is None: moment=moment.replace(tzinfo=timezone.utc)
+    if moment is None:
+        try: moment=datetime.fromtimestamp(float(record['epoch']),timezone.utc)
+        except (KeyError,TypeError,ValueError,OverflowError,OSError): return None
+    return moment.astimezone(BRASILIA).strftime('%H:%M')
+
+
+def pending_save_text(record,landed):
+    """O aviso ao operador sobre um salvamento que ficou sem resposta."""
+    clock=_clock(record)
+    head='O salvamento de '+clock+' (Brasília)' if clock else 'O último salvamento'
+    where=(str(record.get('dataset'))+', enviado '+_brasilia(record)+'; o QGIS fechou antes da resposta')
+    counts=_counts_text(record)
+    if landed is True:
+        return (head+' chegou ao servidor: '+counts+'. Não redesenhe essas feições: elas já estão na camada ('+where+').')
+    if landed is False:
+        return (head+' não chegou: refaça essas edições. Nada dele foi gravado ('+counts+'; '+where+').')
+    return ('Não foi possível confirmar se o último salvamento de '+str(record.get('dataset'))+', enviado '+_brasilia(record)+
+            ', chegou ao servidor ('+counts+'). Confira as feições na camada antes de redesenhar.')
+
+
+def _present_ids(client,repo,dataset,ids):
+    found=set()
+    for start in range(0,len(ids),REFRESH_CHUNK):
+        chunk=ids[start:start+REFRESH_CHUNK]
+        page=values.loads(client.request_text('/repos/'+repo+'/features'+query(
+            dataset=dataset,ids=json.dumps(chunk),limit=500,map_geometry='false')))
+        found.update(str(item['feature']['id']) for item in page.get('items') or [])
+    return found
+
+
+RECEIPT_CAPABILITY='save_receipt_read'
+
+
+def receipt_landed(client,record):
+    """O recibo do serviço (`GET /repos/{repo}/saves/{request_id}`, capability
+    `save_receipt_read`, serviço 3.56.0; controle_acervo, service/src/save.rs
+    `receipt`): 200 é o salvamento que chegou (o `at` da revisão vai para
+    `record['receipt_at']`), 404 o que não chegou. Outra falha: None, e quem
+    chama confere pelo método antigo."""
+    from urllib.parse import quote
+    try:
+        answer=client.request('/repos/'+quote(str(record['repo']),safe='')+'/saves/'+quote(str(record['request_id']),safe=''))
+    except ServiceError as error:
+        if getattr(error,'status',0)==404: return False
+        QgsMessageLog.logMessage('Recibo do salvamento não lido ('+str(error)+'); a conferência segue pela geração.',LOG_TAG,
+                                 Qgis.MessageLevel.Warning)
+        return None
+    if isinstance(answer,dict) and answer.get('at'): record['receipt_at']=answer['at']
+    return True
+
+
+def pending_landed(client,record,capabilities=()):
+    """True quando o salvamento chegou, False quando não chegou, None quando não há como saber.
+
+    Com a capability `save_receipt_read`, o recibo do `request_id` responde
+    (`receipt_landed`); sem ela, ou sem resposta dele, valem os sinais abaixo.
+    A geração igual à esperada prova que nada foi gravado desde o envio. As
+    identidades das inclusões nascem no cliente (UUID): presentes, o
+    salvamento chegou (ele é atômico). Sem inclusão, o último salvamento do
+    clone (`GET /saves`) lista as identidades que tocou."""
+    if RECEIPT_CAPABILITY in (capabilities or ()):
+        landed=receipt_landed(client,record)
+        if landed is not None: return landed
+    repo=str(record['repo']); dataset=record['dataset']
+    status=client.request('/repos/'+repo+'/status')
+    if int(status['generation'])==int(record['expected_generation']): return False
+    inserts=[str(i) for i in record.get('inserts') or []]
+    if inserts:
+        present=_present_ids(client,repo,dataset,inserts)
+        if len(present)==len(set(inserts)): return True
+        return False if not present else None
+    ours={(dataset,str(i)) for i in (record.get('updates') or [])+(record.get('deletes') or [])}
+    if not ours: return None
+    saves=client.request('/repos/'+repo+'/saves')
+    undo=saves.get('undo') or {}
+    listed={(item.get('dataset'),str(item.get('id'))) for item in undo.get('listed') or []}
+    if ours<=listed: return True
+    if record.get('deletes') and not record.get('updates'):
+        present=_present_ids(client,repo,dataset,[str(i) for i in record['deletes']])
+        return not present
+    complete=undo.get('features') is not None and int(undo.get('features'))==len(listed)
+    return False if complete and not (ours&listed) else None
+
+
+def check_pending_saves(service,repo):
+    """Confere no serviço os salvamentos de `repo` que ficaram sem resposta e
+    avisa (events.pendingSave) se cada um chegou. Devolve [(registro, chegou)].
+    Com o serviço ainda inacessível, o registro fica para a próxima abertura."""
+    records=pending_records(service,repo)
+    if not records: return []
+    connection=connection_for(service)
+    if connection is None: return []
+    reports=[]
+    try: capabilities=connection.capabilities()
+    except (ServiceError,ValueError,KeyError,TypeError): capabilities=frozenset()
+    for record in records:
+        try:
+            landed=pending_landed(connection.client,record,capabilities)
+        except ServiceError as error:
+            if not getattr(error,'status',0): continue
+            landed=None
+        except (ValueError,KeyError,TypeError):
+            landed=None
+        drop_pending(service,repo,record['request_id'])
+        message=pending_save_text(record,landed)
+        QgsMessageLog.logMessage(message,LOG_TAG,Qgis.MessageLevel.Warning if landed is not True else Qgis.MessageLevel.Info)
+        events.pendingSave.emit(str(repo),PENDING_KINDS[landed],message)
+        reports.append((record,landed))
+    return reports
 
 
 # Local read cache --------------------------------------------------------------
@@ -810,6 +1083,7 @@ class Operation:
     dsg_id: str
     feature: dict=None      # desired state for 'put'
     added_fid: int=None     # edit-buffer id of an added feature
+    changed: tuple=()       # fields the buffer changed ('$geometry' for the geometry)
 
 
 @dataclass
@@ -864,6 +1138,10 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         self._cache=None; self._loader=None; self._count=0
         self._id_index=1 if os.environ.get('DSG_QGIS_NATIVE_CACHE','1')=='1' else 0
         self._save_keys={}
+        # Estado (texto) de cada feição na leitura em que o operador a editou
+        # pela primeira vez neste buffer: a base para achar o campo que o
+        # serviço também mudou depois de "Recarregar camada" (_overlaps).
+        self._edit_bases={}
         self._refusal=None; self._save=None; self.save_log=[]; self._added_ids={}; self._writer=uuid4().hex
         self.open_stats={}; self._reloading=False
         # Rules of the class in the repository model (None without model), and
@@ -873,8 +1151,11 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         # Layer filter (setSubsetString), evaluated over the cache; the count
         # of what passes it is kept for the generation it was counted at.
         self._subset=''; self._counted=None
+        # Camada só para ver (`somente_leitura=1` no endereço): sem edição.
+        self._read_only=False
         try:
             self._parts=parse_uri(uri)
+            self._read_only=bool(self._parts.get('read_only'))
             self._open()
             if self._parts['subset']:
                 subset_expression(self._parts['subset'],self._fields)
@@ -1008,7 +1289,8 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                 self.pushError(str(error)); return False
         self._subset=text; self._counted=None
         parts=self._parts
-        self._uri=make_uri(parts['service'],parts['repo'],parts['dataset'],parts['schema'],parts['table'],text)
+        self._uri=make_uri(parts['service'],parts['repo'],parts['dataset'],parts['schema'],parts['table'],text,
+                           read_only=parts.get('read_only',False))
         self._parts=dict(parts,subset=text)
         return True
 
@@ -1032,8 +1314,21 @@ class DsgVersioningProvider(QgsVectorDataProvider):
 
     def capabilities(self):
         c=Qgis.VectorProviderCapability
+        if self._read_only:
+            # Só para ver: o QGIS não oferece edição (supportsEditing falso, startEditing recusa).
+            return c.SelectAtId|c.ReloadData
         return (c.AddFeatures|c.DeleteFeatures|c.ChangeAttributeValues|c.ChangeGeometries|c.ChangeFeatures|
                 c.SelectAtId|c.ReloadData)
+
+    @property
+    def read_only(self):
+        """Camada só para ver ("Abrir Atividade do Operador"): nada se grava por ela."""
+        return self._read_only
+
+    def needs_follow(self,generation):
+        """Camada só para ver cujo cache ficou atrás da geração `generation` do repositório."""
+        if not (self._read_only and self._valid and self._loader) or self._reloading: return False
+        return self._loader.generation is None or int(generation)!=int(self._loader.generation)
 
     def defaultValue(self,fieldIndex):
         # A new feature gets its persistent identity when it is created, so a
@@ -1116,6 +1411,10 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         here, in one request."""
         self._refusal=None; self._violations=[]
         self._save=SaveRecord(hooked=True,generation_before=self.generation); self._log_save()
+        if self._read_only:
+            self._refusal=('local',READ_ONLY_REFUSAL)
+            events.saveReport.emit(self._uri,'local',READ_ONLY_REFUSAL)
+            return
         buffer=layer.editBuffer()
         if buffer is None: return
         try:
@@ -1138,6 +1437,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             if problems:
                 raise LocalRefusal('Salvamento recusado antes de enviar; nada foi gravado. '+' '.join(problems[:20])+
                                    (' E mais '+str(len(problems)-20)+' problema(s).' if len(problems)>20 else ''),violations=found)
+            self._settle_overlaps(layer,planned)
             self._send_batch(connection,self._save.actor,planned)
             self._save.sent=True
             return
@@ -1150,9 +1450,67 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         if self._refusal:
             events.saveReport.emit(self._uri,self._refusal[0],self._refusal[1])
 
-    def finish_save(self):
-        """End of a commit (afterCommitChanges/afterRollBack): later direct write calls are their own saves."""
+    def finish_save(self,layer=None):
+        """End of a commit (afterCommitChanges/afterRollBack): later direct write calls are their own saves.
+        The edit bases of features no longer in the buffer are forgotten."""
         if self._save is not None: self._save.finished=True
+        self._prune_edit_bases(layer)
+
+    # Edição sobre geração vencida ----------------------------------------------
+
+    def remember_edit_base(self,fid):
+        """Guarda o estado lido da feição `fid` na primeira edição dela neste buffer
+        (ligado a attributeValueChanged e geometryChanged por `attach_layer`)."""
+        try: fid=int(fid)
+        except (TypeError,ValueError): return
+        if fid<0 or not self._cache: return
+        row=self._cache.by_fid(fid)
+        if row is not None: self._edit_bases.setdefault(row[0],row[1])
+
+    def _prune_edit_bases(self,layer):
+        buffer=layer.editBuffer() if layer is not None and layer.isEditable() else None
+        if buffer is None:
+            self._edit_bases.clear(); return
+        alive=set()
+        for fid in set(buffer.changedAttributeValues())|set(buffer.changedGeometries()):
+            row=self._cache.by_fid(fid) if fid>=0 and self._cache else None
+            if row is not None: alive.add(row[0])
+        for dsg_id in list(self._edit_bases):
+            if dsg_id not in alive: del self._edit_bases[dsg_id]
+
+    def _overlaps(self,planned):
+        """Campos que o buffer mudou e que o serviço também mudou depois da leitura
+        em que o operador editou: [{id, field, base, server, mine, operation}]."""
+        found=[]
+        for operation in planned:
+            if operation.verb!='put' or not operation.changed or operation.added_fid is not None: continue
+            base=self._edit_bases.get(operation.dsg_id)
+            row=self._cache.by_id(operation.dsg_id)
+            if base is None or row is None or base==row[1]: continue
+            base=values.loads(base); current=values.loads(row[1])
+            for name in operation.changed:
+                was=state_value(base,name); now=state_value(current,name); mine=state_value(operation.feature,name)
+                if not same_value(was,now) and not same_value(mine,now):
+                    found.append({'id':operation.dsg_id,'field':name,'base':was,'server':now,'mine':mine,'operation':operation})
+        return found
+
+    def _settle_overlaps(self,layer,planned):
+        """Decide as sobreposições antes do envio: manter o do operador, ficar com o do
+        serviço (o campo volta ao valor relido) ou cancelar o salvamento."""
+        found=self._overlaps(planned)
+        if not found: return
+        title=layer.name() if layer is not None else self._parts['dataset']
+        decision=_overlap_decider(title,found) if _overlap_decider is not None else None
+        if decision==OVERLAP_KEEP_MINE: return
+        if decision==OVERLAP_TAKE_SERVER:
+            for item in found:
+                operation=item['operation']
+                if item['field']==GEOMETRY_KEY: operation.feature['geometry']=item['server']
+                else: operation.feature['properties'][item['field']]=item['server']
+            return
+        raise LocalRefusal('Salvamento não enviado: o serviço também mudou, depois da leitura em que você editou, '
+                           'campos que você mudou ('+overlap_text(found)+'). Nada foi gravado; as edições continuam no '
+                           'buffer. Decida, na tela de sobreposição, entre manter o seu valor e ficar com o do serviço.')
 
     def _stale_message(self,current=None):
         seen=str(self.generation)
@@ -1174,6 +1532,12 @@ class DsgVersioningProvider(QgsVectorDataProvider):
     def _batch_failure(self,error):
         if self._is_stale(error):
             return self._stale_message()
+        if getattr(error,'code',None)==REQUEST_REUSED:
+            # D042: pelo código. O identificador já foi esquecido (_send_batch):
+            # salvar de novo manda outro, e o conteúdo é gravado uma vez só.
+            return ('O serviço recusou este salvamento porque o identificador do pedido já tinha sido usado com outro '
+                    'conteúdo (é a proteção contra gravar em dobro). Nada foi gravado; as edições continuam no buffer. '
+                    'Salve de novo: o plugin manda um identificador novo.')
         if not getattr(error,'status',0):
             # No answer: the service may have written it. The same save sent
             # again carries the same request_id and is not written twice.
@@ -1193,6 +1557,13 @@ class DsgVersioningProvider(QgsVectorDataProvider):
 
     def _current(self,fid):
         row=self._cache.by_fid(fid)
+        if row is None and self._loader is not None:
+            # Depois de "Recarregar camada" o cache começa vazio e só a região que
+            # o mapa desenhar é relida: a feição editada fora dela volta por identidade.
+            try: self._loader.ensure_fids([int(fid)])
+            except (ServiceError,ValueError,sqlite3.Error) as error:
+                QgsMessageLog.logMessage('Releitura da feição '+str(fid)+' falhou: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+            row=self._cache.by_fid(fid)
         if row is None:
             raise LocalRefusal('Feição de fid '+str(fid)+' não está na leitura atual da camada; recarregue a camada.')
         return row[0],values.loads(row[1])
@@ -1225,9 +1596,11 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             except ValueError as error: raise LocalRefusal(label+': '+str(error)) from None
         self._check_model(dsg_id,properties)
         desired={'id':dsg_id,'properties':properties,'geometry':feature['geometry']}
+        changed=[name for name in properties if not same_value(properties[name],feature['properties'].get(name))]
         if geometry is not None:
             desired['geometry']=self._geometry_to_api(geometry,label)
-        return Operation('put',dsg_id,desired)
+            changed.append(GEOMETRY_KEY)
+        return Operation('put',dsg_id,desired,changed=tuple(changed))
 
     def _plan_delete(self,fid):
         dsg_id,_=self._current(fid)
@@ -1315,12 +1688,15 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         """Send the operations of one write call, in one batch."""
         connection,actor=self._begin_call()
         try:
-            self._send_batch(connection,actor,operations)
+            sent=self._send_batch(connection,actor,operations)
         except ServiceError as error:
             self._save.failed.append(('',self._service_message(error)))
             self._violations=list(error.violations)
             self._report('stale' if self._is_stale(error) else 'refused',self._batch_failure(error))
             return False
+        # Salvamento gravado: o plugin pede de novo a divergência com o bloco (obra F4,
+        # `conflitos.atividade.DivergenceWatch`); a barra de mensagens não mostra este aviso.
+        if sent is not None: events.saveReport.emit(self._uri,'saved','Salvamento gravado.')
         return True
 
     def _send_batch(self,connection,actor,operations):
@@ -1352,17 +1728,29 @@ class DsgVersioningProvider(QgsVectorDataProvider):
               'inserts':inserts,'updates':updates,'deletes':deletes}
         # SAP 3.0: the identity of the save is the login of the SAP token.
         if actor: body['actor']=actor
-        # The same save sent again (lost response) keeps its key.
-        key=values.dumps([self._parts['repo'],body])
-        body=dict(body,request_id=self._save_keys.setdefault(key,str(uuid4())))
+        # The same save sent again (lost response) keeps its key, also from
+        # another provider instance: the key of a save left without answer is
+        # kept on disk (write_pending) until an answer arrives.
+        service=self._parts['service']; repo=self._parts['repo']
+        key=values.dumps([repo,body])
+        digest=hashlib.sha256(key.encode('utf-8')).hexdigest()
+        request_id=self._save_keys.get(key) or pending_request_id(service,repo,digest) or str(uuid4())
+        self._save_keys[key]=request_id
+        body=dict(body,request_id=request_id)
+        write_pending(service,repo,{'versao':1,'repo':repo,'dataset':self._parts['dataset'],'request_id':request_id,
+                                    'digest':digest,'expected_generation':expected,'epoch':time.time(),
+                                    'inserts':[str(f['id']) for f in inserts],'updates':[str(f['id']) for f in updates],
+                                    'deletes':[str(i) for i in deletes]})
         try:
             result=values.loads(connection.client.request_text(self._path('/features'),values.dumps(body),'POST'))
         except ServiceError as error:
             # An answer from the service settles the key; only an unreachable
             # service (no status) may have written without answering.
-            if getattr(error,'status',0): self._save_keys.pop(key,None)
+            if getattr(error,'status',0):
+                self._save_keys.pop(key,None); drop_pending(service,repo,request_id)
             raise
-        self._save_keys.pop(key,None)
+        self._save_keys.pop(key,None); drop_pending(service,repo,request_id)
+        for dsg_id in [f['id'] for f in updates]+list(deletes): self._edit_bases.pop(str(dsg_id),None)
         generation=int(result['generation'])
         repository_state(self._parts['service'],self._parts['repo']).record(expected,generation,self._parts['dataset'],self._writer)
         with self._loader.lock:
@@ -1403,6 +1791,9 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                            ' feição(ões): o mapa mostra o estado enviado, que pode diferir do gravado. Recarregue a camada.')
 
     def _run(self,build):
+        if self._read_only:
+            # Só para ver: nenhum pedido de escrita sai, chame quem chamar.
+            self.pushError(READ_ONLY_REFUSAL); return False
         if self._confirming():
             return True
         if self._refusal:
@@ -1448,6 +1839,8 @@ class DsgVersioningProvider(QgsVectorDataProvider):
 
     def addFeatures(self,flist,flags=None):
         features=list(flist)
+        if self._read_only:
+            self.pushError(READ_ONLY_REFUSAL); return False,features
         if self._confirming():
             # Sent by the hook: give each added feature the fid of its identity.
             for feature in features:
@@ -1495,12 +1888,84 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         ServiceError. The cache is read again afterwards, so this layer shows
         the restored states. Other layers of the same activity see a foreign
         change and read again at their next access or save."""
+        if self._read_only: raise ValueError(READ_ONLY_REFUSAL)
         connection=self._connection()
         body={'expected_generation':self._effective_generation()}
         if connection.actor(): body['actor']=connection.actor()
         result=connection.client.request(self._path('/undo'),body,'POST')
         self.reload_from_service()
         return result
+
+
+# Following the generation (read-only layers) -----------------------------------
+
+class Follower(QObject):
+    """Acompanha a geração das camadas só para ver.
+
+    O cache de uma camada é uma cópia numa geração e só se confere quando uma
+    região nova é lida: sem isto, a camada do gerente mostraria para sempre o
+    estado da abertura. A cada FOLLOW_INTERVAL_MS, um GET /status por
+    repositório (a geração é do repositório inteiro) e, na camada que ficou
+    para trás, o mesmo `layer.reload()` do "Recarregar camada": o provedor
+    relê extensão e contagem, o cache se esvazia e o mapa e a tabela de
+    atributos se refazem pela geração nova. O timer só roda enquanto houver
+    camada só para ver no projeto."""
+
+    def __init__(self):
+        super().__init__()
+        self.ids=set(); self.ticks=0; self.reloads=0
+        self.timer=QTimer(self)
+        self.timer.timeout.connect(self.tick)
+
+    def add(self,layer):
+        self.ids.add(layer.id())
+        if not self.timer.isActive() or self.timer.interval()!=FOLLOW_INTERVAL_MS:
+            self.timer.start(FOLLOW_INTERVAL_MS)
+
+    def layers(self):
+        """{(serviço, repositório): [camadas]} das camadas só para ver vivas no projeto."""
+        project=QgsProject.instance(); groups={}
+        for layer_id in list(self.ids):
+            layer=project.mapLayer(layer_id)
+            if layer is None or layer.providerType()!=PROVIDER_KEY:
+                self.ids.discard(layer_id); continue
+            provider=layer.dataProvider()
+            # Camada inválida (projeto reaberto antes do login) espera a reconexão.
+            if not layer.isValid() or not getattr(provider,'read_only',False): continue
+            parts=provider._parts
+            groups.setdefault((parts['service'],parts['repo']),[]).append(layer)
+        return groups
+
+    def tick(self):
+        self.ticks+=1
+        groups=self.layers()
+        if not self.ids:
+            self.timer.stop(); return 0
+        reloaded=0
+        for (service,repo),layers in groups.items():
+            connection=connection_for(service)
+            if connection is None: continue
+            try:
+                generation=int(connection.client.request('/repos/'+repo+'/status')['generation'])
+            except (ServiceError,ValueError,KeyError,TypeError) as error:
+                QgsMessageLog.logMessage('Acompanhamento da geração de '+repo+' falhou: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+                continue
+            for layer in layers:
+                if layer.isEditable() or not layer.dataProvider().needs_follow(generation): continue
+                layer.reload(); layer.updateExtents(); layer.triggerRepaint()
+                reloaded+=1
+        self.reloads+=reloaded
+        return reloaded
+
+
+_follower=None
+
+
+def follower():
+    """O acompanhador único da sessão do QGIS (criado na primeira camada só para ver)."""
+    global _follower
+    if _follower is None: _follower=Follower()
+    return _follower
 
 
 # Registration -------------------------------------------------------------------
@@ -1529,6 +1994,10 @@ def attach_layer(layer):
     """Validate (and, with batch writes, send) the whole buffer before QGIS writes it (see `prepare_save`)."""
     if layer.providerType()!=PROVIDER_KEY or layer.property('dsg_versioning_attached'):
         return
+    if getattr(layer.dataProvider(),'read_only',False) and layer.isValid():
+        # Só para ver: a camada fica só de leitura no QGIS e acompanha a geração.
+        layer.setReadOnly(True)
+        follower().add(layer)
     if getattr(layer.dataProvider()._cache,'native',False):
         layer.setEditorWidgetSetup(0,QgsEditorWidgetSetup('Hidden',{}))
         config=layer.editFormConfig();config.setReadOnly(0,True);layer.setEditFormConfig(config)
@@ -1537,8 +2006,14 @@ def attach_layer(layer):
         if hasattr(provider,'prepare_save'): provider.prepare_save(layer)
     def after(*_args,layer=layer):
         provider=layer.dataProvider()
-        if hasattr(provider,'finish_save'): provider.finish_save()
+        if hasattr(provider,'finish_save'): provider.finish_save(layer)
+    def edited(fid,*_args,layer=layer):
+        # A base da edição: o estado lido quando o operador mexeu na feição.
+        provider=layer.dataProvider()
+        if hasattr(provider,'remember_edit_base'): provider.remember_edit_base(fid)
     layer.beforeCommitChanges.connect(before)
     layer.afterCommitChanges.connect(after)
     layer.afterRollBack.connect(after)
+    layer.attributeValueChanged.connect(edited)
+    layer.geometryChanged.connect(edited)
     layer.setProperty('dsg_versioning_attached',True)

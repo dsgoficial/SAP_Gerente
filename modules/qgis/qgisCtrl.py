@@ -158,12 +158,12 @@ class QgisCtrl(IQgisCtrl):
     def addLayerGroup(self, groupName, parentGroup=None):
         return self.apiQGis.addLayerGroup(groupName, parentGroup)
 
-    def loadLayer(self, dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable, name, groupParent=None):
-        return self.apiQGis.loadPostgresLayer(dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable, name, groupParent)
+    def loadAcompanhamentoLayer(self, server, layerName, label, groupParent=None):
+        return self.apiQGis.loadAcompanhamentoLayer(server, layerName, label, groupParent)
 
-    def startSapFP(self, sapCtrl):
+    def startSapFP(self, activityData, sessao=None):
         prodTool = ExternalPluginsFactoryMethod().getPlugin('ferramentaProducao')
-        prodTool.run(sapCtrl)
+        prodTool.run(activityData, sessao)
 
     def getActiveLayerAttribute(self, featureId, fieldName):
         return self.apiQGis.getActiveLayerAttribute(featureId, fieldName)

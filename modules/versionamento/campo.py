@@ -1,8 +1,11 @@
 """Modo local do tipo 4: o clone da atividade em GeoPackage, aberto direto pelo
 QGIS (provedor `ogr`), sem rede (contrato-sap.md, seção 9.4).
 
-O SAP Gerente baixa o arquivo do clone (seção 9.1) ao lado do pacote local e
-põe em `versionamento` o nome dele (`arquivo`, sem caminho) e o `sha256`. O
+O SAP Gerente ("Preparar campo") baixa o arquivo do clone (seção 9.1), grava o
+pacote da atividade na tabela `sap_campo` do próprio arquivo e o SHA-256 do
+arquivo pronto ao lado, em `<arquivo>.sha256` (o contrato está em
+`sapcampo.py`); quem chama `conferirArquivo` põe esse SHA-256 em
+`versionamento.sha256`. O
 arquivo é um repositório do serviço: a edição direta é capturada pelos
 gatilhos do próprio GeoPackage e registrada no servidor depois, no `prepare`,
 com a cobrança do modelo e da permissão da etapa. O que a edição direta exige
@@ -19,8 +22,8 @@ com a cobrança do modelo e da permissão da etapa. O que a edição direta exig
   `prepare`: o plugin a aplica na edição, para a recusa não chegar só na
   volta do arquivo.
 
-Abrir o arquivo no QGIS já muda os bytes dele, mesmo sem edição: o SHA-256 do
-pacote só confere antes da primeira abertura. A conferência fica registrada num
+Abrir o arquivo no QGIS já muda os bytes dele, mesmo sem edição (e o quadro
+"Controle" grava na `sap_campo`): o SHA-256 só confere antes da primeira abertura. A conferência fica registrada num
 arquivo ao lado (`<arquivo>.sap-conferido.json`), e nas aberturas seguintes vale
 a identidade do repositório (`dsg_meta.repo_id`).
 
@@ -58,26 +61,6 @@ _HEX64=re.compile('[0-9a-f]{64}')
 
 class CampoError(ValueError):
     """O GeoPackage de campo não pode ser usado: a mensagem diz por quê e o que fazer."""
-
-
-def nomeDoArquivo(versionamento):
-    """Nome do GeoPackage de campo no pacote (`versionamento.arquivo`), sem caminho."""
-    nome=str((versionamento or {}).get('arquivo') or '').strip()
-    if not nome:
-        raise CampoError('O pacote local não diz o nome do GeoPackage de campo (versionamento.arquivo). '
-                         'Gere o pacote de novo pelo SAP Gerente.')
-    if nome in ('.','..') or os.path.basename(nome)!=nome or '/' in nome or '\\' in nome:
-        raise CampoError('O nome do GeoPackage de campo no pacote tem caminho ('+nome+'); o pacote só pode trazer o nome do arquivo.')
-    return nome
-
-
-def localizarArquivo(nome,pastas):
-    """Primeiro `<pasta>/<nome>` que existe, ou None."""
-    for pasta in pastas:
-        if not pasta: continue
-        caminho=os.path.join(str(pasta),nome)
-        if os.path.isfile(caminho): return caminho
-    return None
 
 
 def sha256(caminho,bloco=1<<20):
@@ -157,6 +140,14 @@ def _lerMarcador(caminho):
         return None
 
 
+def shaConferido(caminho,repo_id):
+    """O SHA-256 da conferência já registrada ao lado do arquivo, se ela é deste `repo_id`; senão None."""
+    marca=_lerMarcador(caminho)
+    if marca and repo_id and marca.get('repo_id')==repo_id and _HEX64.fullmatch(str(marca.get('sha256') or '')):
+        return marca['sha256']
+    return None
+
+
 def conferirArquivo(caminho,versionamento):
     """Confere o GeoPackage de campo contra o pacote; CampoError quando não confere.
 
@@ -170,8 +161,8 @@ def conferirArquivo(caminho,versionamento):
     nome=os.path.basename(str(caminho))
     esperado=str(versionamento.get('sha256') or '').strip().lower()
     if not _HEX64.fullmatch(esperado):
-        raise CampoError('O pacote local não traz o SHA-256 do GeoPackage de campo (versionamento.sha256). '
-                         'Gere o pacote de novo pelo SAP Gerente.')
+        raise CampoError('Falta o SHA-256 do GeoPackage de campo '+nome+' (o arquivo '+nome+'.sha256 que o SAP Gerente '
+                         'grava ao lado no "Preparar campo"). Copie-o junto com o arquivo.')
     repo=str(versionamento.get('repo_id') or '')
     if not os.path.isfile(caminho):
         raise CampoError('GeoPackage de campo não encontrado: '+nome+'.')
@@ -181,8 +172,8 @@ def conferirArquivo(caminho,versionamento):
     else:
         atual=sha256(caminho)
         if atual!=esperado:
-            raise CampoError('O GeoPackage de campo '+nome+' não confere com o pacote local: SHA-256 '+atual+
-                             ', e o pacote espera '+esperado+'. Copie de novo o arquivo que o SAP Gerente baixou com este pacote.')
+            raise CampoError('O GeoPackage de campo '+nome+' não confere com o SHA-256 gravado ao lado ('+nome+'.sha256): '
+                             'o arquivo tem '+atual+', e o esperado é '+esperado+'. Copie de novo o arquivo que o SAP Gerente preparou.')
         estado='conferido'
     repositorio=lerRepositorio(caminho)
     meta=repositorio['meta']
@@ -190,7 +181,7 @@ def conferirArquivo(caminho,versionamento):
         raise CampoError('O arquivo '+nome+' não é um repositório do versionamento.')
     if meta.get('repo_id')!=repo:
         raise CampoError('O GeoPackage de campo '+nome+' é do repositório '+str(meta.get('repo_id'))+
-                         ', e o pacote local é do repositório '+repo+'.')
+                         ', e o pacote da atividade é do repositório '+repo+'.')
     if 'closure' in meta:
         raise CampoError('O clone do GeoPackage de campo '+nome+' está encerrado (integrado ou descartado) e não aceita edição.')
     if estado=='conferido':

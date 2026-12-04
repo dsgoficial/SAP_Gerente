@@ -45,7 +45,6 @@ from SAP_Gerente.widgets.createAllActivities  import CreateAllActivities
 from SAP_Gerente.widgets.createDefaultSteps  import CreateDefaultSteps
 from SAP_Gerente.widgets.profileProductionSetting import ProfileProductionSetting
 from SAP_Gerente.widgets.deleteWorkUnitActivities import DeleteWorkUnitActivities
-from SAP_Gerente.widgets.updateLayersQgisProject import UpdateLayersQgisProject
 from SAP_Gerente.widgets.mBlocks  import MBlocks
 from SAP_Gerente.widgets.mProductionData  import MProductionData
 from SAP_Gerente.widgets.associateBlockInputs  import AssociateBlockInputs
@@ -64,8 +63,8 @@ from SAP_Gerente.widgets.mHiddenColumnsProfile import MHiddenColumnsProfile
 from SAP_Gerente.widgets.reshapeUT import ReshapeUT
 from SAP_Gerente.widgets.cutUT import CutUT
 from SAP_Gerente.widgets.mergeUT import MergeUT
-from SAP_Gerente.widgets.setupSAPLocal import SetupSAPLocal
-from SAP_Gerente.widgets.endSAPLocal import EndSAPLocal
+from SAP_Gerente.widgets.prepararCampo import PrepararCampo
+from SAP_Gerente.widgets.devolverCampo import DevolverCampo
 from SAP_Gerente.widgets.mChangeReport import MChangeReport
 from SAP_Gerente.widgets.resetPropertiesUT import ResetPropertiesUT
 from SAP_Gerente.widgets.setRepositoryPluginURL import SetRepositoryPluginURL
@@ -92,7 +91,7 @@ from SAP_Gerente.widgets.gerarJsonEdicao import GerarJsonEdicao
 from SAP_Gerente.widgets.gerarMetadadoXml import GerarMetadadoXml
 from SAP_Gerente.widgets.versionamento import (
     VersionarLote, VersionarBloco, AcompanharVersionamento, CriarIntegracaoLote,
-    CriarIntegracaoBloco
+    CriarIntegracaoBloco, CriarBancoEdicao, ImportarBancoComoBase, ConflitosVersionamento
 )
 
 class DockDirector:
@@ -166,10 +165,6 @@ class DockDirector:
                     "widget" : lambda: FillComments(controller)
                 },
                 {
-                    "name" : 'Atualizar Camadas de Acompanhamento',
-                    "widget" : lambda: UpdateLayersQgisProject(controller, sap)
-                },
-                {
                     "name" : 'Criar Telas de Acompanhamento',
                     "widget" : lambda: CreateScreens(controller)
                 },
@@ -214,12 +209,12 @@ class DockDirector:
                     "widget" : lambda: MShortcut(controller, qgis, sap)
                 },
                 {
-                    "name" : 'Configurar SAP Local',
-                    "widget" : lambda: SetupSAPLocal(users, controller, qgis, sap)
+                    "name" : 'Preparar campo',
+                    "widget" : lambda: PrepararCampo(controller, qgis, sap)
                 },
                 {
-                    "name" : 'Finalizar SAP Local',
-                    "widget" : lambda: EndSAPLocal(controller, qgis, sap)
+                    "name" : 'Devolver campo',
+                    "widget" : lambda: DevolverCampo(controller, qgis, sap)
                 },
             ]:
             dockSapBuilder.addProjectManagementWidget(functionWidget['name'], functionWidget['widget'])
@@ -239,6 +234,17 @@ class DockDirector:
                 {
                     "name" : 'Bases versionadas',
                     "widget" : lambda: MProductionData(controller, qgis, sap)
+                },
+                # Preparo da base de edição (decisão do chefe, 2026-12-03): o
+                # servidor cria o banco UTM e o registra como origem; a origem
+                # vira base versionada pela importação.
+                {
+                    "name" : 'Criar Banco de Edição',
+                    "widget" : lambda: CriarBancoEdicao(controller, sap)
+                },
+                {
+                    "name" : 'Importar Banco como Base',
+                    "widget" : lambda: ImportarBancoComoBase(controller, sap)
                 },
                 {
                     "name" : 'Gerar Unidades de Trabalho',
@@ -277,6 +283,11 @@ class DockDirector:
                 {
                     "name" : 'Acompanhar Versionamento',
                     "widget" : lambda: AcompanharVersionamento(controller, sap)
+                },
+                # Conflitos por bloco e por lote (obra F3 e F4, 2026-12-03).
+                {
+                    "name" : 'Conflitos do Versionamento',
+                    "widget" : lambda: ConflitosVersionamento(controller, sap)
                 },
                 {
                     "name" : 'Criar Integração do Lote',

@@ -2,17 +2,18 @@ import json, requests, socket
 import hashlib
 import os
 import re
-import psycopg2
 import sqlite3
+import tempfile
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
-from SAP_Gerente.modules.sap.postgresql import Postgresql
 from SAP_Gerente.modules.sap.api.contrato import (
     PERFIL_GERENTE, MODULO_PRODUCAO,
     naoDisponivel, emAndamento, pacoteEhBaseVersionada,
     CODIGO_CONFLITO, CODIGO_NAO_EM_CAMPO, ErroVersionamento, codigoDaRecusa, versionamentoDoPacote,
-    nomeArquivoCampo, pacoteParaSAPLocal
+    nomeArquivoCampo, pacoteParaCampo, pluginsDoCliente, FORMATOS_EXPORTACAO_CONFLITOS
 )
+# O contrato da tabela `sap_campo` (cópia do SAP Operador, só biblioteca padrão).
+from SAP_Gerente.modules.versionamento import sapcampo
 
 SSL_VERIFY=False
 
@@ -49,10 +50,6 @@ class SapHttp:
         errorMessageBox = self.messageFactory.createMessage('ErrorMessageBox')
         errorMessageBox.show(parent, title, message)
 
-    def showQuestionMessageBox(self, parent, title, message):
-        questionMessageBox = self.messageFactory.createMessage('QuestionMessageBox')
-        return questionMessageBox.show(parent, title, message)
-    
     def showInfoMessageBox(self, parent, title, message):
         infoMessageBox = self.messageFactory.createMessage('InfoMessageBox')
         infoMessageBox.show(parent, title, message)
@@ -91,14 +88,10 @@ class SapHttp:
 
     def getActivityDataById(self, activityId):
         acitivityData = self.openActivity(activityId)
-        acitivityData['user'] = self.qgis.getSettingsVariable('sapmanager:user')
-        acitivityData['password'] = self.qgis.getSettingsVariable('sapmanager:password')
         return acitivityData
 
     def getNextActivityDataByUser(self, userId, nextActivity):
         acitivityData = self.openNextActivityByUser(userId, nextActivity)
-        acitivityData['user'] = self.qgis.getSettingsVariable('sapmanager:user')
-        acitivityData['password'] = self.qgis.getSettingsVariable('sapmanager:password')
         return acitivityData
 
     def _reAuth(self):
@@ -426,10 +419,10 @@ class SapHttp:
         return None
 
     # Pausar, reiniciar e voltar devolvem o ENVELOPE inteiro (`message` e
-    # `dados`): `dados.revogacao` diz se o acesso ao banco de edição foi mesmo
-    # fechado, e o clone da base versionada é cuidado pelo servidor. Quem chama
-    # monta o texto com `contrato.mensagemComRevogacao`. `None` é falha já
-    # mostrada por `checkError`.
+    # `dados`): `dados.versionamento` diz se o clone vivo das atividades
+    # encerradas foi mesmo descartado no serviço. Quem chama monta o texto com
+    # `contrato.mensagemComDescarte`. `None` é falha já mostrada por
+    # `checkError`.
     def _apiPostEnvelope(self, endpoint, postData, timeout=TIMEOUT):
         response = self.httpPostJson(
             url="{0}/{1}".format(self.getServer(), endpoint),
@@ -508,9 +501,6 @@ class SapHttp:
     def updateGroupStyles(self, data):
         return self._apiUpdate('producao/grupo_estilos', 'grupo_estilos', data)
 
-    def getStyleNames(self):
-        return self._apiGet('producao/estilos')
-
     def createStyles(self, data):
         return self._apiCreate('producao/estilos', 'estilos', data)
 
@@ -544,43 +534,25 @@ class SapHttp:
     def deleteRules(self, ids):
         return self._apiDelete('producao/regras', 'regras_ids', ids)
 
-    # O GRUPO DE REGRAS não existe no SAP 3.0 (nem no 2.3.6): a regra é
-    # `{nome, regra}` em /producao/regras.
-    def getRuleSet(self):
-        naoDisponivel('o grupo de regras não existe no SAP 3.0; as regras são cadastradas direto em "Gerenciador de Regras".')
-
-    def createRuleSet(self, data):
-        naoDisponivel('o grupo de regras não existe no SAP 3.0.')
-
-    def updateRuleSet(self, data):
-        naoDisponivel('o grupo de regras não existe no SAP 3.0.')
-
-    def deleteRuleSet(self, ids):
-        naoDisponivel('o grupo de regras não existe no SAP 3.0.')
-    
-    def getLayersQgisProject(self, projectInProgress, block, lotInProgress):
-        # Construir os parâmetros da query
+    def getCamadasAcompanhamento(self, projectInProgress, block, lotInProgress):
+        # O catálogo do provedor `sapacompanhamento` (SAP 3.0, 2.5.0): a mesma
+        # lista que `/gerencia_producao/view_acompanhamento` dava, com o esquema
+        # e a extensão de cada camada, e SEM credencial de banco. Os três
+        # filtros têm o mesmo significado de lá.
         params = []
-        
         if projectInProgress:
             params.append('em_andamento_projeto=true')
-            
         if lotInProgress:
             params.append('em_andamento_lote=true')
-            
         if block:
-            params.append(f'bloco={block["id"]}')
-        
-        # Juntar os parâmetros com &
+            params.append('bloco={0}'.format(int(block['id'])))
         query_string = '?' + '&'.join(params) if params else ''
-        
         response = self.httpGet(
-            url="{0}/gerencia_producao/view_acompanhamento{1}".format(self.getServer(), query_string)
+            url="{0}/camadas_acompanhamento{1}".format(self.getServer(), query_string)
         )
-        
         if response:
             return response.json()['dados']
-        return []
+        return {'camadas': []}
 
     # No SAP 3.0 o usuário é da PLATAFORMA (dgeo.usuario) e não há serviço de
     # autenticação externo: quem cria e edita conta é o administrador, na tela
@@ -960,14 +932,6 @@ class SapHttp:
     def deleteWorkUnitActivities(self, workUnitIds):
         return self._apiDelete('producao/unidade_trabalho/atividades', 'unidade_trabalho_ids', workUnitIds)
 
-    def updateLayersQgisProject(self):
-        response = self.httpPut(
-            url="{0}/gerencia_producao/refresh_views".format(self.getServer())
-        )
-        if response:
-            return response.json()['message']
-        return None
-
     # Projeto e lote do ACERVO: POST e PUT recebem UM objeto por vez (e não
     # uma lista sob uma chave), por isso o laço. A rota cobra perfil no módulo
     # Acervo (operador para criar e editar, gerente para apagar).
@@ -1046,8 +1010,12 @@ class SapHttp:
     def deleteAliasProfile(self, data):
         return self._apiDelete('producao/configuracao/perfil_alias', 'perfis_alias_ids', data)
 
-    def getPlugins(self):
-        return self._apiGet('gerencia_producao/plugins')
+    def getPlugins(self, cliente=None):
+        # Os plugins exigidos no login, por cliente (`cliente` em cada linha;
+        # contrato.pluginsDoCliente). O filtro é aqui, e não na consulta, para
+        # a lista sair certa também do servidor que ainda não filtra.
+        plugins = self._apiGet('gerencia_producao/plugins')
+        return pluginsDoCliente(plugins, cliente) if cliente else plugins
 
     def updatePlugins(self, data):
         return self._apiUpdate('gerencia_producao/plugins', 'plugins', data)
@@ -1142,9 +1110,6 @@ class SapHttp:
     def deleteHiddenColumnsProfile(self, data):
         return self._apiDelete('producao/configuracao/perfil_colunas_ocultas', 'perfil_colunas_ocultas_ids', data)
 
-    def getLastCompletedActivities(self):
-        return self._apiGet('acompanhamento/ultimas_atividades_finalizadas')
-
     def getRunningActivities(self):
         return self._apiGet('acompanhamento/atividades_em_execucao')
 
@@ -1201,210 +1166,214 @@ class SapHttp:
             return response.json()['message']
         return None
 
-    def _conexaoSAPLocal(self, dbData):
-        return Postgresql(
-            dbData['database'],
-            dbData['username'],
-            dbData['host'],
-            dbData['port'],
-            dbData['password']
-        )
+    # --- Campo da base versionada sem banco local (2.5.0) ----------------------
+    #
+    # O pacote da atividade vai DENTRO do GeoPackage de campo, na tabela
+    # `sap_campo`, e o SHA-256 do arquivo pronto, ao lado (`<arquivo>.sha256`).
+    # O contrato da tabela está num lugar só, `modules/versionamento/sapcampo.py`,
+    # cópia do SAP Operador (decisão do chefe da DGEO, 2026-12-03).
 
-    def checkSAPLocalDatabase(self, dbData):
-        # O banco local tem de ter `public.sap_local` vazia. Conferido ANTES de
-        # `iniciar_modo_local`, que muda a atividade no servidor: banco local
-        # recusado depois dele deixava a atividade em modo local sem pacote.
-        pg = self._conexaoSAPLocal(dbData)
-        try:
-            pg.execute(
-                '''
-                    SELECT * FROM public.sap_local;
-                ''',
-                ()
-            )
-        except psycopg2.errors.UndefinedTable:
-            raise Exception('Tabela "public.sap_local" não existe!')
-        result = pg.execute(
-            '''
-                SELECT count(*) FROM public.sap_local;
-            ''',
-            ()
+    @staticmethod
+    def _molduraEm4326(geom):
+        # A geometria da unidade de trabalho do pacote (EWKT, `SRID=4674;...`) em
+        # WKT no EPSG:4326, como a coluna `geom` do antigo `public.sap_local`
+        # (`ST_Transform(..., 4326)`), agora pela transformação do QGIS.
+        from qgis.core import (
+            Qgis, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCsException, QgsGeometry, QgsProject
         )
-        if result[0][0] != 0:
-            raise Exception('Há dados na tabela "public.sap_local"!')
-        return pg
-
-    def exportToSAPLocal(self, activityData):
-        pg = self.checkSAPLocalDatabase(activityData['local_db'])
-        # O pacote vai SEM segredo (`contrato.pacoteParaSAPLocal`): nem a senha
-        # do gerente no SAP nem a do banco local ficam gravadas no banco local.
-        pacote = pacoteParaSAPLocal(activityData)
-        pg.execute(
-            '''
-                INSERT INTO public.sap_local (
-                        atividade_id,
-                        json_atividade,
-                        geom
-                    )
-                    VALUES (
-                        %s,
-                        %s,
-                        ST_Transform(ST_GeomFromEWKT(%s), 4326)
-                    )
-                    RETURNING *;
-            ''',
-            (
-                pacote['dados']['atividade']['id'],
-                json.dumps(pacote),
-                pacote['dados']['atividade']['geom']
-            )
-        )
-
-    def validDBEndLocalMode(
-            self,
-            database,
-            host,
-            port,
-            username,
-            password
-        ):
-        try:
-            pg = Postgresql(
-                database,
-                username,
-                host,
-                port,
-                password
-            )
-            result = pg.execute(
-                '''
-                    SELECT count(*) FROM public.sap_local;
-                ''',
-                ()
-            )
-            if result[0][0] == 0:
-                return False
-            result = pg.execute(
-                '''
-                    SELECT
-                        EXTRACT (EPOCH FROM data_inicio),
-                        EXTRACT (EPOCH FROM data_fim),
-                        nome_usuario,
-                        usuario_uuid
-                    FROM public.sap_local;
-                ''',
-                ()
-            )
-            if len([ d for d in result[0] if d is None]) > 0:
-                return False
-            return True
-        except Exception:
-            return False
-
-    def readSAPLocal(self, pg):
-        result = pg.execute(
-            '''
-                SELECT
-                    atividade_id,
-                    data_inicio::text,
-                    data_fim::text,
-                    usuario_uuid,
-                    json_atividade
-                FROM public.sap_local;
-            ''',
-            ()
-        )
-        result = result[0]
-        pacote = result[4]
-        if isinstance(pacote, str):
+        texto = str(geom or '').strip()
+        srid = 4326
+        wkt = texto
+        if texto.upper().startswith('SRID='):
+            cabecalho, _, wkt = texto.partition(';')
             try:
-                pacote = json.loads(pacote)
+                srid = int(cabecalho.split('=', 1)[1])
             except ValueError:
-                pacote = None
-        return {
-            'corpo': {
-                'atividade_id': result[0],
-                'data_inicio': result[1],
-                'data_fim': result[2],
-                'usuario_uuid': result[3]
-            },
-            'pacote': pacote if isinstance(pacote, dict) else {}
-        }
-
-    def endLocalMode(self, dbData, fieldFolder=None, resolveConflict=None):
-        # Base versionada (tipo 4, contrato 9.2 e 9.4): o arquivo de campo volta
-        # ao servidor ANTES de `finalizar_modo_local`. `resolveConflict(erro,
-        # pacote)` abre a resolução do 409 de conflito e diz se vale finalizar
-        # de novo; sem ela, ou recusada, o 409 sobe como `ErroVersionamento`.
-        pg = self._conexaoSAPLocal(dbData)
-        registro = self.readSAPLocal(pg)
-        # Pacote SEM base versionada: só o que um SAP Gerente anterior à 2.4.0
-        # pode ter levado a campo (desde a 2.4.0 o "Configurar SAP Local" só
-        # aceita a base versionada). Ele só finaliza, sem nada do dado de
-        # produção, para a atividade que já estava em campo na troca de versão
-        # não ficar presa em modo local.
-        if not pacoteEhBaseVersionada(registro['pacote']):
-            response = self.httpPutJson(
-                url="{0}/gerencia_producao/finalizar_modo_local".format(self.getServer()),
-                postData=registro['corpo'],
-                timeout=TIMEOUT
+                raise Exception('A geometria da unidade de trabalho tem um SRID ilegível ({0}).'.format(cabecalho))
+        geometria = QgsGeometry.fromWkt(wkt)
+        if geometria is None or geometria.isNull() or geometria.isEmpty():
+            raise Exception('A atividade não trouxe a geometria da unidade de trabalho (moldura) legível.')
+        if srid != 4326:
+            transformacao = QgsCoordinateTransform(
+                QgsCoordinateReferenceSystem('EPSG:{0}'.format(srid)),
+                QgsCoordinateReferenceSystem('EPSG:4326'),
+                QgsProject.instance()
             )
-            if response:
-                return response.json()['message']
+            try:
+                resultado = geometria.transform(transformacao)
+            except QgsCsException as e:
+                raise Exception('A moldura não passa do EPSG:{0} para o EPSG:4326: {1}'.format(srid, e))
+            if resultado != Qgis.GeometryOperationResult.Success:
+                raise Exception('A moldura não passa do EPSG:{0} para o EPSG:4326 ({1}).'.format(srid, resultado))
+        return geometria.asWkt()
+
+    @staticmethod
+    def _conferirPasta(pasta):
+        # A pasta do arquivo de campo aceita gravação: conferido ANTES do
+        # `iniciar_modo_local`, que muda a atividade no servidor.
+        if not (pasta and os.path.isdir(pasta)):
+            raise Exception('Escolha a pasta onde gravar o arquivo de campo. Nada foi iniciado.')
+        try:
+            descritor, teste = tempfile.mkstemp(prefix='.sap_campo_', dir=pasta)
+            os.close(descritor)
+            os.remove(teste)
+        except OSError as e:
+            raise Exception('A pasta do arquivo de campo não aceita gravação ({0}). Nada foi iniciado.'.format(e))
+
+    def prepareFieldFile(self, activityId, folder):
+        # "Preparar campo" (substitui o "Configurar SAP Local"). As conferências
+        # vêm ANTES do `iniciar_modo_local`, que muda o servidor: a pasta, a base
+        # versionada e a moldura. Depois dele: o pacote relido (só então ele tem
+        # o `repo_id` do clone), o download, a `sap_campo` gravada no arquivo e
+        # SÓ ENTÃO o SHA-256, que o SAP Operador confere, gravado ao lado.
+        # Devolve `{arquivo, caminho, sha256}`, ou None quando o servidor recusou
+        # o `iniciar_modo_local` (a recusa já foi mostrada por `checkError`).
+        # Falha depois do `iniciar_modo_local` sai com `modoLocalIniciado`.
+        self._conferirPasta(folder)
+        activityData = self.getActivityDataById(activityId)
+        if not pacoteEhBaseVersionada(activityData):
+            raise Exception(
+                'O dado de produção da atividade {0} não é uma base versionada, e o SAP '
+                'Gerente só leva a campo atividade de base versionada. Nada foi '
+                'iniciado.'.format(activityId)
+            )
+        atividade = ((activityData or {}).get('dados') or {}).get('atividade') or {}
+        try:
+            moldura = self._molduraEm4326(atividade.get('geom'))
+        except Exception as e:
+            raise Exception('{0} Nada foi iniciado.'.format(e))
+        if self.startLocalMode(activityId) is None:
             return None
-        self._returnFieldFile(pg, registro, fieldFolder)
+        caminho = None
+        try:
+            activityData = self.getActivityDataById(activityId)
+            versionamento = versionamentoDoPacote(activityData)
+            if versionamento is None:
+                raise Exception('O pacote da atividade não trouxe a seção "versionamento".')
+            nome, _ = self.downloadFieldFile(activityId, folder, versionamento.get('repo_id'))
+            caminho = os.path.join(folder, nome)
+            pacote = pacoteParaCampo(activityData, nome)
+            sapcampo.criar(caminho, activityId, pacote, moldura)
+            sha256 = sapcampo.sha256(caminho)
+            sapcampo.gravarSha256(caminho, sha256)
+            # Prova da escrita: o que o SAP Operador vai ler, relido do arquivo.
+            relido = sapcampo.ler(caminho)
+            relidoRepo = (versionamentoDoPacote(relido['pacote']) or {}).get('repo_id')
+            if (
+                    relido['atividade_id'] != int(activityId)
+                    or relidoRepo != versionamento.get('repo_id')
+                    or sapcampo.lerSha256(caminho) != sha256
+                    or sapcampo.sha256(caminho) != sha256
+                ):
+                raise Exception(
+                    'O arquivo de campo {0} não ficou como gravado (atividade {1}, repositório {2}).'.format(
+                        nome, relido['atividade_id'], relidoRepo)
+                )
+            return {'arquivo': nome, 'caminho': caminho, 'sha256': sha256}
+        except Exception as e:
+            # O arquivo baixado nesta chamada ainda não tem edição de campo: não
+            # fica pela metade na pasta (sem a `sap_campo` ou sem o `.sha256`).
+            if caminho:
+                for resto in (caminho, sapcampo.caminhoSha256(caminho), caminho + '-wal', caminho + '-shm'):
+                    try:
+                        if os.path.exists(resto):
+                            os.remove(resto)
+                    except OSError:
+                        pass
+            e.modoLocalIniciado = True
+            raise
+
+    def returnFieldFile(self, path, resolveConflict=None):
+        # "Devolver campo" (substitui o "Finalizar SAP Local"): tudo vem do
+        # arquivo. O controle da `sap_campo` (início, fim, nome e UUID de quem
+        # executou) tem de estar preenchido e válido ANTES de qualquer chamada ao
+        # servidor. Depois o arquivo volta ao servidor e SÓ ENTÃO se chama
+        # `finalizar_modo_local`. `resolveConflict(erro, pacote)` abre a
+        # resolução do 409 de conflito e diz se vale finalizar de novo; sem ela,
+        # ou recusada, o 409 sobe como `ErroVersionamento`.
+        nome = os.path.basename(path or '')
+        if not (path and os.path.isfile(path)):
+            raise Exception('Escolha o arquivo de campo (GeoPackage) a devolver. Nada foi enviado.')
+        # O que o QGIS editou e não passou pelo checkpoint está no `-wal`: sem
+        # consolidar, nem a `sap_campo` lida nem o arquivo que sobe levam essas
+        # edições.
+        self._consolidarWal(path, nome)
+        try:
+            registro = sapcampo.ler(path)
+        except sapcampo.SapCampoError as e:
+            raise ErroVersionamento('{0} Nada foi enviado ao servidor.'.format(e))
+        faltas = sapcampo.faltasDoControle(registro)
+        if faltas:
+            raise ErroVersionamento(
+                'O controle do arquivo de campo {0} não está pronto para a devolução: {1}. Preencha o quadro '
+                '"Controle" no SAP Operador e use "Devolver campo" de novo. Nada foi enviado ao '
+                'servidor.'.format(nome, '; '.join(faltas))
+            )
+        pacote = registro['pacote']
+        atividadePacote = ((pacote.get('dados') or {}).get('atividade') or {}).get('id')
+        if not pacoteEhBaseVersionada(pacote) or atividadePacote != registro['atividade_id']:
+            raise ErroVersionamento(
+                'O pacote da sap_campo do arquivo {0} não é de base versionada da atividade {1}. Nada foi '
+                'enviado ao servidor.'.format(nome, registro['atividade_id'])
+            )
+        corpo = sapcampo.corpoDaFinalizacao(registro)
+        self._returnFieldFile(path, registro)
         while True:
             try:
-                return self.finishLocalModeVersioned(registro['corpo'])
+                return self.finishLocalModeVersioned(corpo)
             except ErroVersionamento as erro:
                 if (
                         erro.codigo == CODIGO_CONFLITO
                         and resolveConflict
-                        and resolveConflict(erro, registro['pacote'])
+                        and resolveConflict(erro, pacote)
                     ):
                     continue
                 raise
 
-    def _returnFieldFile(self, pg, registro, fieldFolder):
+    @staticmethod
+    def _gravarMarca(caminho, nome, sha256, identidade, divergente=None):
+        # As marcas da devolução aceita vão para a `sap_campo` DEPOIS da subida,
+        # e mudam os bytes do arquivo. Não atrapalham uma nova subida nem a
+        # finalização repetida: o serviço não compara a `sap_campo` (ela não casa
+        # com `dsg_*`, `v_*` nem `*_dsg_*`, `field_file.rs`), o SAP recusa a
+        # segunda subida com `nao_em_campo` antes do serviço, e a finalização
+        # repetida confere a identidade do repositório (`dsg_meta.repo_id` e
+        # `dsg_seq.last`, que a gravação na `sap_campo` não muda), nunca os bytes.
+        try:
+            sapcampo.gravarEnvio(
+                caminho, sha256,
+                identidade['repo_id'] if identidade else None,
+                identidade['seq'] if identidade else None,
+                divergente
+            )
+        except sapcampo.SapCampoError as e:
+            raise ErroVersionamento(
+                'O servidor recebeu o arquivo de campo {0}, mas a marca da devolução não foi gravada nele ({1}). '
+                'A atividade não foi finalizada: use "Devolver campo" de novo, e o arquivo será conferido com o '
+                'clone no servidor antes de finalizar.'.format(nome, e)
+            )
+
+    def _returnFieldFile(self, caminho, registro):
         pacote = registro['pacote']
         versionamento = versionamentoDoPacote(pacote) or {}
-        nome = versionamento.get('arquivo')
-        if not nome or os.path.basename(nome) != nome:
-            raise Exception(
-                'O pacote do banco local não diz o arquivo de campo (versionamento.arquivo): '
-                'ele não foi configurado por esta versão do SAP Gerente.'
-            )
-        if not fieldFolder:
-            raise Exception('Escolha a pasta do arquivo de campo ({0}).'.format(nome))
-        caminho = os.path.join(fieldFolder, nome)
-        if not os.path.isfile(caminho):
-            raise Exception('O arquivo de campo {0} não está na pasta escolhida.'.format(nome))
-        # O que o QGIS editou e não passou pelo checkpoint está no `-wal`: sem
-        # consolidar, o arquivo que sobe não leva essas edições.
-        self._consolidarWal(caminho, nome)
+        nome = os.path.basename(caminho)
         # A identidade lida antes do SHA-256: ler o arquivo pelo SQLite não pode
         # mudar os bytes que sobem depois.
         identidade = self._identidadeCampo(caminho)
-        # O SHA-256 é o do arquivo que sobe, calculado agora. O `sha256` do
-        # pacote é o do download e não confere depois de o QGIS abrir o arquivo
-        # (abrir já muda os bytes); o `<arquivo>.sap-conferido.json` que o SAP
-        # Operador grava ao lado não é lido nem enviado.
+        # O SHA-256 é o do arquivo que sobe, calculado agora. O `.sha256` ao lado
+        # é o do "Preparar campo" e não confere depois de o QGIS abrir o arquivo
+        # (abrir já muda os bytes, e o quadro "Controle" grava na `sap_campo`).
         sha256 = self._sha256(caminho)
         # Uma devolução anterior que o servidor não confirmou por inteiro: a
-        # finalização para sempre com o mesmo motivo, nunca calada.
-        if versionamento.get('enviado_divergente'):
-            raise ErroVersionamento(versionamento['enviado_divergente'])
-        # Reenvio do MESMO arquivo (finalização anterior parou num conflito
-        # depois de devolver o campo): o servidor já o tem e já limpou o
-        # `em_campo`, então só a finalização se repete.
-        if versionamento.get('enviado_sha256') == sha256:
-            return
-        # Já devolvido, e os bytes mudaram (o arquivo foi reaberto no QGIS, que
-        # muda os bytes só de abrir): vale a identidade do repositório, não os
-        # bytes. Sem edição capturada depois da devolução, o servidor tem tudo e
-        # só a finalização se repete; com edição nova, para com o motivo.
-        if versionamento.get('enviado_sha256') and 'enviado_seq' in versionamento:
-            self._conferirJaDevolvido(nome, versionamento, identidade)
+        # devolução para sempre com o mesmo motivo, nunca calada.
+        if registro.get('enviado_divergente'):
+            raise ErroVersionamento(registro['enviado_divergente'])
+        # Já devolvido (a marca grava depois da subida, então os bytes nunca são
+        # os que subiram): vale a identidade do repositório, não os bytes. Sem
+        # edição capturada depois da devolução, o servidor tem tudo e só a
+        # finalização se repete; com edição nova, para com o motivo.
+        if registro.get('enviado_sha256') and registro.get('enviado_seq') is not None:
+            self._conferirJaDevolvido(nome, registro, identidade)
             return
         repoId = versionamento.get('repo_id')
         if identidade and repoId and identidade['repo_id'] != repoId:
@@ -1413,44 +1382,33 @@ class SapHttp:
                 'Nada foi enviado nem finalizado.'.format(nome, identidade['repo_id'], repoId)
             )
         try:
-            resposta = self.uploadFieldFile(registro['corpo']['atividade_id'], caminho)
+            resposta = self.uploadFieldFile(registro['atividade_id'], caminho)
         except ErroVersionamento as erro:
             if erro.codigo != CODIGO_NAO_EM_CAMPO:
                 raise
             # O clone já saiu de campo: um arquivo já voltou ao servidor (a
-            # marca local se perdeu, ou a devolução foi por outro caminho). Se
-            # a marca diz que voltou OUTRO arquivo, este foi editado depois, e
-            # as edições novas não entram: para, em vez de finalizar calado.
-            if versionamento.get('enviado_sha256'):
+            # marca se perdeu, ou a devolução foi por outro caminho). Uma marca
+            # sem a identidade (o arquivo devolvido não era um repositório
+            # legível) não prova que é este: para, em vez de finalizar calado.
+            if registro.get('enviado_sha256'):
                 raise ErroVersionamento(
                     'O arquivo de campo {0} mudou depois de devolvido ao servidor, que já tem a '
                     'versão anterior e não aceita outra. Nada foi finalizado.'.format(nome),
                     status=erro.status, codigo=erro.codigo, dados=erro.dados
                 )
-            # Sem a marca (a gravação dela no banco local falhou depois de uma
+            # Sem a marca (a gravação dela no arquivo falhou depois de uma
             # devolução aceita, ou a devolução foi por outro caminho): o arquivo
-            # da pasta é conferido com o clone que o servidor tem antes de
-            # finalizar, e a marca é gravada com o que conferiu.
+            # é conferido com o clone que o servidor tem antes de finalizar, e a
+            # marca é gravada com o que conferiu.
             self._conferirComOServidor(nome, versionamento, identidade)
-            versionamento['enviado_sha256'] = sha256
-            versionamento['enviado_repo_id'] = identidade['repo_id']
-            versionamento['enviado_seq'] = identidade['seq']
-            pg.execute(
-                '''
-                    UPDATE public.sap_local SET json_atividade = %s RETURNING atividade_id;
-                ''',
-                (json.dumps(pacote),)
-            )
+            self._gravarMarca(caminho, nome, sha256, identidade)
             return
-        versionamento['enviado_sha256'] = sha256
         divergencia = None
         if identidade:
             # O que a devolução prova: o servidor relê o clone que recebeu e
             # responde `repo_id` e `pending_versions` (as versões capturadas a
             # registrar). Têm de ser as do arquivo: menos versões no servidor
             # seria edição de campo perdida no caminho.
-            versionamento['enviado_repo_id'] = identidade['repo_id']
-            versionamento['enviado_seq'] = identidade['seq']
             dados = (resposta or {}).get('dados') if isinstance(resposta, dict) else None
             dados = dados if isinstance(dados, dict) else {}
             servidorRepo = dados.get('repo_id')
@@ -1467,13 +1425,7 @@ class SapHttp:
                     'A atividade não foi finalizada, para nenhuma edição de campo sumir em silêncio; '
                     'verifique o clone da atividade no servidor antes de finalizar.'
                 ).format(nome, divergencia)
-                versionamento['enviado_divergente'] = divergencia
-        pg.execute(
-            '''
-                UPDATE public.sap_local SET json_atividade = %s RETURNING atividade_id;
-            ''',
-            (json.dumps(pacote),)
-        )
+        self._gravarMarca(caminho, nome, sha256, identidade, divergencia)
         if divergencia:
             raise ErroVersionamento(divergencia)
 
@@ -1513,14 +1465,14 @@ class SapHttp:
 
     def _conferirComOServidor(self, nome, versionamento, identidade):
         # O servidor já tem um arquivo de campo desta atividade (`nao_em_campo`)
-        # e o pacote local não diz qual. O clone de campo é GeoPackage, e o
+        # e a `sap_campo` do arquivo não diz qual. O clone de campo é GeoPackage, e o
         # `generation` do `status` dele no serviço é `dsg_seq.last` mais o
         # `schema_generation` do `dsg_meta` (`storage-gpkg`, `repo.rs`): a mesma
         # conta feita no arquivo da pasta. Igual, o servidor tem tudo o que o
         # arquivo capturou; qualquer outra coisa para, com o motivo.
         semMarca = (
-            'O servidor já tem um arquivo de campo devolvido desta atividade, e o pacote local não diz '
-            'qual (a marca da devolução não foi gravada no banco local). '
+            'O servidor já tem um arquivo de campo devolvido desta atividade, e o arquivo não diz '
+            'qual (a marca da devolução não foi gravada nele). '
         )
         if identidade is None:
             raise ErroVersionamento(
@@ -1567,10 +1519,10 @@ class SapHttp:
 
     @staticmethod
     def _conferirJaDevolvido(nome, versionamento, identidade):
-        # O arquivo já voltou ao servidor (a marca `enviado_*` do pacote) e os
-        # bytes mudaram depois. Igual pela identidade e sem versão capturada
-        # depois da devolução: nada a subir. Qualquer outra coisa para, com o
-        # motivo, sem finalizar.
+        # O arquivo já voltou ao servidor (as marcas `enviado_*` da `sap_campo`,
+        # em `versionamento`) e os bytes mudaram depois. Igual pela identidade e
+        # sem versão capturada depois da devolução: nada a subir. Qualquer outra
+        # coisa para, com o motivo, sem finalizar.
         if identidade is None:
             raise ErroVersionamento(
                 'O arquivo de campo {0} mudou depois de devolvido ao servidor e não é mais um repositório '
@@ -1589,8 +1541,8 @@ class SapHttp:
             raise ErroVersionamento(
                 'O arquivo de campo {0} tem {1} edição(ões) gravada(s) depois de devolvido ao servidor ({2}). '
                 'O servidor já tem o arquivo devolvido e não aceita outro, então elas não entrariam na '
-                'finalização: nada foi finalizado. Para finalizar com o que o servidor já tem, ponha na pasta '
-                'o arquivo como foi devolvido.'.format(nome, novas, versoes)
+                'finalização: nada foi finalizado. Para finalizar com o que o servidor já tem, devolva '
+                'o arquivo como ele foi devolvido.'.format(nome, novas, versoes)
             )
         if novas < 0:
             raise ErroVersionamento(
@@ -1611,7 +1563,7 @@ class SapHttp:
         recusa = (
             'O arquivo de campo {0} tem edições que ainda não foram gravadas nele (estão em '
             '{0}-wal), e não foi possível consolidá-las{1}. Feche o arquivo no QGIS (e em '
-            'qualquer outro programa) e use "Finalizar SAP Local" de novo. Nada foi enviado.'
+            'qualquer outro programa) e use "Devolver campo" de novo. Nada foi enviado.'
         )
         try:
             conexao = sqlite3.connect(caminho, timeout=2)
@@ -1693,7 +1645,7 @@ class SapHttp:
                 # Pode ser o campo de uma configuração anterior, com edições:
                 # nunca sobrescrito.
                 raise Exception(
-                    'Já existe o arquivo {0} na pasta escolhida. Mova-o antes de configurar de novo.'.format(nome)
+                    'Já existe o arquivo {0} na pasta escolhida. Mova-o antes de preparar de novo.'.format(nome)
                 )
             parcial = destino + '.part'
             h = hashlib.sha256()
@@ -1837,9 +1789,6 @@ class SapHttp:
     def getMonitoringProfiles(self):
         return self._apiGet('microcontrole/configuracao/perfil_monitoramento')
 
-    def updateMonitoringProfiles(self, data):
-        return self._apiUpdate('microcontrole/configuracao/perfil_monitoramento', 'perfis_monitoramento', data)
-
     def getMonitoringTypes(self):
         return self._apiGet('microcontrole/tipo_monitoramento')
     
@@ -1857,12 +1806,6 @@ class SapHttp:
     def getFilaPrioritaria(self):
         return self._apiGet('gerencia_producao/fila_prioritaria')
 
-    def updateFilaPrioritaria(self, data):
-        return self._apiUpdate('gerencia_producao/fila_prioritaria', 'fila_prioritaria', data)
-
-    def getAtividadeSubfase(self):
-        return self._apiGet('acompanhamento/atividade_subfase')
-    
     ###############################
     def deleteUTWithoutActivity(self):
         # SAP 3.0: a confirmação é o NOME DA AÇÃO no corpo.
@@ -1905,17 +1848,11 @@ class SapHttp:
     def atualizaInformacoesEdicao(self, data):
         return self._apiUpdate('metadados/informacoes_edicao', 'informacoes_edicao', data)
 
-    def deletaInformacoesEdicao(self, ids):
-        return self._apiDelete('metadados/informacoes_edicao', 'informacoes_edicao_ids', ids)
-
     def getSensorCartaOrtoimagem(self):
         return self._apiGet('metadados/sensor_carta_ortoimagem')
 
     def criaSensorCartaOrtoimagem(self, data):
         return self._apiCreate('metadados/sensor_carta_ortoimagem', 'sensor_carta_ortoimagem', data)
-
-    def atualizaSensorCartaOrtoimagem(self, data):
-        return self._apiUpdate('metadados/sensor_carta_ortoimagem', 'sensor_carta_ortoimagem', data)
 
     def deletaSensorCartaOrtoimagem(self, ids):
         return self._apiDelete('metadados/sensor_carta_ortoimagem', 'sensor_carta_ortoimagem_ids', ids)
@@ -1926,9 +1863,6 @@ class SapHttp:
     def criaImagensCartaOrtoimagem(self, data):
         return self._apiCreate('metadados/imagens_carta_ortoimagem', 'imagens_carta_ortoimagem', data)
 
-    def atualizaImagensCartaOrtoimagem(self, data):
-        return self._apiUpdate('metadados/imagens_carta_ortoimagem', 'imagens_carta_ortoimagem', data)
-
     def deletaImagensCartaOrtoimagem(self, ids):
         return self._apiDelete('metadados/imagens_carta_ortoimagem', 'imagens_carta_ortoimagem_ids', ids)
 
@@ -1937,12 +1871,6 @@ class SapHttp:
 
     def criaClassesComplementaresOrto(self, data):
         return self._apiCreate('metadados/classes_complementares_orto', 'classes_complementares_orto', data)
-
-    def atualizaClassesComplementaresOrto(self, data):
-        return self._apiUpdate('metadados/classes_complementares_orto', 'classes_complementares_orto', data)
-
-    def deletaClassesComplementaresOrto(self, ids):
-        return self._apiDelete('metadados/classes_complementares_orto', 'classes_complementares_orto_ids', ids)
 
     def getPerfilClassesComplementaresOrto(self):
         return self._apiGet('metadados/perfil_classes_complementares_orto')
@@ -2008,9 +1936,6 @@ class SapHttp:
     def atualizaInformacoesProduto(self, data):
         return self._apiUpdate('metadados/informacoes_produto', 'informacoes_produto', data)
 
-    def deletaInformacoesProduto(self, ids):
-        return self._apiDelete('metadados/informacoes_produto', 'informacoes_produto_ids', ids)
-
     def getPalavraChaveProduto(self):
         return self._apiGet('metadados/palavra_chave_produto')
 
@@ -2025,9 +1950,6 @@ class SapHttp:
 
     def criaMetadadoUsuarios(self, data):
         return self._apiCreate('metadados/usuario', 'usuario', data)
-
-    def atualizaMetadadoUsuarios(self, data):
-        return self._apiUpdate('metadados/usuario', 'usuario', data)
 
     def deletaMetadadoUsuarios(self, ids):
         return self._apiDelete('metadados/usuario', 'usuarios_ids', ids)
@@ -2125,7 +2047,7 @@ class SapHttp:
             return corpo['dados']
         return corpo
 
-    def versionamentoServicoGet(self, caminho, timeout=30):
+    def _getSemCaixa(self, url, timeout=30):
         # SEM caixa de mensagem: serve à tarefa em segundo plano (QgsTask), que
         # não pode tocar a interface, e às leituras opcionais. Erro vira exceção
         # com a mensagem do servidor. Sessão própria: a do plugin é da linha
@@ -2135,7 +2057,7 @@ class SapHttp:
         sessao.verify = SSL_VERIFY
         try:
             response = sessao.get(
-                self._servicoUrl(caminho),
+                url,
                 headers={'authorization': self.getToken() or ''},
                 timeout=timeout
             )
@@ -2148,7 +2070,15 @@ class SapHttp:
             except Exception:
                 mensagem = ''
             raise Exception(mensagem or 'Erro {0} do servidor.'.format(response.status_code))
-        return self._corpoDoServico(response.json())
+        return response.json()
+
+    def _apiGetSemCaixa(self, endpoint, timeout=30):
+        # Rota do SAP (envelope): devolve `dados`, ou exceção com a mensagem.
+        corpo = self._getSemCaixa("{0}/{1}".format(self.getServer(), endpoint), timeout)
+        return corpo.get('dados') if isinstance(corpo, dict) else corpo
+
+    def versionamentoServicoGet(self, caminho, timeout=30):
+        return self._corpoDoServico(self._getSemCaixa(self._servicoUrl(caminho), timeout))
 
     def getVersionamentoRepos(self):
         # A lista das bases no serviço, para escolher o `repo_id` do dado de
@@ -2179,3 +2109,206 @@ class SapHttp:
         return self.versionamentoServicoGet(
             'jobs/{0}'.format(requests.utils.quote(str(jobId), safe=''))
         )
+
+    def getIntegracoesBase(self, loteId=None):
+        # `GET /api/versionamento/integracoes_base` (portão, 3.40.0): a trilha
+        # da integração do lote na base (`versionamento.integracao_base`), as
+        # mais novas primeiro. Leitura opcional da tela de acompanhamento: o
+        # erro sobe como exceção, sem caixa, e a coluna diz que não leu.
+        query = '?lote_id={0}'.format(int(loteId)) if loteId else ''
+        return self._apiGetSemCaixa('versionamento/integracoes_base{0}'.format(query)) or []
+
+    # --- Preparo da base de edição (decisão do chefe, 2026-12-03) -------------
+    #
+    # Duas funções separadas: CRIAR BANCO DE EDIÇÃO (o servidor cria o banco
+    # PostGIS UTM e converte a extração nos MI escolhidos, e o registra como
+    # origem de importação; credencial só no servidor) e IMPORTAR COMO BASE
+    # (`POST /base` com a origem, que no fim cadastra o dado tipo 4).
+
+    def criarBancoEdicao(self, loteId, mis, srid, modelo, nome=None, dadoProducaoIdExtracao=None):
+        # 202 `{job_id, origem_id}`. `mi` nulo é "todos os MI do lote". Sem
+        # `dado_producao_id_extracao` vale a única base versionada das UTs do
+        # lote; com duas ou nenhuma o servidor responde 400 pedindo a escolha.
+        corpo = {
+            'lote_id': int(loteId),
+            'mi': [str(m) for m in mis] if mis is not None else None,
+            'srid': int(srid),
+            'modelo': modelo
+        }
+        if nome:
+            corpo['nome'] = nome
+        if dadoProducaoIdExtracao:
+            corpo['dado_producao_id_extracao'] = int(dadoProducaoIdExtracao)
+        return self._apiPostEnvelope('versionamento/banco_edicao', corpo)
+
+    def getBancoEdicaoJob(self, jobId):
+        # Lido pela QgsTask (sem caixa): estado, progresso, log e as contagens
+        # por classe da origem ao destino.
+        return self._apiGetSemCaixa(
+            'versionamento/banco_edicao/job/{0}'.format(requests.utils.quote(str(jobId), safe=''))
+        )
+
+    def getOrigensImportacao(self):
+        return self._apiGet('versionamento/origens_importacao') or []
+
+    def deletarOrigemImportacao(self, origemId):
+        # Só a origem sem base importada: o servidor recusa a outra, com o motivo.
+        response = self.httpDelete(
+            url="{0}/versionamento/origens_importacao/{1}".format(self.getServer(), int(origemId))
+        )
+        if response:
+            return response.json().get('message') or 'Origem excluída.'
+        return None
+
+    def aceitarPerdaOrigem(self, origemId, motivo):
+        # A origem 'com_perda' (o conversor relatou perda) só vira base depois
+        # que um gerente aceita a perda, com motivo (decisão do chefe,
+        # 2026-12-03); a resposta traz a mensagem do servidor.
+        return self._apiPostEnvelope(
+            'versionamento/origens_importacao/{0}/aceitar_perda'.format(int(origemId)),
+            {'motivo': motivo}
+        )
+
+    def importarBaseDeOrigem(self, origemId, nome):
+        # `POST /api/versionamento/base` com a origem registrada pelo "Criar
+        # Banco de Edição": 202 `{repositorio, job_id}`, e a tarefa `import` é
+        # do serviço (`GET /servico/jobs/:id`).
+        return self._apiPostEnvelope(
+            'versionamento/base',
+            {'origem_importacao_id': int(origemId), 'nome': nome}
+        )
+
+    # --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) -
+    #
+    # Ver, destravar e auditar: o painel de conflitos por bloco e por lote, a
+    # sessão aberta só para ver, o histórico de decisões, a exportação e a
+    # presença no bloco. Leituras SEM caixa: quem chama mostra o motivo.
+
+    def getConflitosBloco(self, blocoId):
+        # Contagem por tipo, por operador e idade da sessão mais velha, com a
+        # lista das sessões abertas.
+        return self._apiGetSemCaixa('versionamento/bloco/{0}/conflitos'.format(int(blocoId))) or {}
+
+    def getConflitosLote(self, loteId):
+        return self._apiGetSemCaixa('versionamento/lote/{0}/conflitos'.format(int(loteId))) or {}
+
+    def getConflitosNivel(self, nivel, alvoId):
+        if nivel == 'bloco':
+            return self.getConflitosBloco(alvoId)
+        if nivel == 'lote':
+            return self.getConflitosLote(alvoId)
+        raise Exception('Nível de conflitos desconhecido: {0}'.format(nivel))
+
+    def getPresencaBloco(self, blocoId):
+        # GeoJSON em EPSG:4326 das UTs do bloco com clone vivo e salvamento
+        # ainda não integrado (ut_id, operador, atividade_id, n_salvamentos,
+        # ultimo_salvamento), no envelope do SAP ou cru.
+        return self._corpoDoServico(self._getSemCaixa(
+            '{0}/versionamento/bloco/{1}/presenca'.format(self.getServer(), int(blocoId))
+        ))
+
+    @staticmethod
+    def _consultaEstados(estados):
+        # `?estados=1`: cada decisão traz também `base`, `ours`, `theirs` e
+        # `result` (`{id, properties, geometry}`, GeoJSON no SRID da classe).
+        return '?estados=1' if estados else ''
+
+    def getDecisoesAtividade(self, atividadeId, estados=False):
+        # O histórico da sessão pendente da atividade pelo SAP:
+        # `{decisions, truncated, repo_id}`, cada decisão com `nome` ao lado
+        # do login; nulo quando a atividade não tem sessão pendente.
+        return self._apiGetSemCaixa(
+            'versionamento/atividade/{0}/sessao/decisoes{1}'.format(
+                int(atividadeId), self._consultaEstados(estados))
+        )
+
+    @staticmethod
+    def _seg(valor):
+        return requests.utils.quote(str(valor), safe='')
+
+    def getSessaoVersionamento(self, repoId, sessaoId):
+        return self.versionamentoServicoGet(
+            'repos/{0}/sessions/{1}'.format(self._seg(repoId), self._seg(sessaoId))
+        )
+
+    def getItensSessaoVersionamento(self, repoId, sessaoId, soConflitos=True, cursor=None, limite=100):
+        # Os itens da sessão (só leitura): com `ours_meta`, `theirs_meta` e
+        # `review` desde a obra dos conflitos. `cursor` é `{dataset, id}`.
+        from urllib.parse import urlencode
+        parametros = {'limit': int(limite), 'conflicts': 'true' if soConflitos else 'false'}
+        if cursor:
+            parametros.update(after_dataset=cursor['dataset'], after_id=cursor['id'])
+        return self.versionamentoServicoGet(
+            'repos/{0}/sessions/{1}/items?{2}'.format(
+                self._seg(repoId), self._seg(sessaoId), urlencode(parametros))
+        )
+
+    def getDecisoesSessao(self, repoId, sessaoId, estados=False):
+        # Pelo repasse, para a sessão que não é de atividade (a da integração).
+        return self.versionamentoServicoGet(
+            'repos/{0}/sessions/{1}/decisions{2}'.format(
+                self._seg(repoId), self._seg(sessaoId), self._consultaEstados(estados))
+        )
+
+    def getDecisoesFeicao(self, repoId, classe, dsgId, estados=False):
+        return self.versionamentoServicoGet(
+            'repos/{0}/features/{1}/{2}/decisions{3}'.format(
+                self._seg(repoId), self._seg(classe), self._seg(dsgId), self._consultaEstados(estados))
+        )
+
+    def getSridsDatasets(self, repoId):
+        # `{classe: srid}` do repositório (`GET repos/:repo/datasets` pelo
+        # repasse): o SRID em que vêm as geometrias dos estados do histórico.
+        corpo = self.versionamentoServicoGet('repos/{0}/datasets'.format(self._seg(repoId)))
+        datasets = corpo.get('datasets') if isinstance(corpo, dict) else corpo
+        return {
+            d['name']: d.get('srid') for d in (datasets or [])
+            if isinstance(d, dict) and d.get('name') and d.get('srid')
+        }
+
+    def exportarConflitos(self, nivel, alvoId, formato, destino):
+        # `GET /versionamento/(bloco|lote)/:id/exportar_conflitos?formato=`
+        # para o arquivo `destino`, por um `.part` renomeado só completo.
+        # Devolve o número de bytes gravados.
+        if formato not in FORMATOS_EXPORTACAO_CONFLITOS:
+            raise Exception('Formato de exportação desconhecido: {0}'.format(formato))
+        if nivel == 'bloco':
+            response = self._requestSemCaixa(
+                'get',
+                '{0}/versionamento/bloco/{1}/exportar_conflitos?formato={2}'.format(
+                    self.getServer(), int(alvoId), formato),
+                stream=True
+            )
+        elif nivel == 'lote':
+            response = self._requestSemCaixa(
+                'get',
+                '{0}/versionamento/lote/{1}/exportar_conflitos?formato={2}'.format(
+                    self.getServer(), int(alvoId), formato),
+                stream=True
+            )
+        else:
+            raise Exception('Nível de conflitos desconhecido: {0}'.format(nivel))
+        # O servidor responde o ARQUIVO, fora do envelope (`enviarExportacao`
+        # de `versionamento_route.js`): GeoJSON ou CSV com ponto e vírgula. O
+        # que vier como JSON do SAP é recusa e não se grava como arquivo.
+        parcial = destino + '.part'
+        try:
+            if not response.ok:
+                raise self._erroDaResposta(response)
+            tipo = (response.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+            if tipo == 'application/json':
+                raise self._erroDaResposta(response)
+            total = 0
+            with open(parcial, 'wb') as f:
+                for pedaco in response.iter_content(chunk_size=1024 * 1024):
+                    if pedaco:
+                        f.write(pedaco)
+                        total += len(pedaco)
+            os.replace(parcial, destino)
+            return total
+        except Exception:
+            if os.path.exists(parcial):
+                os.remove(parcial)
+            raise
+        finally:
+            response.close()

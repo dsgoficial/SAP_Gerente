@@ -1,16 +1,30 @@
-"""Telas do versionamento no QGIS: conflitos da finalização, desfazer, dividir,
-fundir, histórico e as recusas por campo de um salvamento.
+"""Telas do versionamento no QGIS: conflitos da finalização e da atualização com
+o bloco, desfazer, dividir, fundir, histórico, as recusas por campo de um
+salvamento, a sobreposição de edição sobre geração vencida e o aviso do
+salvamento que ficou sem resposta.
 
-Portado do painel do plugin antigo (`dsg_versioning_qgis/plugin.py`): a tela de
-resolução (itens da sessão, base/destino/origem/resultado com os rótulos do
-modelo, resolver por um lado ou por edição, aceitar depreciação), o desfazer
-salvamento, a divisão e a fusão com linhagem, o histórico com a linhagem, a
-tabela de recusas por campo e o aviso de salvamento com "Recarregar camada".
-O que NÃO veio: abrir repositório e clonar, preparar e aplicar integração
-(o SAP faz isso no `finaliza`), releases, cobertura, clones, validação por
-caixa e as prévias de estado no mapa. O lado do operador num merge do clone no
-bloco: "meu" é a ORIGEM (`theirs`, o clone da atividade), "deles" é o DESTINO
-(`ours`, o bloco, ou o lote na integração).
+Portado do painel do plugin antigo (`dsg_versioning_qgis/plugin.py`): o
+desfazer salvamento, a divisão e a fusão com linhagem, o histórico com a
+linhagem, a tabela de recusas por campo e o aviso de salvamento com
+"Recarregar camada". A tela de resolução (4.5.0) decide CAMPO A CAMPO: para
+cada item, a tabela mostra base, meu, deles e o resultado, com a escolha
+meu/deles/editar por campo e a da geometria à parte, e o mapa da tela mostra
+meu, deles e o resultado em bandas no SRC do mapa; o resultado inteiro
+(propriedades e geometria) é composto aqui e vai ao `resolve`. Ficam os atalhos
+"Manter tudo o meu" e "Manter tudo o deles", a exclusão no resultado, a
+depreciação (só "Aceitar a depreciação"), a paginação, "Finalizar de novo" e
+"Fechar". O lado do operador num merge do clone no bloco: "meu" é a ORIGEM
+(`theirs`, o clone da atividade), "deles" é o DESTINO (`ours`, o bloco, ou o
+lote na integração); no pull é o contrário (`sides`).
+
+A ferramenta de conflito da obra F1 a F4 (dezembro de 2026) mora em
+`conflitos/`: a tela (`ConflictDialog`, em `conflitos/dialogo.py`, lida daqui
+por `__getattr__`), as regras sem widget (`conflitos/nucleo.py`), o mapa
+(`conflitos/mapa.py`) e a prévia e a divergência (`conflitos/atividade.py`).
+Os rótulos são "Minha edição", "Edição de <nome>, <data>" e "Original".
+
+"Atualizar com o bloco" (4.5.0) chama a rota do SAP por uma função que o
+controlador entrega (`pull`): este arquivo não importa o cliente do SAP.
 
 As chamadas são síncronas (cursor de espera): a tela é modal e o volume é o
 de uma sessão de uma unidade de trabalho. Nenhuma chamada leva `actor`: o SAP
@@ -23,21 +37,30 @@ import json
 from uuid import uuid4
 
 from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QColor,QFont
 from qgis.PyQt.QtWidgets import (QAbstractItemView,QApplication,QCheckBox,QComboBox,QDialog,QDialogButtonBox,
-    QFormLayout,QHBoxLayout,QLabel,QLineEdit,QMessageBox,QPlainTextEdit,QPushButton,QTableWidget,QTableWidgetItem,QVBoxLayout)
-from qgis.core import Qgis,QgsCoordinateTransform,QgsGeometry,QgsMessageLog,QgsProject,QgsVectorLayer,QgsWkbTypes
+    QFormLayout,QHBoxLayout,QLabel,QLineEdit,QMessageBox,QPlainTextEdit,QPushButton,QSplitter,QTableWidget,
+    QTableWidgetItem,QVBoxLayout,QWidget)
+from qgis.core import (Qgis,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsCsException,QgsGeometry,
+    QgsMessageLog,QgsProject,QgsRectangle,QgsVectorLayer,QgsWkbTypes)
 
 from . import model as model_rules
 from . import provider as versioning
 from . import values
-from .client import ServiceError,query
+from .client import ServiceError,query,refusal_message
+from .conflitos import nucleo as conflict_rules
+from .conflitos.mapa import ComparisonView as ConflictMapView
 
 LOG_TAG=versioning.LOG_TAG
-# Lacuna do contrato (contrato-sap.md, seção 5): o repasse não abre `POST /jobs`
-# ao operador e o ciclo do SAP não tem rota de atualização (pull) do clone da
-# atividade a partir do bloco. O botão existe e fica escondido até o servidor
-# oferecer a rota.
-PULL_ROUTE_AVAILABLE=False
+# "Atualizar com o bloco" (4.5.0): o SAP 3.0 oferece o pull do bloco no clone
+# da atividade em `POST /api/versionamento/atividade/:id/atualizar`
+# (controle_acervo, server/src/versionamento/versionamento_route.js e
+# ciclo_atividade.js, `atualizar`), com o mesmo 409 `{sessao_id, repo_id,
+# conflitos}` do `finaliza`. O painel recebe do controlador a função que chama
+# a rota; sem ela, o botão fica escondido.
+PULL_UNSAVED=('Salve ou descarte as edições pendentes antes de atualizar com o bloco: a atualização relê as camadas, '
+              'e o buffer não salvo ficaria sobre um estado que mudou. Camadas com edição pendente: ')
+PULL_UNAVAILABLE='A atualização com o bloco é pedida pelo SAP: abra o painel pelo botão da atividade em execução.'
 
 OPERATIONS={'insert':'Inclusão','update':'Alteração','delete':'Exclusão','deprecate':'Depreciação'}
 LINEAGE_OPERATIONS={'split':'divisão','fuse':'fusão','deprecate':'depreciação','redistribute':'substituição','cancel':'cancelamento'}
@@ -57,16 +80,42 @@ GEOMETRY_REASONS={'self_intersection':'autointerseção','ring_self_intersection
 # com os mesmos textos do dsg-edit (src/connectors/sap/session.js, `UNJUSTIFIED`).
 UNJUSTIFIED={'mine':'Manter o meu (sem justificativa)','theirs':'Manter o deles (sem justificativa)',
              'absent':'Aceitar a depreciação (sem justificativa)'}
-EDIT_REASON_REQUIRED='Informe a justificativa de "Editar resultado": ela fica registrada na decisão.'
+EDIT_REASON_REQUIRED=('Informe a justificativa: um valor digitado em "Editar", ou a exclusão da feição que nenhum '
+                      'dos lados fez, fica registrado na decisão com ela.')
+# A composição por campo sem valor digitado (cada campo vem de um dos lados,
+# mas o resultado não é nenhum dos dois inteiro) não inventa valor: a
+# justificativa é opcional, e em branco vai este nome com o resumo das escolhas.
+COMPOSED_UNJUSTIFIED='Composição por campo (sem justificativa)'
+# "Ficar com as duas" na inclusão concorrente (decisão do chefe de 2026-12-03):
+# o serviço guarda a feição de um lado e dá identificador novo à do outro.
+BOTH_UNJUSTIFIED='Ficar com as duas (sem justificativa)'
+BOTH_UNSUPPORTED=('O serviço desta instalação ainda não aceita "Ficar com as duas" na inclusão concorrente. '
+                  'Escolha uma das feições, ou fique com a sua e refaça a outra depois de integrar.')
+# Rota ausente no servidor (versão anterior): a tela segue sem o recurso.
+MISSING_ROUTE=(404,405,501)
+UNSUPPORTED={'review':'O servidor desta instalação ainda não guarda a marca de revisado: ela não foi gravada.',
+             'cursor':'O servidor desta instalação ainda não guarda a posição na fila de conflitos.',
+             'decisions':'O servidor desta instalação ainda não oferece a leitura do histórico de decisões.'}
 
 
-def resolution_reason(item,choice,reason):
+def missing_route(error):
+    return getattr(error,'status',0) in MISSING_ROUTE
+
+
+def resolution_reason(item,choice,reason,summary=None,discarded=None,other_label='a outra edição'):
     """O `reason` de uma resolução: o digitado, sem espaços nas pontas; em branco, o nome
-    da decisão (`UNJUSTIFIED`), salvo em "Editar resultado", que recusa com ValueError."""
+    da decisão (`UNJUSTIFIED`, ou `COMPOSED_UNJUSTIFIED` com o resumo da composição),
+    salvo em "Editar" e quando o resultado descarta a edição do outro lado
+    (`discarded`, de `conflitos.nucleo.discarded_fields`), que recusam com
+    ValueError (decisão do chefe de 2026-12-03)."""
     typed=str(reason or '').strip()
     if typed: return typed
     absent=bool((item or {}).get('only_absent'))
     if choice=='edit' and not absent: raise ValueError(EDIT_REASON_REQUIRED)
+    if discarded: raise ValueError(conflict_rules.discard_text(discarded,other_label))
+    if choice=='both': return BOTH_UNJUSTIFIED
+    if choice=='composed' and not absent:
+        return (COMPOSED_UNJUSTIFIED+(': '+summary if summary else ''))[:500]
     return UNJUSTIFIED['absent'] if absent else UNJUSTIFIED['mine' if choice=='mine' else 'theirs']
 
 
@@ -144,7 +193,32 @@ def conflict_text(conflict):
         return str(field)+': validade da geometria não verificada, acima do limite de vértices. Decida pela resolução.'
     if reason.startswith('core_error:'):
         return str(field)+': o núcleo de merge não compôs esta feição ('+reason[11:]+'). Decida pela resolução.'
+    text=KIND_TEXTS.get(str(conflict.get('kind') or reason.split(':',1)[0]))
+    if text: return str(field)+': '+text+'.'
     return str(field)+': '+reason
+
+
+# O `kind` dos conflitos do serviço (o `reason` até o primeiro ':') em português.
+KIND_TEXTS={
+    'concurrent_update':'as duas edições mudaram este campo',
+    'concurrent_insert':'as duas edições incluíram uma feição com a mesma identidade',
+    'delete_update':'uma edição excluiu a feição e a outra a alterou',
+    'concurrent_geometry_update':'as duas edições mudaram a geometria',
+    'point_position_conflict':'as duas edições moveram o ponto para lugares diferentes',
+    'overlapping_segment_edits':'as duas edições mudaram o mesmo trecho da geometria',
+    'geometry_type_conflict':'as edições deixaram a geometria com tipos diferentes',
+    'concurrent_hole_insert':'as duas edições incluíram furos no mesmo polígono',
+    'hole_delete_update':'uma edição removeu um furo que a outra alterou',
+    'no_common_anchor':'as edições da geometria não têm vértice comum para compor',
+    'ambiguous_orientation':'não foi possível decidir a orientação para compor a geometria',
+    'deprecate_update':'a feição foi depreciada (dividida ou fundida) numa edição e alterada na outra',
+    'deprecate_delete':'a feição foi depreciada numa edição e excluída na outra',
+    'concurrent_deprecation':'as duas edições depreciaram a feição de formas diferentes',
+    'parent_left_selection':'a feição saiu da seleção da atividade',
+    'merge_left_selection':'a feição saiu da seleção da atividade',
+    'direction_conflict':'as edições divergem no sentido da linha',
+    'invalid_result_precision':'o resultado fica inválido no arredondamento da precisão',
+}
 
 
 def connection_for(serviceBase):
@@ -165,9 +239,42 @@ def repo_layers(serviceBase,repo):
     return out
 
 
+# Marcas de revisão pendentes (DsgTools, ReviewToolBar no provedor dsgversioning):
+# a barra acumula as marcas no buffer da camada da grade, sem salvar a cada
+# clique, e marca a camada com esta propriedade enquanto houver marca pendente;
+# ela mesma salva (botão, ao desligar, ao trocar de camada, no Finalizar). O
+# desfazer e o "Atualizar com o bloco" não esperam por elas: a camada é relida
+# só no provedor, e o buffer com as marcas fica como estava.
+REVIEW_MARKS_PROPERTY='DsgTools/reviewMarksPending'
+
+
+def review_marks_pending(layer):
+    """Camada da grade com marcas de revisão no buffer, à espera da barra do DsgTools."""
+    try:
+        flag=layer.customProperty(REVIEW_MARKS_PROPERTY)
+        modified=layer.isEditable() and layer.isModified()
+    except (AttributeError,RuntimeError):
+        return False
+    if isinstance(flag,str): flag=flag.strip().lower() in ('1','true','sim','yes')
+    return bool(flag) and modified
+
+
+def unsaved_layers(layers):
+    """Camadas com edição pendente que impede reler o clone (as marcas de revisão não contam)."""
+    return [layer for layer in layers if layer.isEditable() and layer.isModified() and not review_marks_pending(layer)]
+
+
 def reload_layers(layers):
     for layer in layers:
-        if layer.isValid(): layer.reload(); layer.updateExtents(); layer.triggerRepaint()
+        if not layer.isValid(): continue
+        if review_marks_pending(layer):
+            # Só o provedor relê (geração nova, cache vazio): o buffer da camada,
+            # com as marcas, não é tocado e vai ao serviço quando a barra salvar.
+            source=layer.dataProvider()
+            if hasattr(source,'reload_from_service'): source.reload_from_service()
+            layer.triggerRepaint()
+            continue
+        layer.reload(); layer.updateExtents(); layer.triggerRepaint()
 
 
 # Conflitos de uma sessão de merge ----------------------------------------------
@@ -207,17 +314,83 @@ def session_repository(client,packageRepo,payload=None):
     return parent
 
 
+def pending_session(client,packageRepo,candidates=()):
+    """(ConflictPayload, repositório, modo) da sessão com conflito pendente da atividade, ou None.
+
+    Confere primeiro as candidatas (a que o SAP guarda no repositório da
+    atividade, e a do último 409 desta sessão do QGIS) e depois as sessões de
+    pull preparadas no próprio clone, onde mora a do "Atualizar com o bloco"
+    (o operador lista as sessões do clone dele pelo repasse). Pendente é a
+    sessão preparada com conflito por decidir."""
+    seen=set()
+    def check(session,repo):
+        if not session or not repo or (repo,session) in seen: return None
+        seen.add((repo,session))
+        try:
+            described=client.request('/repos/'+repo+'/sessions/'+session)
+        except ServiceError as error:
+            if getattr(error,'status',0) in (403,404): return None
+            raise
+        if described.get('state')!='prepared' or int((described.get('counts') or {}).get('conflict',0))<=0: return None
+        return ConflictPayload({'sessao_id':session,'repo_id':repo}),repo,described.get('mode')
+    for candidate in candidates or ():
+        payload=ConflictPayload(candidate)
+        if not payload.valid: continue
+        found=check(payload.session,session_repository(client,packageRepo,payload))
+        if found: return found
+    listing=client.request('/repos/'+packageRepo+'/sessions'+query(limit=500))
+    for row in reversed(listing.get('sessions') or []):
+        if row.get('mode')=='pull' and row.get('state')=='prepared':
+            found=check(row.get('id'),packageRepo)
+            if found: return found
+    return None
+
+
 class SessionResolver:
-    """Lê os itens de uma sessão e grava as decisões (rotas de sessão do repasse)."""
-    def __init__(self,client,repo,session):
-        self.client=client; self.repo=repo; self.session=session
-        self.attempts={}; self.rules_cache={}; self.model=None; self._sides=None
+    """Lê os itens de uma sessão e grava as decisões (rotas de sessão do repasse).
+
+    `home` é o repositório da atividade (o clone, ou o bloco na integração): é
+    dele que se leem as classes e o modelo, porque o repasse só deixa o
+    operador ler, no pai, a sessão do próprio finaliza.
+
+    `sap` (opcional) leva as rotas da sessão pelo SAP, com o nome do usuário no
+    lugar do uuid (`review(classe, dsg_id, revisado, nota)`, `cursor(classe,
+    dsg_id)`, `decisions()`); sem ele, ou com a rota ausente no SAP, a revisão,
+    a posição na fila e o histórico vão pelas rotas do serviço no repasse
+    (`PUT .../items/{classe}/{dsg_id}/review`, `PUT .../cursor`, `GET .../decisions`).
+    Rota ausente nos dois deixa o recurso desligado, com o motivo."""
+    def __init__(self,client,repo,session,home=None,sap=None):
+        self.client=client; self.repo=repo; self.session=session; self.home=home or repo; self.sap=sap
+        self.attempts={}; self.rules_cache={}; self.model=None; self._sides=None; self._described=None; self._specs=None
+        self.unsupported=set()
+
+    def mode(self):
+        """`mode` da sessão ('pull' ou 'push'), lido uma vez."""
+        if self._described is None:
+            self._described=self.describe() or {}
+        return self._described.get('mode')
 
     def sides(self):
         """(meu, deles) desta sessão, pelo `mode` que o serviço diz (lido uma vez)."""
         if self._sides is None:
-            self._sides=sides((self.describe() or {}).get('mode'))
+            self._sides=sides(self.mode())
         return self._sides
+
+    def spec(self,dataset):
+        """Especificação da classe (campos, SRID, tipo geométrico), lida do repositório da atividade, ou None."""
+        if self._specs is None:
+            self._specs={}
+            for repo in dict.fromkeys((self.home,self.repo)):
+                try:
+                    self._specs={s.get('name'):s for s in self.client.request('/repos/'+repo+'/datasets').get('datasets') or []}
+                    break
+                except (ServiceError,ValueError,KeyError,TypeError) as error:
+                    QgsMessageLog.logMessage('Classes do repositório '+str(repo)+' não lidas: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+        return self._specs.get(dataset)
+
+    def field_spec(self,dataset,name):
+        spec=self.spec(dataset) or {}
+        return next((f for f in spec.get('fields') or [] if f.get('name')==name),None)
 
     def path(self,suffix=''):
         return '/repos/'+self.repo+'/sessions/'+self.session+suffix
@@ -226,9 +399,125 @@ class SessionResolver:
         return self.client.request(self.path())
 
     def items(self,conflicts_only=True,cursor=None,limit=100):
+        """Uma página de itens. Com as rotas do SAP (`GET atividade/:id/sessao/itens`), os
+        `ours_meta`/`theirs_meta` vêm com o `nome` do operador; rota ausente, ou 409 sem
+        sessão pendente, lê pelo serviço (só `actor` e `at`)."""
         parameters={'limit':limit,'conflicts':'true' if conflicts_only else 'false'}
         if cursor: parameters.update(after_dataset=cursor['dataset'],after_id=cursor['id'])
+        if self.sap is not None and callable(getattr(self.sap,'items',None)) and 'items' not in self.unsupported:
+            try:
+                answer=self.sap.items(parameters)
+                if isinstance(answer,dict) and 'dados' in answer: answer=answer['dados']
+                if isinstance(answer,dict) and isinstance(answer.get('items'),list) and                         str(answer.get('session_id') or answer.get('sessao_id') or self.session)==str(self.session):
+                    return answer
+            except Exception as error:
+                if not (missing_route(error) or getattr(error,'status',0)==409): raise
+                self.unsupported.add('items')
         return self.client.request(self.path('/items')+query(**parameters))
+
+    MAX_ITEMS=20000
+
+    def all_items(self,limit=500):
+        """(itens com conflito, pendentes ou já decididos, contadores da sessão, truncado):
+        todas as páginas, sem as composições automáticas. A sessão é a de uma unidade
+        de trabalho (ou de um bloco); acima de `MAX_ITEMS` a leitura para e avisa."""
+        items=[]; cursor=None; counts={}; truncated=False; read=0
+        while True:
+            page=self.items(False,cursor,limit)
+            counts=page.get('counts') or counts
+            rows=page.get('items') or []; read+=len(rows)
+            items.extend(item for item in rows if item.get('status') in ('conflict','resolved'))
+            cursor=page.get('next')
+            if not cursor or not rows: break
+            if read>=self.MAX_ITEMS: truncated=True; break
+        return items,counts,truncated
+
+    def server_cursor(self):
+        """A posição na fila que o serviço guardou ({'dataset', 'id'}), ou None."""
+        try: described=self.describe() or {}
+        except (ServiceError,ValueError) as error:
+            QgsMessageLog.logMessage('Posição da sessão não lida: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+            return None
+        cursor=described.get('cursor')
+        if not isinstance(cursor,dict): return None
+        dataset=cursor.get('class') or cursor.get('classe') or cursor.get('dataset')
+        identity=cursor.get('dsg_id') or cursor.get('id')
+        return {'dataset':dataset,'id':identity} if dataset and identity else None
+
+    SERVICE_CAPABILITY={'review':'session_review','cursor':'session_cursor','decisions':'decision_history'}
+
+    def _sap_or_service(self,name,via_sap,via_service):
+        """Pelo SAP quando ele tem a rota; senão pelo serviço; rota ausente nos dois desliga o recurso.
+        O 409 do SAP (sem clone vivo ou sem sessão pendente da atividade) também cai no serviço,
+        que responde pela sessão aberta nesta tela."""
+        if name in self.unsupported: raise ValueError(UNSUPPORTED[name])
+        if self.sap is not None and callable(getattr(self.sap,name,None)):
+            try: return via_sap()
+            except Exception as error:
+                if not (missing_route(error) or getattr(error,'status',0)==409): raise
+        if not self.offers(self.SERVICE_CAPABILITY.get(name,name)):
+            self.unsupported.add(name)
+            raise ValueError(UNSUPPORTED[name])
+        try: return via_service()
+        except ServiceError as error:
+            if missing_route(error):
+                self.unsupported.add(name)
+                QgsMessageLog.logMessage(UNSUPPORTED[name]+' ('+str(error)+')',LOG_TAG,Qgis.MessageLevel.Info)
+                raise ValueError(UNSUPPORTED[name]) from None
+            raise
+
+    def item_path(self,item,suffix=''):
+        from urllib.parse import quote
+        return self.path('/items/'+quote(str(item['dataset']),safe='')+'/'+quote(str(item['feature_id']),safe='')+suffix)
+
+    def set_cursor(self,item):
+        """Guarda no servidor o item aberto (a tela reabre nele)."""
+        body={'class':item['dataset'],'dsg_id':item['feature_id']}
+        return self._sap_or_service('cursor',lambda:self.sap.cursor(item['dataset'],item['feature_id']),
+                                    lambda:self.client.request(self.path('/cursor'),body,'PUT'))
+
+    def review(self,item,reviewed,note=None):
+        """Marca o item como revisado (ou desmarca), com a nota; devolve o `review` gravado."""
+        text=str(note or '').strip() or None
+        body={'reviewed':bool(reviewed),'note':text}
+        answer=self._sap_or_service('review',lambda:self.sap.review(item['dataset'],item['feature_id'],bool(reviewed),text),
+                                    lambda:self.client.request(self.item_path(item,'/review'),body,'PUT'))
+        if isinstance(answer,dict) and isinstance(answer.get('dados'),dict): answer=answer['dados']
+        review=answer.get('review') if isinstance(answer,dict) and isinstance(answer.get('review'),dict) else None
+        return review or dict(body)
+
+    def decisions(self,item=None):
+        """Decisões já gravadas na sessão (append-only), as do `item` quando dado, da mais nova à mais velha."""
+        answer=self._sap_or_service('decisions',lambda:self.sap.decisions(),
+                                    lambda:self.client.request(self.path('/decisions')))
+        if isinstance(answer,dict) and 'dados' in answer: answer=answer['dados']
+        rows=answer.get('decisions') if isinstance(answer,dict) else answer
+        rows=[row for row in rows or [] if isinstance(row,dict)]
+        if item is not None:
+            rows=[row for row in rows if str(row.get('class') or row.get('dataset'))==str(item['dataset']) and
+                  str(row.get('dsg_id') or row.get('id') or row.get('feature_id'))==str(item['feature_id'])]
+        return sorted(rows,key=lambda row:str(row.get('at') or ''),reverse=True)
+
+    def lineage(self,item):
+        """Linhagem da identidade do item, lida no repositório da atividade, ou None."""
+        try: return self.client.request('/repos/'+self.home+'/lineage'+query(dataset=item['dataset'],id=item['feature_id']))
+        except ServiceError as error:
+            QgsMessageLog.logMessage('Linhagem do item não lida: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+            return None
+
+    def features(self,dataset,ids):
+        """Estados atuais das identidades `ids` no repositório da atividade ({id: estado})."""
+        if not ids: return {}
+        try:
+            page=values.loads(self.client.request_text('/repos/'+self.home+'/features'+query(dataset=dataset,ids=json.dumps(list(ids)),limit=len(ids))))
+        except (ServiceError,ValueError) as error:
+            QgsMessageLog.logMessage('Feições sucessoras não lidas: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+            return {}
+        out={}
+        for row in page.get('items') or []:
+            feature=row.get('feature') if isinstance(row,dict) and 'feature' in row else row
+            if isinstance(feature,dict) and feature.get('id'): out[feature['id']]=feature
+        return out
 
     def rules(self,dataset):
         """Regras da classe no modelo do repositório da sessão, ou None."""
@@ -236,10 +525,8 @@ class SessionResolver:
         found=None
         try:
             connection=versioning.connection_for(self.client.url)
-            if connection is not None:
-                specs=self.client.request('/repos/'+self.repo+'/datasets').get('datasets') or []
-                spec=next((s for s in specs if s.get('name')==dataset),None)
-                if spec is not None: found=connection.rules(self.repo,spec)
+            spec=self.spec(dataset)
+            if connection is not None and spec is not None: found=connection.rules(self.home,spec)
         except (ServiceError,ValueError,KeyError,TypeError) as error:
             QgsMessageLog.logMessage('Modelo do repositório da sessão não lido: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
         self.rules_cache[dataset]=found
@@ -252,24 +539,70 @@ class SessionResolver:
             ('base',item.get('base'),'feição ausente'),('deles',item.get(theirs),'feição ausente'),
             ('meu',item.get(mine),'feição ausente'),('resultado',item.get('result'),pending)])
 
-    def resolve(self,item,choice,reason='',edited=None):
-        """Decide um item: `choice` 'mine', 'theirs' ou 'edit' (com `edited`, o estado completo
-        ou None para excluir). Um item contra depreciação só aceita a feição ausente.
-        A justificativa em branco segue `resolution_reason`: nada sai sem ela em "Editar resultado"."""
-        reason=resolution_reason(item,choice,reason)
+    def resolve(self,item,choice,reason='',edited=None,summary=None):
+        """Decide um item: `choice` 'mine', 'theirs', 'composed' (composição por campo sem
+        valor digitado) ou 'edit' (com `edited`, o estado completo, ou None para excluir).
+        Um item contra depreciação só aceita a feição ausente. A justificativa em branco
+        segue `resolution_reason`: nada sai sem ela em "Editar" nem quando o resultado
+        descarta a edição do outro lado. `choice` 'both' só na inclusão concorrente:
+        o serviço fica com as duas feições, uma com identificador novo (`renumbered`)."""
+        if choice=='both':
+            if not self.both_allowed(item):
+                raise ValueError('"Ficar com as duas" vale só para a inclusão concorrente.')
+            body=dict(dataset=item['dataset'],id=item['feature_id'],choice='both',reason=resolution_reason(item,'both',reason))
+            try: return self._send(body)
+            except ServiceError as error:
+                if getattr(error,'status',0)==400 or missing_route(error): raise ValueError(BOTH_UNSUPPORTED+' ('+str(error)+')') from None
+                raise
         if item.get('only_absent'):
             result=None; delete=True
-        elif choice=='edit':
+        elif choice in ('edit','composed'):
             result=edited; delete=edited is None
         else:
             mine,theirs=self.sides()
             state=item.get(mine if choice=='mine' else theirs)
             result=state; delete=state is None
+        item_sides=self.sides()
+        discarded=conflict_rules.discarded_fields(item,item_sides,result,delete)
+        other=conflict_rules.side_labels(item,item_sides)['theirs']
+        reason=resolution_reason(item,choice,reason,summary,discarded,other)
         body=dict(dataset=item['dataset'],id=item['feature_id'],result=result,delete=bool(delete),reason=reason)
-        content=json.dumps([self.repo,self.session,body],sort_keys=True,ensure_ascii=False)
+        return self._send(body)
+
+    def capabilities(self):
+        """Capabilities do serviço (`/info`), ou None quando não lidas (servidor anterior: tenta-se a rota)."""
+        if not hasattr(self,'_capabilities'):
+            self._capabilities=None
+            try:
+                connection=versioning.connection_for(self.client.url)
+                if connection is not None: self._capabilities=frozenset(connection.capabilities())
+            except (ServiceError,ValueError,KeyError,TypeError,AttributeError) as error:
+                QgsMessageLog.logMessage('Capabilities do serviço não lidas: '+str(error),LOG_TAG,Qgis.MessageLevel.Info)
+        return self._capabilities
+
+    def offers(self,capability):
+        """False só quando o serviço declarou as capabilities e esta não está entre elas."""
+        known=self.capabilities()
+        return known is None or capability in known
+
+    def both_allowed(self,item):
+        """"Ficar com as duas": o item diz (`both_allowed`, serviço 3.56.0); sem a marca,
+        a inclusão concorrente, se o serviço declara `resolve_both` (ou não declara nada)."""
+        if 'both_allowed' in item: return bool(item.get('both_allowed'))
+        return conflict_rules.item_kind(item)=='inclusao' and self.offers('resolve_both')
+
+    def _send(self,body):
+        """POST resolve com `request_id` estável para o mesmo conteúdo (repetição sem gravar em dobro)."""
+        content=values.dumps([self.repo,self.session,body])
         request_id=self.attempts.setdefault(content,str(uuid4()))
         # Estados lidos guardam cada número como o texto que o serviço mandou: volta literal.
-        answer=values.loads(self.client.request_text(self.path('/resolve'),values.dumps(dict(body,request_id=request_id)),'POST'))
+        try:
+            answer=values.loads(self.client.request_text(self.path('/resolve'),values.dumps(dict(body,request_id=request_id)),'POST'))
+        except ServiceError as error:
+            # Resposta do serviço encerra o identificador (inclusive o 409
+            # `request_reused`); só a falta de resposta o guarda para a repetição.
+            if getattr(error,'status',0): self.attempts.pop(content,None)
+            raise
         self.attempts.pop(content,None)
         return answer
 
@@ -348,124 +681,347 @@ def _busy(callback):
     finally: QApplication.restoreOverrideCursor()
 
 
-class ConflictDialog(QDialog):
-    """Conflitos de uma sessão de merge (finalização da atividade ou integração).
+# Composição campo a campo ----------------------------------------------------------
 
-    Aceita (`accept`) pelo botão "Finalizar de novo": quem abriu chama o
-    `finaliza` outra vez. Fechar mantém a atividade em execução."""
-    def __init__(self,parent,resolver,payload=None,retryLabel='Finalizar de novo'):
+GEOMETRY=versioning.GEOMETRY_KEY
+# Rótulos que não invertem (princípio 2 do plano de conflitos): "Minha edição", a
+# edição do outro com nome e data (`conflitos.nucleo.side_labels`) e "Original".
+FIELD_COLUMNS=['Campo','Original','Minha edição','Outra edição','Escolha','Resultado']
+CHOICES=(('mine','Minha'),('theirs','Outra'),('base','Original'),('edit','Editar'))
+GEOMETRY_CHOICES=(('mine','Minha'),('theirs','Outra'),('base','Original'))
+GEOMETRY_EDITED=('edit','Editada no mapa')
+CHOICE_NAMES={'mine':'minha','theirs':'outra','base':'original','edit':'editado'}
+TRUE_TEXTS=('true','sim','verdadeiro','1'); FALSE_TEXTS=('false','não','nao','falso','0')
+# Prévia no mapa: cor, espessura, traço e o texto da legenda de cada banda.
+PREVIEW_STYLES={'mine':((31,94,204),2,Qt.PenStyle.DashLine,'minha edição: azul tracejado'),
+                'theirs':((214,110,20),2,Qt.PenStyle.DotLine,'outra edição: laranja pontilhado'),
+                'result':((26,140,60),3,Qt.PenStyle.SolidLine,'resultado: verde contínuo')}
+DIFFERENT=(255,244,214)
+
+
+def field_label(name):
+    return 'geometria' if name==GEOMETRY else name
+
+
+def field_names(item,item_sides):
+    """Campos dos estados de um item, na ordem em que vêm (meu, deles, base, resultado)."""
+    names=[]
+    for key in tuple(item_sides)+('base','result'):
+        for name in ((item.get(key) or {}).get('properties') or {}):
+            if name not in names: names.append(name)
+    return names
+
+
+def same_state(left,right):
+    """Dois estados `{id, properties, geometry}` iguais campo a campo (a ordem das chaves não conta)."""
+    if left is None or right is None: return left is None and right is None
+    if str(left.get('id'))!=str(right.get('id')): return False
+    a=left.get('properties') or {}; b=right.get('properties') or {}
+    if set(a)!=set(b): return False
+    return all(versioning.same_value(a[name],b[name]) for name in a) and versioning.same_value(left.get('geometry'),right.get('geometry'))
+
+
+def default_choice(item,item_sides,name):
+    """Escolha inicial de um campo: o lado presente quando o outro excluiu a feição; o
+    que o resultado da sessão já tem; o lado que mudou em relação à base; o meu."""
+    mine,theirs=item_sides; ours=item.get(mine); others=item.get(theirs)
+    if ours is None: return 'theirs'
+    if others is None: return 'mine'
+    a=versioning.state_value(ours,name); b=versioning.state_value(others,name)
+    if versioning.same_value(a,b): return 'mine'
+    result=item.get('result')
+    if result is not None:
+        current=versioning.state_value(result,name)
+        if versioning.same_value(current,a): return 'mine'
+        if versioning.same_value(current,b): return 'theirs'
+        return 'mine' if name==GEOMETRY else 'edit'
+    base=item.get('base')
+    if base is not None and versioning.same_value(a,versioning.state_value(base,name)): return 'theirs'
+    return 'mine'
+
+
+def edit_text(value):
+    """Texto de um valor guardado para a célula editável (o código, nunca o rótulo)."""
+    if value is None: return ''
+    if isinstance(value,bool): return 'true' if value else 'false'
+    if isinstance(value,(dict,list)): return values.dumps(value)
+    return str(value)
+
+
+def typed_value(spec,name,text):
+    """Valor da API de um campo digitado em "Editar", pelo tipo da classe; texto vazio é sem valor."""
+    text=str(text or '').strip()
+    if spec is None:
+        if not text: return None
+        try: return values.loads(text)
+        except ValueError: return text
+    if not text: return values.to_api(spec,None)
+    if spec.get('kind')=='boolean':
+        lowered=text.lower()
+        if lowered in TRUE_TEXTS: return True
+        if lowered in FALSE_TEXTS: return False
+        raise ValueError(name+': valor incompatível com boolean (use true ou false).')
+    return values.to_api(spec,text)
+
+
+def geometry_text(geometry):
+    if not geometry: return '(sem geometria)'
+    count=[0]
+    def walk(coordinates):
+        if coordinates and not isinstance(coordinates[0],list): count[0]+=1
+        else:
+            for part in coordinates or []: walk(part)
+    try: walk(geometry.get('coordinates'))
+    except (AttributeError,TypeError): return str(geometry.get('type'))
+    return str(geometry.get('type'))+', '+str(count[0])+' vértice(s)'
+
+
+def compose(item,item_sides,choices,typed=None,delete=False,names=None):
+    """(resultado, exclui, decisão, resumo) da composição campo a campo de um item.
+
+    `choices` {campo ou '$geometry': 'mine'|'theirs'|'base'|'edit'} (o que
+    faltar vai por `default_choice`), `typed` {campo: valor da API já
+    convertido} para os campos em 'edit' (a geometria em 'edit' é a editada no
+    mapa ou invertida, em `typed['$geometry']`; sem ela, vale a minha). 'base'
+    volta ao original. A decisão é 'mine' ou 'theirs' quando o resultado é um
+    dos lados inteiro, 'edit' com valor digitado ou com a exclusão que nenhum
+    lado fez, e 'composed' na mistura dos lados (ou do original) sem digitação."""
+    mine,theirs=item_sides; ours=item.get(mine); others=item.get(theirs); typed=typed or {}
+    if delete:
+        kind='mine' if ours is None else 'theirs' if others is None else 'edit'
+        return None,True,kind,'exclusão da feição'
+    if ours is None and others is None:
+        raise ValueError('Os dois lados excluíram a feição: marque "Excluir a feição no resultado".')
+    names=list(names) if names is not None else field_names(item,item_sides)
+    properties={}; geometry=None; picked={'mine':[],'theirs':[],'base':[],'edit':[]}; base=item.get('base')
+    for name in names+[GEOMETRY]:
+        choice=choices.get(name) or default_choice(item,item_sides,name)
+        if name==GEOMETRY and choice=='edit' and GEOMETRY not in typed: choice='mine'
+        if choice=='edit':
+            if name not in typed: raise ValueError(field_label(name)+': digite o valor de "Editar".')
+            value=typed[name]
+        elif choice=='base':
+            if base is None:
+                raise ValueError(field_label(name)+': não há original, a feição não existia antes das duas edições.')
+            value=versioning.state_value(base,name)
+        else:
+            state=ours if choice=='mine' else others
+            if state is None:
+                raise ValueError(field_label(name)+': o lado escolhido ('+CHOICE_NAMES[choice]+') excluiu a feição. Escolha o '
+                                 'outro lado, edite o valor ou marque "Excluir a feição no resultado".')
+            value=versioning.state_value(state,name)
+        picked[choice].append(field_label(name))
+        if name==GEOMETRY: geometry=value
+        else: properties[name]=value
+    result={'id':item['feature_id'],'properties':properties,'geometry':geometry}
+    if picked['edit']: kind='edit'
+    elif ours is not None and same_state(result,ours): kind='mine'
+    elif others is not None and same_state(result,others): kind='theirs'
+    else: kind='composed'
+    summary='; '.join(CHOICE_NAMES[key]+': '+', '.join(fields) for key,fields in picked.items() if fields)
+    return result,False,kind,summary
+
+
+def geojson_geometry(geojson,z=None):
+    """QgsGeometry de um GeoJSON da API, ou None."""
+    if not geojson: return None
+    if z is None:
+        point=geojson.get('coordinates')
+        while isinstance(point,list) and point and isinstance(point[0],list): point=point[0]
+        z=isinstance(point,list) and len(point)>2
+    geometry=QgsGeometry()
+    geometry.fromWkb(values.geojson_to_wkb(geojson,bool(z)))
+    return None if geometry.isNull() else geometry
+
+
+def _main_canvas(iface):
+    if iface is None:
+        try:
+            from qgis.utils import iface as current
+            iface=current
+        except ImportError:
+            return None
+    try:
+        canvas=iface.mapCanvas()
+        from qgis.gui import QgsMapCanvas
+        return canvas if isinstance(canvas,QgsMapCanvas) else None
+    except Exception:
+        return None
+
+
+class ConflictPreview:
+    """Prévia no mapa de um item: meu, deles e o resultado em bandas, no SRC do mapa do
+    QGIS (transformadas do SRID da classe), sobre as camadas que o mapa mostra."""
+    def __init__(self,parent,iface=None):
+        from qgis.gui import QgsMapCanvas
+        self.canvas=QgsMapCanvas(parent); self.canvas.setObjectName('conflictMap'); self.canvas.setMinimumSize(200,160)
+        self.canvas.setCanvasColor(QColor(255,255,255))
+        main=_main_canvas(iface)
+        crs=QgsCoordinateReferenceSystem()
+        if main is not None:
+            crs=main.mapSettings().destinationCrs()
+            try: self.canvas.setLayers(list(main.layers()))
+            except Exception: pass
+        if not crs.isValid(): crs=QgsProject.instance().crs()
+        self.crs=crs
+        if crs.isValid(): self.canvas.setDestinationCrs(crs)
+        self.geometries={}; self.base_geometry=None; self.extra=[]
+        # Os modos de comparar (sobrepor, cortina, vértices) e as setas, no mapa
+        # desta tela e espelhados no mapa principal do QGIS (que sai limpo em `remove`).
+        self.view=ConflictMapView(self.canvas)
+        self.bands=self.view.bands
+        self.main=main; self.mirror=None
+        if main is not None and main is not self.canvas:
+            try: self.mirror=ConflictMapView(main)
+            except Exception as error:
+                QgsMessageLog.logMessage('Prévia no mapa principal não montada: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+
+    def views(self):
+        return [view for view in (self.view,self.mirror) if view is not None]
+
+    def set_mode(self,mode):
+        self.view.set_mode(mode)
+        if self.mirror is not None: self.mirror.mode=self.view.mode; self.mirror.redraw()
+
+    def set_opacity(self,value):
+        for view in self.views(): view.set_opacity(value)
+
+    def set_swipe(self,fraction):
+        for view in self.views(): view.set_swipe(fraction)
+
+    def set_pair(self,first,second):
+        for view in self.views(): view.set_pair(first,second)
+
+    def set_arrows(self,on):
+        for view in self.views(): view.set_arrows(on)
+
+    def set_mirror(self,on):
+        """Liga ou desliga o espelho no mapa principal."""
+        if self.mirror is None: return
+        if on: self.mirror.show(self._all(),self.extra)
+        else: self.mirror.clear()
+
+    def remove(self):
+        for view in self.views(): view.remove()
+        self.mirror=None
+
+    def _all(self):
+        out=dict(self.geometries)
+        if self.base_geometry is not None: out['base']=self.base_geometry
+        return out
+
+    def target(self,source):
+        if self.crs.isValid(): return self.crs
+        if source.isValid():
+            self.crs=source; self.canvas.setDestinationCrs(source)
+        return source
+
+    def _transformed(self,geojson,srid,z):
+        source=QgsCoordinateReferenceSystem('EPSG:'+str(int(srid))) if srid else QgsCoordinateReferenceSystem()
+        target=self.target(source)
+        try: geometry=geojson_geometry(geojson,z)
+        except (ValueError,KeyError,TypeError): return None
+        if geometry is None: return None
+        if source.isValid() and target.isValid() and source!=target:
+            try: geometry.transform(QgsCoordinateTransform(source,target,QgsProject.instance()))
+            except QgsCsException: return None
+        return geometry
+
+    def show(self,states,srid=None,z=None,zoom=True,extra=None):
+        """Desenha {'mine','theirs','result': GeoJSON ou None} (e 'base', o original, que
+        entra só na diferença de vértices) e, com `zoom`, aproxima. `extra`: geometrias
+        GeoJSON de contexto (as sucessoras da linhagem). Devolve as bandas desenhadas."""
+        self.geometries={}
+        for key in self.bands:
+            geometry=self._transformed(states.get(key),srid,z)
+            if geometry is not None: self.geometries[key]=geometry
+        self.base_geometry=self._transformed(states.get('base'),srid,z)
+        if extra is not None:
+            self.extra=[g for g in (self._transformed(item,srid,z) for item in extra) if g is not None]
+        for view in self.views(): view.show(self._all(),self.extra)
+        if zoom: self.zoom()
+        else: self.canvas.refresh()
+        return sorted(self.geometries)
+
+    def zoom_main(self):
+        """Aproxima o mapa principal do item."""
+        if self.main is None: return False
+        box=self._box()
+        if box is None: return False
+        self.main.setExtent(box); self.main.refresh()
+        return True
+
+    def _box(self):
+        box=None
+        for geometry in list(self.geometries.values())+list(self.extra):
+            bounds=geometry.boundingBox()
+            if box is None: box=QgsRectangle(bounds)
+            else: box.combineExtentWith(bounds)
+        if box is None: return None
+        pad=max(box.width(),box.height())*0.3
+        if pad<=0: pad=0.0005 if self.canvas.mapSettings().destinationCrs().isGeographic() else 50.0
+        box.grow(pad)
+        return box
+
+    def zoom(self):
+        box=self._box()
+        if box is None: return False
+        self.canvas.setExtent(box); self.canvas.refresh()
+        return True
+
+    def clear(self):
+        self.geometries={}; self.base_geometry=None; self.extra=[]
+        for view in self.views(): view.clear()
+
+
+def _fit(dialog,width,height):
+    """Tamanho que cabe na tela disponível (1366x768 inclusive)."""
+    screen=QApplication.primaryScreen()
+    if screen is not None:
+        available=screen.availableGeometry()
+        width=min(width,max(640,available.width()-40)); height=min(height,max(480,available.height()-60))
+    dialog.resize(width,height)
+
+
+# A tela de resolução (`ConflictDialog`) mora em `conflitos/dialogo.py` (obra F1 a F4,
+# dezembro de 2026) e se lê daqui por `__getattr__`, no fim deste arquivo.
+
+
+# Sobreposição de edição sobre geração vencida ---------------------------------------
+
+class OverlapDialog(QDialog):
+    """Campos que o operador mudou e que o serviço também mudou depois da leitura em que
+    ele editou (provider._settle_overlaps). `decision`: OVERLAP_KEEP_MINE,
+    OVERLAP_TAKE_SERVER ou None (cancelar o salvamento)."""
+    def __init__(self,parent,title,overlaps):
         super().__init__(parent)
-        self.resolver=resolver; self.payload=payload; self.items=[]; self.cursor=None; self.next=None; self.pending=None
-        self.setWindowTitle('Conflitos da integração · sessão '+resolver.session); self.setObjectName('dsgConflictDialog'); self.resize(900,600)
+        self.overlaps=list(overlaps); self.decision=None
+        self.setWindowTitle(title+' · o serviço também mudou estes campos'); self.setObjectName('dsgOverlapDialog'); _fit(self,860,420)
         layout=QVBoxLayout(self)
-        intro=QLabel('O que você gravou na atividade ("meu") conflita com o que já foi integrado ("deles"). '
-                     'Decida cada conflito e finalize de novo. Fechar esta tela mantém a atividade em execução.')
-        intro.setWordWrap(True); layout.addWidget(intro)
-        if payload is not None and payload.message:
-            message=QLabel(payload.message); message.setWordWrap(True); message.setObjectName('conflictMessage'); layout.addWidget(message)
-        self.only=QCheckBox('Só conflitos pendentes'); self.only.setChecked(True); self.only.setObjectName('conflictsOnly')
-        self.only.toggled.connect(lambda _:self.guard(lambda:self.load(None))); layout.addWidget(self.only)
-        self.table=QTableWidget(0,3); self.table.setObjectName('conflictItems')
-        self.table.setHorizontalHeaderLabels(['Feição','Classe','Situação'])
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        note=QLabel('Depois da leitura em que você editou, a atividade mudou no serviço, e nestes campos as duas mudanças '
+                    'se sobrepõem. Escolha o que fica: o seu valor, ou o do serviço (o seu se perde). Cancelar não grava nada '
+                    'e mantém as edições no buffer.')
+        note.setWordWrap(True); layout.addWidget(note)
+        self.table=QTableWidget(len(self.overlaps),5); self.table.setObjectName('overlapItems')
+        self.table.setHorizontalHeaderLabels(['Feição','Campo','Quando você editou','No serviço agora','Seu valor'])
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.itemSelectionChanged.connect(self.selected); layout.addWidget(self.table)
-        self.details=QPlainTextEdit(); self.details.setReadOnly(True); self.details.setObjectName('conflictDetails'); layout.addWidget(self.details)
-        self.summary=QLabel(); self.summary.setObjectName('conflictSummary'); layout.addWidget(self.summary)
-        # Justificativa da decisão: opcional em "Manter o meu" e "Manter o deles" (em branco,
-        # vai o nome da decisão, `UNJUSTIFIED`), obrigatória em "Editar resultado".
-        row=QHBoxLayout(); layout.addLayout(row)
-        row.addWidget(QLabel('Justificativa'))
-        self.reason=QLineEdit(); self.reason.setObjectName('conflictReason'); self.reason.setAccessibleName('Justificativa')
-        self.reason.setPlaceholderText('Opcional em "Manter o meu" e "Manter o deles"; obrigatória em "Editar resultado"')
-        row.addWidget(self.reason,1)
-        row=QHBoxLayout(); layout.addLayout(row)
-        self.mine=self.button(row,'resolveMine','Manter o meu',lambda:self.decide('mine'))
-        self.theirs=self.button(row,'resolveTheirs','Manter o deles',lambda:self.decide('theirs'))
-        self.edit=self.button(row,'resolveEdit','Editar resultado',lambda:self.decide('edit'))
-        self.more=self.button(row,'conflictNext','Próxima página',lambda:self.load(self.next)); self.more.setEnabled(False)
-        row=QHBoxLayout(); layout.addLayout(row)
-        self.notice=QLabel(); self.notice.setWordWrap(True); self.notice.setObjectName('conflictNotice'); row.addWidget(self.notice,1)
-        self.retry=self.button(row,'conflictRetry',retryLabel,self.accept)
-        close=self.button(row,'conflictClose','Fechar',self.reject)
-        self.guard(lambda:self.load(None))
+        for row,item in enumerate(self.overlaps):
+            def text(value,item=item):
+                return geometry_text(value) if item['field']==GEOMETRY else model_rules.plain_text(value)
+            for column,value in enumerate((item['id'],field_label(item['field']),text(item['base']),text(item['server']),text(item['mine']))):
+                cell=QTableWidgetItem(str(value)); cell.setToolTip(str(value)); self.table.setItem(row,column,cell)
+        self.table.resizeColumnsToContents(); self.table.horizontalHeader().setStretchLastSection(True); layout.addWidget(self.table,1)
+        row=QHBoxLayout(); layout.addLayout(row); row.addStretch(1)
+        for name,text,decision in (('overlapMine','Manter o meu',versioning.OVERLAP_KEEP_MINE),
+                                   ('overlapServer','Ficar com o do serviço',versioning.OVERLAP_TAKE_SERVER),
+                                   ('overlapCancel','Cancelar o salvamento',None)):
+            button=QPushButton(text); button.setObjectName(name)
+            button.clicked.connect(lambda _=False,decision=decision:self.choose(decision)); row.addWidget(button)
 
-    def button(self,layout,name,text,callback):
-        button=QPushButton(text); button.setObjectName(name); button.clicked.connect(lambda _=False:self.guard(callback))
-        layout.addWidget(button); return button
-
-    def guard(self,callback):
-        try: return _busy(callback)
-        except Exception as error:
-            self.message(model_rules.refusal_text(error.violations,'\n') if getattr(error,'violations',None) else str(error),True)
-
-    def message(self,text,error=False):
-        self.notice.setText(text); self.notice.setStyleSheet('color: #a23434;' if error else 'color: #176e69;')
-
-    def load(self,cursor=None):
-        result=self.resolver.items(self.only.isChecked(),cursor)
-        self.cursor=cursor; self.next=result.get('next'); self.items=result.get('items') or []
-        self.table.blockSignals(True); self.table.setRowCount(len(self.items))
-        for row,item in enumerate(self.items):
-            status=STATUSES.get(item.get('status'),item.get('status'))+(': '+'; '.join(conflict_text(c) for c in item['conflicts']) if item.get('conflicts') else '')
-            for column,text in enumerate((item['feature_id'],item['dataset'],status)): self.table.setItem(row,column,QTableWidgetItem(str(text)))
-        self.table.blockSignals(False); self.details.clear()
-        self.pending=int((result.get('counts') or {}).get('conflict',0))
-        self.summary.setText(str(len(self.items))+' item(ns) na página; '+str(self.pending)+' conflito(s) pendente(s) no total.')
-        self.more.setEnabled(self.next is not None)
-        if self.pending==0: self.message('Nenhum conflito pendente: finalize de novo.')
-
-    def current(self):
-        row=self.table.currentRow()
-        if row<0 or row>=len(self.items): raise ValueError('Selecione um item da sessão.')
-        return self.items[row]
-
-    def selected(self):
-        if self.table.currentRow()<0 or not self.items: return
-        item=self.current()
-        reasons=''.join('Conflito · '+conflict_text(c)+'\n' for c in item.get('conflicts') or [])
-        self.details.setPlainText(reasons+'\n'.join(self.resolver.states(item))+'\n\n'+json_text(item))
-
-    def decide(self,choice,reason=None,edited=None,ask=True):
-        """Grava a decisão do item selecionado. A justificativa vem do campo da tela (ou do
-        formulário da depreciação e da edição); em branco, `resolution_reason` decide."""
-        item=self.current()
-        if reason is None and ask: reason=self.reason.text()
-        if item.get('only_absent'):
-            why=' '.join(c.get('message') or conflict_text(c) for c in item.get('conflicts') or [])
-            if ask:
-                dialog=Form(self,'Aceitar a depreciação: '+item['feature_id'],[('reason','Justificativa (opcional)','multiline',reason or '')])
-                note=QLabel(why+' A depreciação não se desfaz por resolução: o único resultado aceito é a feição ausente. '
-                            'Refaça a alteração nas feições sucessoras.')
-                note.setWordWrap(True); note.setTextFormat(Qt.TextFormat.PlainText); dialog.layout().insertWidget(0,note)
-                if dialog.exec()!=QDialog.DialogCode.Accepted: return
-                reason=dialog.values()['reason']
-        elif choice=='edit' and ask:
-            mine,theirs=self.resolver.sides()
-            candidate=next((state for state in (item.get('result'),item.get(mine),item.get(theirs)) if state is not None),None)
-            # Sem justificativa o OK não fecha: a recusa aparece no formulário, antes de enviar.
-            dialog=Form(self,'Resolver: '+item['feature_id'],[
-                ('delete','Excluir a feição no resultado','check',False),
-                ('result','Resultado completo','multiline',json_text(candidate)),
-                ('reason','Justificativa (obrigatória)','multiline',reason or '')],
-                validate=lambda answer:None if str(answer['reason']).strip() else EDIT_REASON_REQUIRED)
-            remove,text=dialog.controls['delete'][0],dialog.controls['result'][0]
-            remove.toggled.connect(lambda checked:text.setEnabled(not checked))
-            states=QPlainTextEdit(); states.setReadOnly(True); states.setMaximumHeight(120); states.setPlainText('\n'.join(self.resolver.states(item)))
-            dialog.layout().insertWidget(0,states); dialog.resize(640,520)
-            if dialog.exec()!=QDialog.DialogCode.Accepted: return
-            answer=dialog.values(); reason=answer['reason']
-            if answer['delete']: edited=None
-            else:
-                edited=values.loads(answer['result'])
-                if edited is None:
-                    raise ValueError('Resultado nulo exclui a feição. Marque "Excluir a feição no resultado" para confirmar a exclusão.')
-        self.resolver.resolve(item,choice,reason,edited)
-        self.reason.clear()
-        self.load(self.cursor)
-        self.message('Decisão gravada para '+item['feature_id']+'.'+(' Nenhum conflito pendente: finalize de novo.' if not self.pending else ''))
+    def choose(self,decision):
+        self.decision=decision
+        if decision is None: self.reject()
+        else: self.accept()
 
 
 # Ações do clone: desfazer, dividir, fundir, histórico ------------------------------
@@ -473,11 +1029,13 @@ class ConflictDialog(QDialog):
 def undo_last_save(client,serviceBase,repo):
     """Desfaz o último salvamento do clone vivo e relê as camadas abertas dele."""
     layers=repo_layers(serviceBase,repo)
-    if any(layer.isEditable() and layer.isModified() for layer in layers):
+    if unsaved_layers(layers):
         raise ValueError('Salve ou descarte as edições pendentes das camadas antes de desfazer.')
     status=client.request('/repos/'+repo+'/status')
     result=client.request('/repos/'+repo+'/undo',{'expected_generation':status['generation']},'POST')
     reload_layers(layers)
+    # As marcas de revisão pendentes não foram salvas nem desfeitas: continuam no buffer.
+    result['marcas_pendentes']=sorted(layer.name() for layer in layers if review_marks_pending(layer))
     return result
 
 
@@ -499,7 +1057,12 @@ def lineage_request(client,layer,parts,operation,body,attempts):
     payload=dict(body,expected_generation=status['generation'],dataset=parts['dataset'])
     content=json.dumps([repo,operation,payload],sort_keys=True,ensure_ascii=False)
     request_id=attempts.setdefault(content,str(uuid4()))
-    answer=json.loads(client.request_text('/repos/'+repo+'/lineage/'+operation,values.dumps(dict(payload,request_id=request_id)),'POST'))
+    try:
+        answer=json.loads(client.request_text('/repos/'+repo+'/lineage/'+operation,values.dumps(dict(payload,request_id=request_id)),'POST'))
+    except ServiceError as error:
+        # Resposta do serviço encerra o identificador; só a falta dela o guarda.
+        if getattr(error,'status',0): attempts.pop(content,None)
+        raise
     attempts.pop(content,None)
     if layer.isValid(): layer.removeSelection(); layer.reload(); layer.updateExtents(); layer.triggerRepaint()
     return answer
@@ -594,28 +1157,96 @@ class HistoryDialog(QDialog):
 
 
 class VersioningPanel(QDialog):
-    """Ações do clone da atividade (ou do bloco, na integração)."""
-    def __init__(self,parent,iface,serviceBase,versionamento,conflicts=None):
+    """Ações do clone da atividade (ou do bloco, na integração).
+
+    `conflicts` e `pull` são funções do controlador (o SAP é chamado por ele,
+    não por este arquivo): `conflicts()` reabre a sessão com conflito pendente
+    e `pull()` pede ao SAP o "Atualizar com o bloco"; cada uma devolve
+    {'atualizado': bool, 'mensagem': str, 'erro': bool}.
+
+    `divergence()` (opcional) lê do SAP quantas feições o bloco mudou na área da
+    atividade desde a última atualização do clone: o aviso aparece ao abrir o
+    painel, com "Atualizar" ao lado. `presence()` (opcional) lê as UTs do bloco
+    com edição não integrada (GeoJSON 4326), mostradas na camada "Presença no
+    bloco", só leitura, com o nome do operador."""
+    def __init__(self,parent,iface,serviceBase,versionamento,conflicts=None,somenteLeitura=False,pull=None,
+                 divergence=None,presence=None):
         super().__init__(parent)
         self.iface=iface; self.serviceBase=serviceBase; self.versionamento=dict(versionamento or {})
-        self.repo=self.versionamento.get('repo_id'); self.conflicts=conflicts; self.attempts={}
+        self.repo=self.versionamento.get('repo_id'); self.conflicts=conflicts; self.pullAction=pull; self.attempts={}
+        self.divergenceAction=divergence; self.presenceAction=presence; self.presenceLayer=None
+        # Só para ver ("Abrir Atividade do Operador"): fica só o histórico, que lê.
+        self.somenteLeitura=bool(somenteLeitura)
         self.setWindowTitle('Versionamento da atividade'); self.setObjectName('dsgVersioningPanel'); self.resize(480,240)
         layout=QVBoxLayout(self)
         info=QLabel('Repositório '+str(self.repo)+' · papel '+str(self.versionamento.get('papel'))+
-                    '. Desfazer, dividir e fundir são salvamentos no clone e valem enquanto ele vive.')
-        info.setWordWrap(True); layout.addWidget(info)
+                    ('. Aberto só para ver: o histórico lê o clone do operador, e desfazer, dividir e fundir ficam com ele.'
+                     if self.somenteLeitura else
+                     '. Desfazer, dividir e fundir são salvamentos no clone e valem enquanto ele vive.'))
+        info.setWordWrap(True); info.setObjectName('versioningInfo'); layout.addWidget(info)
         row=QHBoxLayout(); layout.addLayout(row)
-        self.button(row,'versioningUndo','Desfazer último salvamento',self.undo)
+        self.undoButton=self.button(row,'versioningUndo','Desfazer último salvamento',self.undo)
         self.button(row,'versioningHistory','Histórico da feição',self.history)
         row=QHBoxLayout(); layout.addLayout(row)
-        self.button(row,'versioningSplit','Dividir feição',self.split)
-        self.button(row,'versioningFuse','Fundir feições',self.fuse)
+        self.splitButton=self.button(row,'versioningSplit','Dividir feição',self.split)
+        self.fuseButton=self.button(row,'versioningFuse','Fundir feições',self.fuse)
         row=QHBoxLayout(); layout.addLayout(row)
         self.pull=self.button(row,'versioningPull','Atualizar com o bloco',self.update_from_parent)
-        self.pull.setVisible(PULL_ROUTE_AVAILABLE)
+        self.pull.setVisible(callable(pull) and not self.somenteLeitura)
         self.conflictsButton=self.button(row,'versioningConflicts','Conflitos pendentes',self.open_conflicts)
-        self.conflictsButton.setVisible(callable(conflicts))
+        self.conflictsButton.setVisible(callable(conflicts) and not self.somenteLeitura)
+        for button in (self.undoButton,self.splitButton,self.fuseButton):
+            button.setVisible(not self.somenteLeitura)
+        row=QHBoxLayout(); layout.addLayout(row)
+        self.presenceButton=self.button(row,'versioningPresence','Presença no bloco',self.show_presence)
+        self.presenceButton.setVisible(callable(presence))
+        row.addStretch(1)
+        # Aviso de divergência com o bloco (prevenir o conflito antes que ele exista).
+        row=QHBoxLayout(); layout.addLayout(row)
+        self.divergenceNotice=QLabel(); self.divergenceNotice.setWordWrap(True); self.divergenceNotice.setObjectName('versioningDivergence')
+        self.divergenceNotice.setStyleSheet('color: #8a5a00;'); row.addWidget(self.divergenceNotice,1)
+        self.divergenceUpdate=self.button(row,'versioningDivergenceUpdate','Atualizar',self.update_from_parent)
+        self.divergenceNotice.setVisible(False); self.divergenceUpdate.setVisible(False)
         self.notice=QLabel(); self.notice.setWordWrap(True); self.notice.setObjectName('versioningNotice'); layout.addWidget(self.notice)
+        if callable(divergence) and not self.somenteLeitura: self.guard(self.refresh_divergence)
+
+    def refresh_divergence(self):
+        """Pede a divergência ao SAP e mostra o aviso (rota ausente: o aviso fica calado)."""
+        if not callable(self.divergenceAction): return None
+        try:
+            answer=self.divergenceAction()
+        except Exception as error:
+            # Rota ausente (servidor anterior) ou 409 (sem clone vivo): o aviso fica calado.
+            if not (missing_route(error) or getattr(error,'status',0)==409): raise
+            QgsMessageLog.logMessage('Divergência com o bloco não lida: '+str(error),LOG_TAG,Qgis.MessageLevel.Info)
+            self.show_divergence({})
+            return None
+        self.show_divergence(answer)
+        return answer
+
+    def show_divergence(self,answer):
+        """Mostra (ou esconde, sem mudança) "o bloco mudou N feições na sua área..."."""
+        from .conflitos.atividade import divergence_text
+        text=divergence_text(answer)
+        self.divergenceNotice.setText(text); self.divergenceNotice.setVisible(bool(text))
+        self.divergenceUpdate.setVisible(bool(text) and callable(self.pullAction) and not self.somenteLeitura)
+
+    def show_presence(self):
+        """"Presença no bloco": cria ou atualiza a camada (só leitura) das UTs com edição não integrada."""
+        from .conflitos import mapa
+        if not callable(self.presenceAction): raise ValueError('A presença no bloco é pedida pelo SAP: abra o painel pela atividade.')
+        answer=self.presenceAction()
+        layer=self.presenceLayer if self.presenceLayer is not None and self.presenceLayer.isValid() else mapa.find_presence_layer()
+        created=layer is None
+        layer=mapa.presence_layer(answer,layer)
+        if created: QgsProject.instance().addMapLayer(layer)
+        self.presenceLayer=layer
+        self.presenceButton.setText('Atualizar a presença no bloco')
+        count=layer.featureCount()
+        self.message(('Nenhuma unidade de trabalho do bloco com edição não integrada.' if count==0 else
+                      str(count)+(' unidade de trabalho do bloco tem' if count==1 else ' unidades de trabalho do bloco têm')+
+                      ' edição ainda não integrada: veja a camada "'+layer.name()+'" (só leitura).'))
+        return layer
 
     @property
     def client(self):
@@ -628,7 +1259,7 @@ class VersioningPanel(QDialog):
     def guard(self,callback):
         try: return _busy(callback)
         except Exception as error:
-            self.message(model_rules.refusal_text(error.violations,'\n') if getattr(error,'violations',None) else str(error),True)
+            self.message(model_rules.refusal_text(error.violations,'\n') if getattr(error,'violations',None) else refusal_message(error),True)
 
     def message(self,text,error=False):
         self.notice.setText(text); self.notice.setStyleSheet('color: #a23434;' if error else 'color: #176e69;')
@@ -636,13 +1267,21 @@ class VersioningPanel(QDialog):
     def active(self):
         return self.iface.activeLayer() if self.iface is not None else None
 
+    def refuseReadOnly(self):
+        if self.somenteLeitura: raise ValueError(versioning.READ_ONLY_REFUSAL)
+
     def undo(self):
+        self.refuseReadOnly()
         result=undo_last_save(self.client,self.serviceBase,self.repo)
         cancelled=result.get('lineage_cancelled') or []
-        self.message('Operação de linhagem cancelada: as originais voltaram e as partes foram removidas.' if cancelled else
-                     'Salvamento desfeito: '+str(result.get('features',0))+' feição(ões) voltaram ao estado anterior.')
+        marks=result.get('marcas_pendentes') or []
+        self.message(('Operação de linhagem cancelada: as originais voltaram e as partes foram removidas.' if cancelled else
+                      'Salvamento desfeito: '+str(result.get('features',0))+' feição(ões) voltaram ao estado anterior.')+
+                     (' As marcas de revisão ainda não salvas ('+', '.join(marks)+') não foram desfeitas nem salvas: '
+                      'continuam no buffer e vão ao serviço quando a barra de revisão salvar.' if marks else ''))
 
     def split(self,cutWkt=None,reason=None):
+        self.refuseReadOnly()
         layer=self.active()
         if cutWkt is None:
             # Sem motivo o OK não fecha: a recusa aparece no formulário, antes de enviar.
@@ -655,6 +1294,7 @@ class VersioningPanel(QDialog):
         self.message(text+' Pode ser desfeita enquanto o clone vive.')
 
     def fuse(self,prevail=None,reason=None):
+        self.refuseReadOnly()
         layer=self.active()
         if prevail is None:
             _,_,selected=lineage_target(layer)
@@ -678,24 +1318,67 @@ class VersioningPanel(QDialog):
         return dialog
 
     def update_from_parent(self):
-        raise ValueError('O SAP ainda não oferece a atualização do clone a partir do bloco.')
+        """"Atualizar com o bloco": recusa com edição pendente (nada sai ao SAP), pede o
+        pull pela função do controlador e relê as camadas do clone quando ele atualizou.
+        O 409 com sessão abre a tela de conflitos do lado do controlador."""
+        self.refuseReadOnly()
+        if not callable(self.pullAction): raise ValueError(PULL_UNAVAILABLE)
+        layers=repo_layers(self.serviceBase,self.repo)
+        pending=sorted(layer.name() for layer in unsaved_layers(layers))
+        if pending: raise ValueError(PULL_UNSAVED+', '.join(pending)+'.')
+        return self.settle(self.pullAction(),layers)
 
     def open_conflicts(self):
-        if callable(self.conflicts): self.conflicts()
+        """Reabre a sessão com conflito pendente da atividade (a que o SAP guardou)."""
+        self.refuseReadOnly()
+        if not callable(self.conflicts): return None
+        return self.settle(self.conflicts(),None)
+
+    def settle(self,answer,layers):
+        answer=answer if isinstance(answer,dict) else {}
+        if answer.get('atualizado'):
+            reload_layers(layers if layers is not None else repo_layers(self.serviceBase,self.repo))
+        if answer.get('mensagem'): self.message(answer['mensagem'],bool(answer.get('erro')))
+        return answer
 
 
 # Avisos de salvamento do provedor ------------------------------------------------
 
 class SaveReports:
     """Liga `provider.events.saveReport` à barra de mensagens do QGIS: recusa por
-    campo abre a tabela de recusas; geração vencida oferece "Recarregar camada"."""
+    campo abre a tabela de recusas; geração vencida oferece "Recarregar camada".
+    Também registra a tela de sobreposição (edição sobre geração vencida) como
+    quem decide no provedor, e mostra o aviso do salvamento que ficou sem
+    resposta (`events.pendingSave`)."""
     def __init__(self,iface):
-        self.iface=iface; self.last=None
+        self.iface=iface; self.last=None; self.last_pending=None; self.last_overlap=None
         versioning.events.saveReport.connect(self.report)
+        versioning.events.pendingSave.connect(self.pending)
+        versioning.set_overlap_decider(self.decide_overlap)
 
     def disconnect(self):
-        try: versioning.events.saveReport.disconnect(self.report)
-        except TypeError: pass
+        for signal,slot in ((versioning.events.saveReport,self.report),(versioning.events.pendingSave,self.pending)):
+            try: signal.disconnect(slot)
+            except TypeError: pass
+        versioning.set_overlap_decider(None)
+
+    def window(self):
+        try: window=self.iface.mainWindow() if self.iface is not None else None
+        except Exception: window=None
+        return window if isinstance(window,QWidget) else None
+
+    def pending(self,repo,kind,message):
+        """Aviso, ao reabrir a atividade, do salvamento que ficou sem resposta."""
+        self.last_pending=(repo,kind,message)
+        show=QMessageBox.information if kind=='chegou' else QMessageBox.warning
+        show(self.window(),'Salvamento sem resposta',message)
+
+    def decide_overlap(self,title,overlaps):
+        """Pergunta ao operador o que fica nos campos que o serviço também mudou."""
+        dialog=OverlapDialog(self.window(),'Versionamento · '+str(title),overlaps)
+        dialog.exec()
+        self.last_overlap=(title,[(item['id'],item['field']) for item in overlaps],dialog.decision)
+        return dialog.decision
 
     def layers(self,source):
         return [layer for layer in QgsProject.instance().mapLayers().values()
@@ -705,6 +1388,8 @@ class SaveReports:
         return next((items for items in (getattr(layer.dataProvider(),'last_violations',None) for layer in self.layers(source)) if items),[])
 
     def report(self,source,kind,message):
+        # 'saved' só alimenta o aviso de divergência com o bloco (controlador do plugin).
+        if kind=='saved': return
         layers=self.layers(source)
         title='Versionamento · '+(layers[0].name() if layers else 'camada')
         found=self.violations(source) if kind in ('refused','local') else []
@@ -726,3 +1411,12 @@ class SaveReports:
             widget.layout().addWidget(button)
         level=Qgis.MessageLevel.Success if kind=='saved' else Qgis.MessageLevel.Warning if kind=='stale' else Qgis.MessageLevel.Critical
         bar.pushWidget(widget,level,0)
+
+
+def __getattr__(name):
+    """`ConflictDialog` vem de `conflitos/dialogo.py`, lido na primeira vez que se pede
+    (o diálogo importa este módulo, então o import não pode ser no topo)."""
+    if name in ('ConflictDialog','ConflictTree','DecisionsDialog','batch_resolution'):
+        from .conflitos import dialogo
+        return getattr(dialogo,name)
+    raise AttributeError("module '"+__name__+"' has no attribute '"+name+"'")

@@ -95,11 +95,7 @@ class IQgisApi(ABC):
         pass
 
     @abstractmethod
-    def getUri(self, dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable):
-        pass
-
-    @abstractmethod
-    def loadPostgresLayer(self, dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable, groupParent=None):
+    def loadAcompanhamentoLayer(self, server, layerName, label, groupParent=None):
         pass
 
     @abstractmethod

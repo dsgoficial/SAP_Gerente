@@ -5,6 +5,7 @@
 # porque o validador do servidor é ESTRITO (chave desconhecida no corpo vira 400).
 
 import json
+import re
 
 # dominio.tipo_status_execucao do SAP 3.0 (lote, projeto, bloco). "Encerrado" é
 # 3 e 4; pausado (5) NÃO é encerrado. O "Previsto / Em Execução" (code 1 de
@@ -44,7 +45,8 @@ TIPO_DADO_BASE_VERSIONADA = 4
 
 # Pacote de campo da base versionada (contrato, seções 9.1, 9.2 e 9.4): no modo
 # local do tipo 4 o Gerente baixa o clone da atividade em GeoPackage, que vai a
-# campo ao lado do pacote, e o devolve antes de `finalizar_modo_local`.
+# campo com o pacote DENTRO (tabela `sap_campo`), e o devolve antes de
+# `finalizar_modo_local`.
 CODIGO_CAMPO_PENDENTE = 'campo_pendente'
 CODIGO_CONFLITO = 'conflito_versionamento'
 CODIGO_CAMPO_DIVERGIU = 'field_diverged'
@@ -105,7 +107,7 @@ def mensagemErroCampo(erro):
         dados = getattr(erro, 'dados', None) or {}
         return (
             '{0}\nO arquivo de campo já está no servidor e a atividade continua em modo local: '
-            'resolva os conflitos da sessão {1} (repositório {2}) e use "Finalizar SAP Local" de novo.'
+            'resolva os conflitos da sessão {1} (repositório {2}) e use "Devolver campo" de novo.'
         ).format(servidor, dados.get('sessao_id'), dados.get('repo_id'))
     return servidor
 
@@ -140,21 +142,28 @@ def nomeArquivoCampo(contentDisposition, repoId):
     return nome
 
 
-def pacoteParaSAPLocal(pacote):
-    # A cópia do pacote que vai para `public.sap_local` do banco local, SEM
-    # segredo: `getActivityDataById` acrescenta o login e a senha do gerente no
-    # SAP (`user`, `password`), e o banco local vinha com a senha dele. O SAP
-    # Operador repõe `local_db` (usuário, senha, servidor, porta e banco) do
-    # próprio login ao carregar o pacote, então nada disso precisa ser gravado.
+def pacoteParaCampo(pacote, arquivo):
+    # A cópia do pacote que vai para a tabela `sap_campo` do GeoPackage de campo
+    # (contrato em `modules/versionamento/sapcampo.py`), SEM segredo: o arquivo
+    # viaja. `user` e `password` saem por garantia (o `getActivityDataById`
+    # deixou de pô-los no pacote na 2.5.0). Sem banco local desde a 2.5.0,
+    # não há `local_db`. O FME saiu do SAP 3.0 (2026-10-14), mas o servidor
+    # ainda manda a chave `fme` até a fase 4, e os insumos não vão a campo.
+    # A seção `versionamento` leva o nome do arquivo baixado e NÃO leva o
+    # SHA-256, que mede o arquivo com esta tabela dentro e mora ao lado dele.
     copia = json.loads(json.dumps(pacote))
-    copia.pop('user', None)
-    copia.pop('password', None)
-    if isinstance(copia.get('dados'), dict):
-        copia['dados'].pop('login_info', None)
-    localDb = copia.get('local_db')
-    if isinstance(localDb, dict):
-        localDb.pop('password', None)
-        localDb['host'] = 'localhost'
+    for chave in ('user', 'password', 'local_db'):
+        copia.pop(chave, None)
+    dados = copia.get('dados') if isinstance(copia.get('dados'), dict) else {}
+    dados.pop('login_info', None)
+    atividade = dados.get('atividade') if isinstance(dados.get('atividade'), dict) else {}
+    atividade.pop('fme', None)
+    atividade.pop('insumos', None)
+    versionamento = versionamentoDoPacote(copia)
+    if versionamento is not None:
+        versionamento['arquivo'] = arquivo
+        for chave in ('sha256', 'enviado_sha256', 'enviado_repo_id', 'enviado_seq', 'enviado_divergente'):
+            versionamento.pop(chave, None)
     return copia
 
 # Estados finais de uma tarefa do serviço de versionamento (`GET /jobs/:id`).
@@ -193,40 +202,48 @@ def pacoteEhBaseVersionada(pacote):
     return dado.get('tipo_dado_producao_id') == TIPO_DADO_BASE_VERSIONADA
 
 
-def mensagemComRevogacao(resposta):
-    # Pausar, reiniciar e voltar devolvem `dados.revogacao` quando havia acesso
-    # ao banco de edição a fechar; `ok: false` diz que a operação valeu, mas a
-    # porta ficou aberta. Nada disso pode virar "sucesso" calado.
+def _descarteDaResposta(resposta):
+    dados = (resposta or {}).get('dados')
+    versionamento = dados.get('versionamento') if isinstance(dados, dict) else None
+    return versionamento if isinstance(versionamento, dict) else None
+
+
+def mensagemComDescarte(resposta):
+    # Reiniciar e voltar descartam o clone vivo das atividades encerradas
+    # DEPOIS do commit, e devolvem `dados.versionamento {ok, descartados,
+    # falhas, providencia}` (`ciclo_atividade.descartarDasAtividades` do
+    # servidor, desde a 3.38.0; pausar devolve `dados` nulo, porque o clone
+    # passa para a pausada). `ok: false` diz que a operação valeu, mas o clone
+    # ficou vivo no serviço: nada disso pode virar "sucesso" calado. A
+    # `revogacao` do banco de produção saiu do servidor na 3.38.0.
     if not resposta:
         return None
     partes = [resposta.get('message') or 'Executado.']
-    dados = resposta.get('dados')
-    revogacao = dados.get('revogacao') if isinstance(dados, dict) else None
-    if revogacao:
-        if revogacao.get('ok'):
+    descarte = _descarteDaResposta(resposta)
+    if descarte:
+        if descarte.get('ok'):
             partes.append(
-                'Acesso ao banco de produção revogado em {0} atividade(s).'.format(
-                    revogacao.get('revogadas', 0)
+                'Clone do versionamento descartado em {0} atividade(s).'.format(
+                    descarte.get('descartados', 0)
                 )
             )
         else:
             partes.append(
-                'ATENÇÃO: a revogação do acesso ao banco de produção FALHOU '
-                '(revogadas: {0}).'.format(revogacao.get('revogadas', 0))
+                'ATENÇÃO: o descarte do clone do versionamento FALHOU '
+                '(descartados: {0}).'.format(descarte.get('descartados', 0))
             )
-            for falha in revogacao.get('falhas') or []:
-                partes.append('Atividade {0}: {1}'.format(
-                    falha.get('atividade_id'), falha.get('mensagem')
+            for falha in descarte.get('falhas') or []:
+                partes.append('Atividade {0} (repositório {1}): {2}'.format(
+                    falha.get('atividade_id'), falha.get('repositorio_id'), falha.get('mensagem')
                 ))
-            if revogacao.get('providencia'):
-                partes.append(revogacao['providencia'])
+            if descarte.get('providencia'):
+                partes.append(descarte['providencia'])
     return '\n'.join(partes)
 
 
-def revogacaoFalhou(resposta):
-    dados = (resposta or {}).get('dados')
-    revogacao = dados.get('revogacao') if isinstance(dados, dict) else None
-    return bool(revogacao) and not revogacao.get('ok')
+def descarteFalhou(resposta):
+    descarte = _descarteDaResposta(resposta)
+    return bool(descarte) and not descarte.get('ok')
 
 
 def jobIdDaResposta(resposta):
@@ -257,7 +274,8 @@ def resumoJob(job):
     erro = job.get('error') or job.get('erro')
     texto = estado
     if isinstance(progresso, dict) and progresso.get('phase'):
-        texto = '{0}: {1} ({2})'.format(estado, progresso['phase'], progresso.get('completed', 0))
+        texto = '{0}: {1} ({2}{3})'.format(estado, progresso['phase'], progresso.get('completed', 0),
+                                           '%' if progresso.get('percentual') else '')
     if erro:
         texto = '{0} - {1}'.format(texto, erro)
     return texto
@@ -270,3 +288,511 @@ def datasetParaCamada(nome):
         schema, tabela = nome.split('.', 1)
         return {'schema': schema, 'nome': tabela}
     return {'schema': '', 'nome': nome}
+
+
+# --- Acompanhar Versionamento: pendência -------------------------------------
+#
+# A integração do lote na base (`versionamento.integracao_base`, portão da
+# 3.40.0) aberta ou malsucedida, a sessão de conflito aberta num repositório
+# (`sessao_id`) e a tarefa que falhou são o que pede a mão do gerente.
+INTEGRACAO_PENDENTE = ('andamento', 'conflito', 'recusada', 'falhou')
+
+
+def integracaoDoLote(integracoes, repositorioId):
+    # A integração mais nova cujo repositório do lote é este (a rota devolve as
+    # mais novas primeiro, mas a ordem é refeita pelo id).
+    doLote = [i for i in (integracoes or []) if i.get('lote_repositorio_id') == repositorioId]
+    return max(doLote, key=lambda i: i.get('id') or 0) if doLote else None
+
+
+def resumoIntegracao(integracao):
+    if not integracao:
+        return ''
+    texto = '{0} ({1})'.format(integracao.get('estado') or '?', integracao.get('etapa') or '?')
+    if integracao.get('sessao_id'):
+        texto = '{0}, sessão {1}'.format(texto, integracao['sessao_id'])
+    if integracao.get('erro'):
+        texto = '{0} - {1}'.format(texto, integracao['erro'])
+    return texto
+
+
+def repositorioComPendencia(repo, integracao=None):
+    if repo.get('sessao_id'):
+        return True
+    tarefa = repo.get('tarefa')
+    if isinstance(tarefa, dict) and tarefa.get('erro'):
+        return True
+    return bool(integracao) and integracao.get('estado') in INTEGRACAO_PENDENTE
+
+
+# --- Plugins exigidos no login, por cliente ----------------------------------
+#
+# Os plugins exigidos no login são POR CLIENTE (decisão do chefe, 2026-12-03):
+# o SAP Operador (`sap_fp`) e o Ferramentas de Edição (`ferramentas_edicao`),
+# os nomes de cliente do login (`login/login_schema.js`). Cada linha de
+# `GET /gerencia_producao/plugins` traz `cliente`; a linha sem ele é do
+# `sap_fp`, que era o único cliente travado pela versão até a 3.56.0.
+CLIENTES_PLUGIN = (
+    ('SAP Operador', 'sap_fp'),
+    ('Ferramentas de Edição', 'ferramentas_edicao'),
+)
+CLIENTE_PLUGIN_PADRAO = 'sap_fp'
+
+
+def clienteDoPlugin(plugin):
+    return (plugin or {}).get('cliente') or CLIENTE_PLUGIN_PADRAO
+
+
+def pluginsDoCliente(plugins, cliente):
+    return [p for p in (plugins or []) if clienteDoPlugin(p) == cliente]
+
+
+# --- Preparo da base de edição (decisão do chefe, 2026-12-03) ----------------
+#
+# O banco de edição é UTM, SIRGAS 2000, no fuso das folhas: uma base de edição
+# por lote. O fuso sai do INOM da folha (`SF-22-...`: hemisfério S, fuso 22).
+# Os códigos EPSG foram lidos do `proj.db` do QGIS 4.2.1 (03 DEZ 2026): não há
+# fórmula única, porque 23N e 24N (6210, 6211) e 26S (5396) fogem da série.
+MODELOS_BANCO_EDICAO = (
+    ('EDGV Topo 2.0', 'edgv_topo_20'),
+    ('EDGV Orto 3.0', 'edgv_orto_30'),
+)
+SIRGAS_UTM = {
+    ('N', 11): 31965, ('N', 12): 31966, ('N', 13): 31967, ('N', 14): 31968,
+    ('N', 15): 31969, ('N', 16): 31970, ('N', 17): 31971, ('N', 18): 31972,
+    ('N', 19): 31973, ('N', 20): 31974, ('N', 21): 31975, ('N', 22): 31976,
+    ('N', 23): 6210, ('N', 24): 6211,
+    ('S', 17): 31977, ('S', 18): 31978, ('S', 19): 31979, ('S', 20): 31980,
+    ('S', 21): 31981, ('S', 22): 31982, ('S', 23): 31983, ('S', 24): 31984,
+    ('S', 25): 31985, ('S', 26): 5396,
+}
+# A faixa que o servidor aceita no banco de edição (`criarBancoEdicao` do
+# `versionamento_schema.js`, 3.56.0): 31965 a 31985. Os fusos 23N, 24N e 26S
+# (6210, 6211, 5396) ficam fora dela, e o diálogo não os oferece.
+SRID_EDICAO_MIN, SRID_EDICAO_MAX = 31965, 31985
+SIRGAS_UTM_EDICAO = {f: s for f, s in SIRGAS_UTM.items() if SRID_EDICAO_MIN <= s <= SRID_EDICAO_MAX}
+# O nome do banco no servidor de edição (o CHECK `origem_importacao_nome`):
+# minúsculas, dígitos e sublinhado, começando por letra, 3 a 63 caracteres.
+NOME_BANCO_EDICAO = re.compile(r'^[a-z][a-z0-9_]{2,62}$')
+
+
+def fusoDoInom(inom):
+    # (hemisfério, fuso) do INOM, ou None quando o texto não é um INOM.
+    achou = re.match(r'^\s*([NS])[A-Z]-(\d{1,2})\b', str(inom or '').upper())
+    if not achou:
+        return None
+    return achou.group(1), int(achou.group(2))
+
+
+def rotuloFuso(fuso):
+    return '{0}{1}'.format(fuso[1], fuso[0])
+
+
+def sridDoFuso(fuso):
+    return SIRGAS_UTM.get(fuso) if fuso else None
+
+
+def sugestaoSrid(inoms):
+    # `(srid, fusos)`: o SRID quando todas as folhas caem num fuso só, e a
+    # lista ordenada dos fusos vistos (o que não é INOM fica de fora).
+    fusos = sorted({f for f in (fusoDoInom(i) for i in inoms) if f}, key=lambda f: (f[0], f[1]))
+    srid = sridDoFuso(fusos[0]) if len(fusos) == 1 else None
+    return srid, fusos
+
+
+# A tarefa do banco de edição (`GET /api/versionamento/banco_edicao/job/:id`)
+# fala português e é do SAP, não do serviço. O acompanhamento a traz para a
+# forma da tarefa do serviço (`state`, `progress`, `error`), que o
+# `AcompanhadorJob` já entende, e guarda a resposta original em `_bruto`.
+_ESTADOS_JOB = {
+    'succeeded': ('concluido', 'concluida', 'sucesso', 'succeeded', 'finalizado', 'finalizada', 'pronto', 'ok'),
+    'failed': ('falhou', 'falha', 'erro', 'failed', 'error'),
+    'cancelled': ('cancelado', 'cancelada', 'cancelled', 'canceled'),
+    'interrupted': ('interrompido', 'interrompida', 'interrupted'),
+}
+
+
+def _semAcento(texto):
+    import unicodedata
+    return ''.join(c for c in unicodedata.normalize('NFD', str(texto or '')) if unicodedata.category(c) != 'Mn')
+
+
+def jobBancoEdicao(job):
+    if not isinstance(job, dict):
+        return job
+    estado = _semAcento(job.get('estado') or job.get('state') or '').strip().lower()
+    state = 'running'
+    for chave, nomes in _ESTADOS_JOB.items():
+        if estado in nomes:
+            state = chave
+    progresso = job.get('progresso', job.get('progress'))
+    if isinstance(progresso, dict):
+        # `feito` é PERCENTUAL, de 0 a 100, pelo peso da etapa (`progressoDe`
+        # de `banco_edicao.js`): `percentual` faz o resumo escrever o `%`.
+        progress = {
+            'phase': progresso.get('etapa') or progresso.get('fase') or progresso.get('phase') or estado,
+            'completed': progresso.get('feito', progresso.get('feitas', progresso.get('completed', progresso.get('atual', 0)))),
+            'percentual': 'feito' in progresso
+        }
+    elif isinstance(progresso, (int, float)):
+        progress = {'phase': job.get('etapa') or estado, 'completed': progresso}
+    else:
+        progress = {'phase': job.get('etapa') or estado, 'completed': 0} if (job.get('etapa') or estado) else None
+    return {
+        'id': job.get('id') or job.get('job_id'),
+        'state': state,
+        'progress': progress,
+        'error': job.get('erro') or job.get('error'),
+        '_bruto': job,
+    }
+
+
+def _numero(item, *chaves):
+    for chave in chaves:
+        if chave in item and item[chave] is not None:
+            return item[chave]
+    return None
+
+
+def contagensBancoEdicao(job):
+    # As contagens por classe, da origem (extração) ao destino (banco de
+    # edição): lista de `(classe de origem, classe de destino, n na origem, n
+    # no destino)`. Aceita a lista de linhas ou o mapa por classe.
+    bruto = (job or {}).get('_bruto', job) or {}
+    contagens = bruto.get('contagens') or bruto.get('contagem') or []
+    linhas = []
+    if isinstance(contagens, dict):
+        for classe, valor in contagens.items():
+            valor = valor if isinstance(valor, dict) else {'destino': valor}
+            linhas.append((classe, valor.get('classe_destino') or classe,
+                           _numero(valor, 'n_origem', 'origem', 'quantidade_origem'),
+                           _numero(valor, 'n_destino', 'destino', 'quantidade_destino')))
+        return linhas
+    for item in contagens:
+        if not isinstance(item, dict):
+            continue
+        origem = item.get('classe_origem') or item.get('origem_classe') or item.get('classe')
+        destino = item.get('classe_destino') or item.get('destino_classe') or origem
+        if isinstance(item.get('origem'), str) and not origem:
+            origem = item['origem']
+        if isinstance(item.get('destino'), str):
+            destino = item['destino']
+        nOrigem = _numero(item, 'n_origem', 'quantidade_origem', 'feicoes_origem')
+        nDestino = _numero(item, 'n_destino', 'quantidade_destino', 'feicoes_destino')
+        if nOrigem is None and isinstance(item.get('origem'), (int, float)):
+            nOrigem = item['origem']
+        if nDestino is None and isinstance(item.get('destino'), (int, float)):
+            nDestino = item['destino']
+        linhas.append((origem, destino, nOrigem, nDestino))
+    return linhas
+
+
+# O estado da ORIGEM de importação (`estado_origem` na tarefa, `estado` na
+# lista): só a 'pronta' vira base. A 'com_perda' (decisão do chefe,
+# 2026-12-03) é o banco em que o conversor relatou perda: não se importa até um
+# gerente aceitar a perda com motivo
+# (`POST /origens_importacao/:id/aceitar_perda`), e `POST /base` com ela dá 409.
+ORIGEM_IMPORTAVEL = 'pronta'
+ORIGEM_COM_PERDA = 'com_perda'
+ORIGEM_REMOVIDA = 'removida'
+
+
+def origemComPerdaPendente(origem):
+    return (origem or {}).get('estado') == ORIGEM_COM_PERDA
+
+
+def estadoOrigemDoJob(job):
+    bruto = (job or {}).get('_bruto', job) or {}
+    return bruto.get('estado_origem')
+
+
+def _itensDaPerda(valor):
+    # As partes do relatório vêm do conversor (`resumoDaPerda` de
+    # `banco_edicao.js`): mapa por classe ou tabela, com contagem ou detalhe.
+    if isinstance(valor, dict):
+        return ['{0}: {1}'.format(k, v if not isinstance(v, (dict, list)) else _json(v)) for k, v in sorted(valor.items())]
+    if isinstance(valor, list):
+        return [str(v) if not isinstance(v, (dict, list)) else _json(v) for v in valor]
+    return [str(valor)] if valor else []
+
+
+def _json(valor):
+    import json
+    return json.dumps(valor, ensure_ascii=False, sort_keys=True)
+
+
+def resumoPerda(perda):
+    # O relatório de perda do conversor, por classe, em texto: classes sem
+    # mapeamento, tabelas com escrita incompleta, feições descartadas por
+    # filtro, o número de erros e a amostra deles.
+    if not isinstance(perda, dict) or not perda:
+        return ''
+    linhas = []
+    for chave, titulo in (('classes_sem_mapeamento', 'Classes sem mapeamento'),
+                          ('escrita_incompleta', 'Escrita incompleta'),
+                          ('descartadas_por_filtro', 'Descartadas por filtro')):
+        itens = _itensDaPerda(perda.get(chave))
+        if itens:
+            linhas.append('{0}:'.format(titulo))
+            linhas.extend('  ' + i for i in itens)
+    if perda.get('erros'):
+        linhas.append('Erros do conversor: {0}'.format(perda['erros']))
+        for erro in perda.get('amostra') or []:
+            if isinstance(erro, dict):
+                linhas.append('  {0} ({1}): {2}'.format(erro.get('classe') or '?', erro.get('tipo') or '?',
+                                                       erro.get('mensagem') or ''))
+    return '\n'.join(linhas)
+
+
+# --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) ----
+#
+# O Gerente não resolve o conflito do operador: vê, destrava e audita. As rotas
+# são do SAP (`GET /versionamento/bloco/:id/conflitos`, `lote/:id/conflitos`,
+# `.../exportar_conflitos?formato=`, `bloco/:id/presenca`,
+# `atividade/:id/sessao/decisoes`) e do repasse (itens e decisões da sessão,
+# decisões da feição). Datas chegam em ISO UTC e se mostram no horário de
+# Brasília. As formas abaixo aceitam as chaves em português do SAP e as do
+# serviço, porque as rotas do servidor nascem em paralelo (contrato da obra).
+
+# A sessão parada há mais que isto é o que trava a integração (plano "SAP 3.0:
+# conflitos", seção "O Gerente"): a linha sai destacada.
+IDADE_ALERTA_DIAS = 2
+
+# Brasília não tem horário de verão desde 2019: UTC-3 fixo, sem depender do
+# `tzdata`, que o Python do QGIS no Windows não traz.
+_BRASILIA = None
+
+
+def _fusoBrasilia():
+    global _BRASILIA
+    if _BRASILIA is None:
+        from datetime import timedelta, timezone
+        _BRASILIA = timezone(timedelta(hours=-3), 'BRT')
+    return _BRASILIA
+
+
+def instanteUtc(texto):
+    # `datetime` com fuso de um ISO 8601 (com `Z`, com deslocamento, ou sem
+    # nenhum, lido como UTC), ou None.
+    from datetime import datetime, timezone
+    if not texto:
+        return None
+    if isinstance(texto, datetime):
+        instante = texto
+    else:
+        bruto = str(texto).strip().replace(' ', 'T', 1)
+        if bruto.endswith(('Z', 'z')):
+            bruto = bruto[:-1] + '+00:00'
+        # Frações com mais de seis casas (o PostgreSQL e o Rust mandam até nove).
+        bruto = re.sub(r'(\.\d{6})\d+', r'\1', bruto)
+        try:
+            instante = datetime.fromisoformat(bruto)
+        except ValueError:
+            return None
+    if instante.tzinfo is None:
+        instante = instante.replace(tzinfo=timezone.utc)
+    return instante
+
+
+def horaBrasilia(texto):
+    # 'dd/mm/aaaa hh:mm' no horário de Brasília, ou '' quando não há data.
+    instante = instanteUtc(texto)
+    if instante is None:
+        return '' if not texto else str(texto)
+    return instante.astimezone(_fusoBrasilia()).strftime('%d/%m/%Y %H:%M')
+
+
+def idadeDias(texto, agora=None):
+    from datetime import datetime, timezone
+    instante = instanteUtc(texto)
+    if instante is None:
+        return None
+    agora = agora or datetime.now(timezone.utc)
+    return max((agora - instante).total_seconds(), 0) / 86400.0
+
+
+def rotuloIdade(dias):
+    if dias is None:
+        return ''
+    horas = int(round(dias * 24))
+    if horas < 24:
+        return '{0} h'.format(horas)
+    return '{0} d {1} h'.format(horas // 24, horas % 24)
+
+
+# Os tipos de conflito do serviço (`versionamento/docs/contrato-sap.md` do
+# `controle_acervo`, "tipos de conflito"): o `kind` de cada conflito, ou o
+# `reason` até o primeiro ':'. A chave crua aparece só quando o tipo é novo.
+TIPOS_CONFLITO = {
+    'concurrent_update': 'edição concorrente do mesmo campo',
+    'concurrent_insert': 'inclusão concorrente',
+    'delete_update': 'exclusão contra edição',
+    'concurrent_geometry_update': 'geometria concorrente',
+    'point_position_conflict': 'posição do ponto em conflito',
+    'overlapping_segment_edits': 'edições sobrepostas no mesmo trecho',
+    'geometry_type_conflict': 'tipo de geometria em conflito',
+    'concurrent_hole_insert': 'furo incluído nos dois lados',
+    'hole_delete_update': 'furo excluído contra furo editado',
+    'no_common_anchor': 'sem vértice comum para compor a geometria',
+    'ambiguous_orientation': 'orientação ambígua',
+    'deprecate_update': 'depreciação contra edição',
+    'deprecate_delete': 'depreciação contra exclusão',
+    'concurrent_deprecation': 'depreciação concorrente',
+    'parent_left_selection': 'feição saiu da seleção do clone (edição do pai)',
+    'merge_left_selection': 'feição saiu da seleção do clone (composição)',
+    'direction_reversed': 'sentido da linha invertido',
+    'direction_conflict': 'sentido da linha em conflito',
+    'direction_unverifiable': 'sentido da linha não comprovado',
+    'invalid_input_geometry': 'geometria inválida num dos lados',
+    'invalid_result_geometry': 'geometria inválida no resultado',
+    'invalid_result_precision': 'precisão inválida no resultado',
+    'core_error': 'falha do núcleo de merge',
+}
+
+
+def tipoDoConflito(conflito):
+    # O `kind` do serviço, ou o `reason` até o primeiro ':' (como o
+    # `tipoDe` de `conflitos.js` do servidor).
+    if isinstance(conflito, dict):
+        return conflito.get('kind') or str(conflito.get('reason') or '').split(':')[0] or 'desconhecido'
+    return str(conflito or '').split(':')[0] or 'desconhecido'
+
+
+def rotuloTipoConflito(chave):
+    chave = str(chave or '')
+    return TIPOS_CONFLITO.get(chave) or TIPOS_CONFLITO.get(chave.split(':')[0]) or chave or '(sem tipo)'
+
+
+def nomeOperador(item):
+    # O nome que o SAP conhece (`operador_nome` no resumo, `operador` na
+    # presença); quando ele é nulo (login que o SAP não conhece), o login.
+    item = item or {}
+    for chave in ('operador_nome', 'operador', 'operador_login'):
+        if item.get(chave) not in (None, ''):
+            return str(item[chave])
+    return ''
+
+
+def _n(valor):
+    try:
+        return int(valor or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _somarPorRotulo(mapa):
+    # `{tipo: n}` do servidor vira `{rótulo: n}`; dois tipos sem rótulo
+    # próprio não se confundem, porque o rótulo de fallback é a chave crua.
+    somado = {}
+    for tipo, n in (mapa or {}).items():
+        rotulo = rotuloTipoConflito(tipo)
+        somado[rotulo] = somado.get(rotulo, 0) + _n(n)
+    return somado
+
+
+def resumoConflitos(dados, agora=None):
+    # `GET /versionamento/(bloco|lote)/:id/conflitos` (`conflitos.resumo` do
+    # servidor 3.56.0): `{bloco_id | lote_id, total_conflitos, por_tipo,
+    # por_operador, sessao_mais_velha_em, sessoes: [{sessao_id, repo_id,
+    # atividade_id, operador_nome, operador_login, aberta_em, conflitos,
+    # por_tipo, truncado}]}`. Na forma da tela: `total`, `por_tipo`
+    # [(rótulo, n)], `por_operador` [(nome, sessões, conflitos)],
+    # `mais_velha` (dias), `truncadas` e `sessoes`, cada uma com `idade` em
+    # dias e `parada` (acima de IDADE_ALERTA_DIAS), da mais velha para a mais
+    # nova.
+    dados = dados if isinstance(dados, dict) else {}
+    sessoes = []
+    for bruta in dados.get('sessoes') or []:
+        if not isinstance(bruta, dict):
+            continue
+        idade = idadeDias(bruta.get('aberta_em'), agora)
+        sessoes.append(dict(
+            bruta,
+            operador_rotulo=nomeOperador(bruta) or 'desconhecido',
+            idade=idade,
+            parada=idade is not None and idade > IDADE_ALERTA_DIAS,
+            conflitos=_n(bruta.get('conflitos')),
+            tipos=sorted(_somarPorRotulo(bruta.get('por_tipo')).items(), key=lambda t: (-t[1], t[0])),
+        ))
+    sessoes.sort(key=lambda s: (s['idade'] is None, -(s['idade'] or 0)))
+
+    # `por_operador` do servidor é `{nome (ou login): conflitos}`; as sessões
+    # de cada um se contam na lista.
+    sessoesPorOperador = {}
+    for sessao in sessoes:
+        sessoesPorOperador[sessao['operador_rotulo']] = sessoesPorOperador.get(sessao['operador_rotulo'], 0) + 1
+    porOperador = [(nome, sessoesPorOperador.get(nome, 0), _n(n))
+                   for nome, n in (dados.get('por_operador') or {}).items()]
+    porOperador.sort(key=lambda o: (-o[2], str(o[0])))
+
+    maisVelha = idadeDias(dados.get('sessao_mais_velha_em'), agora)
+    return {
+        'total': _n(dados.get('total_conflitos')),
+        'por_tipo': sorted(_somarPorRotulo(dados.get('por_tipo')).items(), key=lambda t: (-t[1], t[0])),
+        'por_operador': porOperador,
+        'mais_velha': maisVelha,
+        'truncadas': [s['sessao_id'] for s in sessoes if s.get('truncado')],
+        'sessoes': sessoes,
+    }
+
+
+# O histórico de decisões (append-only no serviço, `decision_brief` de
+# `service/src/sync_ops.rs`): `{decisions: [{id, session_id, dataset,
+# feature_id, actor, nome, at, reason, outcome, result_kind, renumbered,
+# conflicts, revision, received_from}], truncated}`. `nome` vem do SAP (nulo
+# quando ele não conhece o login). `result_kind`: o lado que ficou, a feição
+# ausente, um estado editado (ou um lado que o repositório já não guarda) ou
+# "ficar com as duas" (decisão do chefe de 2026-12-03, `renumbered {from, to}`).
+ESCOLHAS_DECISAO = {
+    'ours': 'Manter a edição do destino',
+    'theirs': 'Manter a edição da origem',
+    'absent': 'Feição ausente (exclusão)',
+    'state': 'Resultado editado',
+    'both': 'Ficar com as duas',
+}
+
+
+def decisoesDaResposta(corpo):
+    # `(decisões, truncada)`. A rota da atividade responde nulo quando não há
+    # sessão pendente.
+    if not isinstance(corpo, dict):
+        return [], False
+    decisoes = [d for d in (corpo.get('decisions') or []) if isinstance(d, dict)]
+    return decisoes, bool(corpo.get('truncated'))
+
+
+def linhaDecisao(decisao):
+    d = decisao or {}
+    tipo = d.get('result_kind')
+    renumerada = d.get('renumbered')
+    textoRenumerada = ''
+    if isinstance(renumerada, dict) and (renumerada.get('from') or renumerada.get('to')):
+        textoRenumerada = '{0} -> {1}'.format(renumerada.get('from') or '?', renumerada.get('to') or '?')
+    return {
+        'classe': d.get('dataset') or '',
+        'feicao': d.get('feature_id') or '',
+        'quem': str(d.get('nome') or d.get('actor') or ''),
+        'quando': horaBrasilia(d.get('at')),
+        'escolha': ESCOLHAS_DECISAO.get(str(tipo), str(tipo or '')),
+        'justificativa': d.get('reason') or '',
+        'renumerada': textoRenumerada,
+        'tipos': ', '.join(sorted({rotuloTipoConflito(tipoDoConflito(c)) for c in d.get('conflicts') or []})),
+        'sessao': d.get('session_id') or '',
+    }
+
+
+def rotuloLadoDaEdicao(meta, lado):
+    # Rótulo que não inverte: o lado pelo papel no merge, com o autor e a data
+    # do salvamento que o produziu (`ours_meta`/`theirs_meta` do item da
+    # sessão; o SAP põe `nome` ao lado do `actor`, nulo quando não conhece o
+    # login, e aí vale o login).
+    papel = {'ours': 'destino', 'theirs': 'origem'}.get(lado, lado)
+    if not isinstance(meta, dict) or not (meta.get('nome') or meta.get('actor') or meta.get('at')):
+        return 'Edição {0} {1}'.format('do' if papel == 'destino' else 'da', papel)
+    quem = meta.get('nome') or meta.get('actor') or 'autor não informado'
+    quando = horaBrasilia(meta.get('at'))
+    return 'Edição de {0} em {1} ({2})'.format(quem, quando, papel) if quando else \
+        'Edição de {0} ({1})'.format(quem, papel)
+
+
+FORMATOS_EXPORTACAO_CONFLITOS = ('geojson', 'csv')

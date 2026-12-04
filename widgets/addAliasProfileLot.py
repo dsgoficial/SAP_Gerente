@@ -15,7 +15,9 @@ class AddAliasProfileLot(InputDialogV2):
             os.path.abspath(os.path.dirname(__file__)),
             '..',
             'uis',
-            'addAliasProfileLot.ui'
+            # O arquivo no repositório é `AddAliasProfileLot.ui`, com A
+            # maiúsculo: o nome minúsculo só abria em disco sem caixa (Windows).
+            'AddAliasProfileLot.ui'
         )
 
     def loadLots(self, lots):

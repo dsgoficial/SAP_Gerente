@@ -1,4 +1,5 @@
 from SAP_Gerente.modules.qgis.interfaces.IQgisApi import IQgisApi
+from SAP_Gerente.modules.acompanhamento import camadas as acompanhamentoCamadas
 
 from qgis import gui, core
 from qgis.utils import plugins, iface
@@ -93,27 +94,26 @@ class QgisApi(IQgisApi):
     def getSelectedLayersTreeView(self):
         return iface.layerTreeView().selectedLayers()
 
-    def getUri(self, dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable):
-        return u"""dbname='{}' host={} port={} user='{}' password='{}' key='id' table="{}"."{}" (geom) sql= """.format(
-            dbName, 
-            dbHost, 
-            dbPort, 
-            dbUser,
-            dbPassword,
-            dbSchema,
-            dbTable
-        )
-
-    def loadPostgresLayer(self, dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable, name, groupParent=None):
-        lyr = core.QgsVectorLayer(
-            self.getUri(dbName, dbHost, dbPort, dbUser, dbPassword, dbSchema, dbTable), 
-            name, 
-            u"postgres"
-        )
+    def loadAcompanhamentoLayer(self, server, layerName, label, groupParent=None):
+        # SAP 3.0, 2.5.0: a camada de acompanhamento vem do servidor pelo
+        # provedor `sapacompanhamento` (só leitura, delta de 10 s), e não mais
+        # da view do PostgreSQL com a credencial do banco. O endereço leva o
+        # servidor e o nome da camada (`uri().table()`), nunca o token.
+        lyr = acompanhamentoCamadas.abrirCamada(server, layerName, label)
+        if not lyr.isValid():
+            raise Exception('Camada {0}: {1}'.format(layerName, acompanhamentoCamadas.erroDaCamada(lyr)))
         if groupParent is None:
-            return self.addLayerOnMap(lyr)
-        layer = core.QgsProject.instance().addMapLayer(lyr, False)
-        groupParent.addLayer(layer)
+            layer = self.addLayerOnMap(lyr)
+        else:
+            layer = core.QgsProject.instance().addMapLayer(lyr, False)
+            groupParent.addLayer(layer)
+        try:
+            acompanhamentoCamadas.aplicarEstilo(layer)
+        except Exception as e:
+            core.QgsMessageLog.logMessage(
+                'Estilo da camada {0} não aplicado: {1}'.format(layerName, e),
+                'SAP Acompanhamento', core.Qgis.MessageLevel.Warning
+            )
         return layer
 
     def addLayerOnMap(self, layer):

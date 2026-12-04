@@ -71,7 +71,7 @@ class ResetPropertiesUT(QtWidgets.QDialog):
 
     @QtCore.pyqtSlot(bool)
     def on_extractFieldBtn_clicked(self):
-        values = self.controller.getValuesFromLayer('resetEstimatedTimeAndDifficultys', 'activity')
+        values = self.controller.getValuesFromLayer('resetEstimatedTimeAndDifficulty', 'activity')
         self.workspacesIdLe.setText(values)
         
     @QtCore.pyqtSlot(bool)
