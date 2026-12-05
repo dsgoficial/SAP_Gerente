@@ -227,6 +227,13 @@ def _quadrado(x, y, lado=0.001):
                                                         [x + lado, y], [x, y]]]]}
 
 
+def _feicao(identidade, **propriedades):
+    # Um estado de item de sessão como o serviço manda (`feature_json` em
+    # service/src/sync_ops.rs): `{id, properties, geometry}`, nunca o dicionário
+    # chato dos campos.
+    return {'id': identidade, 'properties': propriedades, 'geometry': None}
+
+
 # `?estados=1` (servidor 3.56.0, histórico com os estados): `base`, `ours`,
 # `theirs`, `result` = `{id, properties, geometry}`, GeoJSON no SRID da classe
 # (4674 no `datasets` falso); nulo quando o lado não existe. Em d-1 o nome e a
@@ -248,6 +255,13 @@ ESTADOS_DECISAO = {
                    'geometry': _quadrado(-50.98, -25.0)},
     },
 }
+
+
+# Os itens da sessão do 409 do "Devolver campo": `dsg_id` UUID, porque o
+# servidor real valida o corpo do cursor e do revisado (Joi `dsg_id` UUID) e o
+# `conferir_chamadas` repete o corpo contra ele.
+ITEM_CONFLITO = '0b6f2c1e-7c51-4f0a-9d7e-3a1c2b4d5e61'
+ITEM_DEPRECIADO = '0b6f2c1e-7c51-4f0a-9d7e-3a1c2b4d5e62'
 
 
 def _comEstados(estado, corpo):
@@ -525,16 +539,17 @@ def rotas(estado):
             return 200, {'items': [], 'next': None, 'counts': {'conflict': 0, 'resolved': 1}}
         if estado.itemDepreciado:
             return 200, {'items': [{
-                'dataset': 'edgv.cobter_area_construida_a', 'feature_id': 'f-2', 'status': 'conflict',
+                'dataset': 'edgv.cobter_area_construida_a', 'feature_id': ITEM_DEPRECIADO, 'status': 'conflict',
                 'only_absent': True,
                 'conflicts': [{'field': '$feature', 'reason': 'deprecated',
                                'message': 'A feição foi depreciada no bloco.'}],
-                'base': {'nome': 'D'}, 'ours': None, 'theirs': {'nome': 'D'}, 'result': None,
+                'base': _feicao(ITEM_DEPRECIADO, nome='D'), 'ours': None, 'theirs': _feicao(ITEM_DEPRECIADO, nome='D'), 'result': None,
             }], 'next': None, 'counts': {'conflict': 1}}
         return 200, {'items': [{
-            'dataset': 'edgv.cobter_area_construida_a', 'feature_id': 'f-1', 'status': 'conflict',
+            'dataset': 'edgv.cobter_area_construida_a', 'feature_id': ITEM_CONFLITO, 'status': 'conflict',
             'conflicts': [{'field': 'nome', 'reason': 'concurrent_update:nome', 'kind': 'concurrent_update'}],
-            'base': {'nome': 'A'}, 'ours': {'nome': 'B'}, 'theirs': {'nome': 'C'}, 'result': None,
+            'base': _feicao(ITEM_CONFLITO, nome='A'), 'ours': _feicao(ITEM_CONFLITO, nome='B'), 'theirs': _feicao(ITEM_CONFLITO, nome='C'),
+            'result': None,
         }], 'next': None, 'counts': {'conflict': 1}}
 
     def descreverSessao(m, corpo):
@@ -725,7 +740,10 @@ def rotas(estado):
         (P, r'/api/versionamento/base', importarBase),
         (G, r'/api/producao/subfases', lambda m, c: (200, envelope(SUBFASES))),
         (G, r'/api/producao/linha_producao', lambda m, c: (200, envelope([
-            {'linha_producao_id': 1, 'linha_producao': 'Carta topográfica'},
+            # A forma do getLinhasProducao do servidor (producao/fluxo_ctrl.js).
+            {'linha_producao_id': 1, 'linha_producao': 'Carta topográfica', 'linha_producao_abrev': 'CT',
+             'descricao': 'Linha da fumaça', 'disponivel': True, 'subtipo_produto_id': 1,
+             'subtipo_produto': 'Carta topográfica'},
         ]))),
         # "Abrir Atividade do Operador": o pacote da próxima atividade da pessoa.
         (G, r'/api/gerencia_producao/atividade/usuario/([^/]+)', lambda m, c: (200, pacote(79, 4, True))),
@@ -747,6 +765,16 @@ def rotas(estado):
             PRESENCA_BLOCO, 'Presença no bloco retornada'))),
         # `conflitos.decisoes`: o histórico da sessão pendente e o `repo_id`
         # onde ela mora.
+        # As rotas da sessão da atividade pelo SAP (3.56.0), que o "Devolver
+        # campo" passa a usar: itens com o mesmo conteúdo do repasse, e o
+        # revisado e o cursor, que o repasse recusa (só lê).
+        (G, r'/api/versionamento/atividade/(\d+)/sessao/itens', lambda m, c: (
+            lambda r: (r[0], envelope(r[1], 'Itens da sessão retornados')))(itensSessao(m, c))),
+        (U, r'/api/versionamento/atividade/(\d+)/sessao/itens/([^/]+)/([^/]+)/revisao', lambda m, c: (200, envelope(
+            {'review': dict(c or {}, by='gerente.teste'), 'class': m.group(2), 'dsg_id': m.group(3)},
+            'Revisão gravada'))),
+        (U, r'/api/versionamento/atividade/(\d+)/sessao/cursor', lambda m, c: (200, envelope(
+            {'cursor': dict(c or {}, by='gerente.teste'), 'repo_id': 'bloco-20'}, 'Cursor gravado'))),
         (G, r'/api/versionamento/atividade/(\d+)/sessao/decisoes', lambda m, c: (200, envelope(
             _comEstados(estado, dict(decisoesFalsas(), repo_id='bloco-20')), 'Decisões da sessão retornadas'))),
         # Pelo repasse (`COM_NOME` de `repasse.js`): o nome nulo de quem o SAP

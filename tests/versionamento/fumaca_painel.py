@@ -20,6 +20,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -735,12 +736,20 @@ def item7_finalizar_tipo4_conflito_abre_resolucao():
     assert [c['status'] for c in finais] == [409, 200], [c['status'] for c in finais]
     assert visto.get('sessao') == ('bloco-20', 'sessao-1'), visto
     assert visto.get('linhas') == 1, 'a resolução não leu os itens da sessão: {0}'.format(visto)
-    itens_ = chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-1/items', desde)
+    # Com a atividade do pacote, os itens, o revisado e a posição na fila vão
+    # pelas rotas da atividade no SAP (3.56.0), que aceitam o gerente; o
+    # repasse só lê, e o PUT nele levava 403 no servidor real (2026-12-05).
+    itens_ = chamadas('GET', '/api/versionamento/atividade/77/sessao/itens', desde)
     resolve = chamadas('POST', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-1/resolve', desde)
-    assert itens_ and all(c['bearer'] for c in itens_), 'itens da sessão sem Bearer pelo repasse'
+    assert itens_ and all(c['autorizacao'] for c in itens_), 'itens da sessão sem token pelo SAP'
+    putsNoRepasse = [c for c in ESTADO.chamadas[desde:]
+                     if c['metodo'] == 'PUT' and '/api/versionamento/servico/' in c['caminho']]
+    assert not putsNoRepasse, 'PUT pelo repasse, que o servidor recusa: {0}'.format(
+        [c['caminho'] for c in putsNoRepasse])
+    assert chamadas('PUT', '/api/versionamento/atividade/77/sessao/cursor', desde),         'a posição na fila não foi gravada pela rota da atividade'
     assert resolve, 'a decisão não foi gravada pelo repasse'
     # Sessão de merge (`mode` push, no bloco): "o meu" é a origem, o trabalho de campo.
-    assert resolve[-1]['corpo'].get('result') == {'nome': 'C'}, resolve[-1]['corpo']
+    assert (resolve[-1]['corpo'].get('result') or {}).get('properties') == {'nome': 'C'}, resolve[-1]['corpo']
     assert len(chamadas('POST', '/api/versionamento/atividade/77/campo', desde)) == 1, 'subiu o campo duas vezes'
     assert not any(m['tipo'] == 'critical' for m in vistas), vistas
     return 'sessão {0}, {1} item, pendentes depois {2}'.format(visto['sessao'], visto['linhas'], visto['pendentes'])
@@ -786,14 +795,16 @@ RESOLVE = '/api/versionamento/servico/repos/bloco-20/sessions/sessao-1/resolve'
 def _telaDeConflito(depreciado=False):
     # A tela de conflito do módulo comum sobre a sessão do 409 do finalizar
     # (merge no bloco-20, "o meu" é o trabalho de campo), com o cliente do
-    # serviço montado como o `devolverCampo.resolverConflito` monta.
+    # serviço e as rotas da atividade (77) montados como o
+    # `devolverCampo.resolverConflito` monta.
     from SAP_Gerente.modules.versionamento import client as clienteVersionamento
     from SAP_Gerente.modules.versionamento import painel
     with ESTADO.lock:
         ESTADO.sessaoResolvida = False
         ESTADO.itemDepreciado = depreciado
     cliente = clienteVersionamento.Client(clienteVersionamento.service_base(sap.getServer()), token=sap.getToken)
-    dialogo = painel.ConflictDialog(None, painel.SessionResolver(cliente, 'bloco-20', 'sessao-1'))
+    dialogo = painel.ConflictDialog(None, painel.SessionResolver(
+        cliente, 'bloco-20', 'sessao-1', sap=sap.rotasDaSessao(77)))
     dialogo.table.selectRow(0)
     APP.processEvents()
     return painel, dialogo
@@ -862,7 +873,7 @@ def item7_resolucao_manter_a_minha_com_justificativa():
     dialogo.mine.click()
     corpo = _decisao(desde)
     assert corpo['reason'] == 'o campo confere com a vistoria', corpo
-    assert corpo['result'] == {'nome': 'C'} and corpo['delete'] is False, corpo
+    assert corpo['result']['properties'] == {'nome': 'C'} and corpo['delete'] is False, corpo
     assert dialogo.notice.text().startswith('Decisão gravada'), dialogo.notice.text()
     dialogo.close()
     return 'reason {0!r}, result {1}'.format(corpo['reason'], corpo['result'])
@@ -878,7 +889,7 @@ def item7_resolucao_manter_a_outra_sem_justificativa():
     dialogo.theirs.click()
     corpo = _decisao(desde)
     assert corpo['reason'] == painel.UNJUSTIFIED['theirs'], corpo
-    assert corpo['result'] == {'nome': 'B'} and corpo['delete'] is False, corpo
+    assert corpo['result']['properties'] == {'nome': 'B'} and corpo['delete'] is False, corpo
     dialogo.close()
     return 'reason {0!r}, result {1}'.format(corpo['reason'], corpo['result'])
 
@@ -928,19 +939,20 @@ def item7_resolucao_campo_justificativa_na_tela():
 
 @cenario
 def item7_resolucao_editar_em_branco_recusada_no_formulario():
-    """"Editar resultado" com a justificativa em branco: o formulário recusa no OK, mostra o motivo e nada vai ao serviço."""
+    """"Editar" com a justificativa em branco: o valor digitado na tabela campo a campo (a tela da 4.5.0 do Operador, que trocou o formulário "Editar resultado" por "Gravar o resultado") é recusado na tela, com o motivo, e nada vai ao serviço."""
     painel, dialogo = _telaDeConflito()
-    visto = {}
     desde = len(ESTADO.chamadas)
-    with mock.patch.object(painel.Form, 'exec', _formulario(razao='  ', resultado={'nome': 'C corrigido'}, visto=visto)):
-        dialogo.edit.click()
+    dialogo.set_choice('nome', 'edit')
+    dialogo.set_typed('nome', 'C corrigido')
+    dialogo.reason.setText('  ')
+    dialogo.edit.click()
     feitas = chamadas('POST', RESOLVE, desde)
     assert not feitas, 'a edição sem justificativa foi ao serviço: {0}'.format(
         [(c['status'], c['corpo']) for c in feitas])
     esperado = _textoDoPainel(painel, 'EDIT_REASON_REQUIRED')
-    assert visto.get('problema') == esperado, 'recusa mostrada no formulário: {0!r}'.format(visto)
+    assert dialogo.notice.text() == esperado, 'recusa mostrada na tela: {0!r}'.format(dialogo.notice.text())
     dialogo.close()
-    return visto['problema']
+    return dialogo.notice.text()
 
 
 @cenario
@@ -960,14 +972,16 @@ def item7_resolucao_editar_em_branco_sem_formulario():
 
 @cenario
 def item7_resolucao_editar_com_justificativa():
-    """"Editar resultado" com justificativa grava o resultado editado e a justificativa digitada (controle)."""
+    """"Editar" com justificativa grava o resultado composto com o valor digitado na tabela e a justificativa digitada (controle)."""
     painel, dialogo = _telaDeConflito()
     desde = len(ESTADO.chamadas)
-    with mock.patch.object(painel.Form, 'exec', _formulario(razao='nome conferido no campo', resultado={'nome': 'C corrigido'})):
-        dialogo.edit.click()
+    dialogo.set_choice('nome', 'edit')
+    dialogo.set_typed('nome', 'C corrigido')
+    dialogo.reason.setText('nome conferido no campo')
+    dialogo.edit.click()
     corpo = _decisao(desde)
     assert corpo['reason'] == 'nome conferido no campo', corpo
-    assert corpo['result'] == {'nome': 'C corrigido'} and corpo['delete'] is False, corpo
+    assert corpo['result']['properties'] == {'nome': 'C corrigido'} and corpo['delete'] is False, corpo
     dialogo.close()
     return 'reason {0!r}, result {1}'.format(corpo['reason'], corpo['result'])
 
@@ -983,7 +997,7 @@ def item7_resolucao_depreciacao_sem_justificativa():
             dialogo.mine.click()
         corpo = _decisao(desde)
         assert corpo['reason'] == 'Aceitar a depreciação (sem justificativa)', corpo
-        assert corpo['delete'] is True and corpo['result'] is None and corpo['id'] == 'f-2', corpo
+        assert corpo['delete'] is True and corpo['result'] is None and corpo['id'] == servidor_falso.ITEM_DEPRECIADO, corpo
         dialogo.close()
     finally:
         with ESTADO.lock:
@@ -2234,9 +2248,14 @@ def acompanhamento_token_so_na_sessao():
         conteudo = f.read()
     assert token not in conteudo, 'o token foi gravado no projeto'
     assert 'sapacompanhamento' in conteudo
-    pedidos = [c for c in ESTADO.chamadas if c['caminho'].startswith(ROTA_ACOMPANHAMENTO)]
+    # O provedor pede com `Bearer` da sessão; o catálogo vem pelo sapHttp, com o
+    # token cru como toda rota do SAP (o validateToken do servidor aceita as
+    # duas formas), e tem de levá-lo.
+    pedidos = [c for c in ESTADO.chamadas if c['caminho'].startswith(ROTA_ACOMPANHAMENTO + '/')]
     semBearer = [c['caminho'] for c in pedidos if not c['bearer']]
     assert pedidos and not semBearer, 'pedidos sem Bearer: {0}'.format(semBearer)
+    catalogos = [c for c in ESTADO.chamadas if c['caminho'] == ROTA_ACOMPANHAMENTO]
+    assert catalogos and all(c['autorizacao'] for c in catalogos), 'catálogo sem o token: {0}'.format(catalogos)
 
     camadas, provedor, cliente = _acompanhamento()
     servidorB, estadoB, baseB = servidor_falso.iniciar()
@@ -2509,7 +2528,11 @@ def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
     w = _conflitos('bloco', 20)
     w.sessoesTb.selectRow(_linhaDaSessao(w, servidor_falso.SESSAO_VELHA))
     desde = len(ESTADO.chamadas)
-    with mock.patch.object(moduloVersionamento.SessaoSomenteLeitura, 'exec', lambda self: 0):
+    # O visualizador deste arquivo é o caminho de quando a cópia da tela do
+    # Operador não tem o sinal só leitura; a cópia de dezembro tem, e sem forçar
+    # o caminho a tela real abria modal e a fumaça travava (2026-12-05).
+    with mock.patch.object(moduloVersionamento, '_flagSomenteLeitura', lambda classe: None), \
+            mock.patch.object(moduloVersionamento.SessaoSomenteLeitura, 'exec', lambda self: 0):
         w.verSessao()
     v = w.ultimoDialogo
     assert isinstance(v, moduloVersionamento.SessaoSomenteLeitura), type(v)
@@ -2733,7 +2756,9 @@ def f3_acompanhar_abre_sessao_historico_e_painel_de_conflitos():
         assert not chamadas('GET', '/api/versionamento/servico/', desde), 'chamou o serviço sem sessão'
         w.tabela.selectRow(repos.index('bloco-20'))
         desde = len(ESTADO.chamadas)
-        with mock.patch.object(moduloVersionamento.SessaoSomenteLeitura, 'exec', lambda self: 0):
+        # O visualizador deste arquivo, como no cenário da sessão só para ver.
+        with mock.patch.object(moduloVersionamento, '_flagSomenteLeitura', lambda classe: None), \
+                mock.patch.object(moduloVersionamento.SessaoSomenteLeitura, 'exec', lambda self: 0):
             w.verSessaoBtn.click()
         v = w.ultimoDialogo
         assert isinstance(v, moduloVersionamento.SessaoSomenteLeitura), type(v)
@@ -2789,7 +2814,10 @@ def tipos_1_a_3_fora_do_painel_e_das_rotas():
             with open(os.path.join(pasta, arquivo), encoding='utf-8') as f:
                 conteudo = f.read()
             for _, rota in ROTAS_DOS_TIPOS_1_A_3:
-                if rota[len('/api/'):] in conteudo:
+                # A rota inteira, não o pedaço: `producao/banco_dados` não casa
+                # dentro de `gerencia_producao/banco_dados`, que a docstring do
+                # modules/acompanhamento cita como a rota que a 2.5.0 deixou.
+                if re.search(r'(?<!\w)' + re.escape(rota[len('/api/'):]), conteudo):
                     referencias.append('{0}/{1}: {2}'.format(relativa, arquivo, rota))
     assert not referencias, 'o código ainda chama as rotas dos tipos 1 a 3: {0}'.format(referencias)
     return '{0} chamadas conferidas, {1} dado(s) de produção gravado(s), todos do tipo 4'.format(

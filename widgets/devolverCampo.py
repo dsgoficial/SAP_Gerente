@@ -66,9 +66,14 @@ class DevolverCampo(QtWidgets.QDialog):
         if not repo:
             versionamento = versionamentoDoPacote(pacote) or {}
             repo = painel.session_repository(cliente, versionamento.get('repo_id'), payload)
+        # Com a atividade do pacote, revisado, posição na fila e histórico vão
+        # pelas rotas da atividade no SAP, que aceitam o gerente; sem ela, o
+        # resolvedor cai no repasse, que só lê.
+        atividadeId = ((pacote or {}).get('dados') or {}).get('atividade', {}).get('id')             if isinstance(((pacote or {}).get('dados') or {}).get('atividade'), dict) else None
+        rotas = self.sap.rotasDaSessao(atividadeId) if atividadeId else None
         dialogo = painel.ConflictDialog(
             self,
-            painel.SessionResolver(cliente, repo, payload.session),
+            painel.SessionResolver(cliente, repo, payload.session, sap=rotas),
             payload,
             retryLabel='Finalizar de novo'
         )

@@ -2222,6 +2222,52 @@ class SapHttp:
                 int(atividadeId), self._consultaEstados(estados))
         )
 
+    # As rotas da sessão de conflito da atividade pelo SAP (3.56.0), do executor
+    # e do gerente: o repasse ao serviço não aceita PUT, e o `SessionResolver`
+    # sem estas rotas tentava `PUT repos/.../cursor` e `.../review` pelo repasse
+    # e levava 403 (fumaça do painel, `conferir_chamadas`, 2026-12-05).
+    def getItensAtividade(self, atividadeId, parametros=None):
+        from urllib.parse import urlencode
+        consulta = '?' + urlencode(parametros) if parametros else ''
+        return self._apiGetSemCaixa(
+            'versionamento/atividade/{0}/sessao/itens{1}'.format(int(atividadeId), consulta))
+
+    def _apiPutSemCaixa(self, endpoint, corpo):
+        resposta = self.httpPutJson("{0}/{1}".format(self.getServer(), endpoint), corpo)
+        dados = resposta.json() if resposta is not None else None
+        return dados.get('dados') if isinstance(dados, dict) else dados
+
+    def putRevisaoItemAtividade(self, atividadeId, classe, dsgId, revisado, nota=None):
+        return self._apiPutSemCaixa(
+            'versionamento/atividade/{0}/sessao/itens/{1}/{2}/revisao'.format(
+                int(atividadeId), self._seg(classe), self._seg(dsgId)),
+            {'reviewed': bool(revisado), 'note': nota})
+
+    def putCursorAtividade(self, atividadeId, classe, dsgId):
+        return self._apiPutSemCaixa(
+            'versionamento/atividade/{0}/sessao/cursor'.format(int(atividadeId)),
+            {'class': classe, 'dsg_id': dsgId})
+
+    def rotasDaSessao(self, atividadeId):
+        """O adaptador `sap` do `SessionResolver` (mesma forma do SAP Operador,
+        `remoteSapCtrl.sessionRoutes`), para a sessão da atividade `atividadeId`."""
+        sap = self
+
+        class RotasDaSessao:
+            def review(self, classe, dsgId, revisado, nota):
+                return sap.putRevisaoItemAtividade(atividadeId, classe, dsgId, revisado, nota)
+
+            def cursor(self, classe, dsgId):
+                return sap.putCursorAtividade(atividadeId, classe, dsgId)
+
+            def decisions(self):
+                return sap.getDecisoesAtividade(atividadeId)
+
+            def items(self, params=None):
+                return sap.getItensAtividade(atividadeId, params)
+
+        return RotasDaSessao()
+
     @staticmethod
     def _seg(valor):
         return requests.utils.quote(str(valor), safe='')

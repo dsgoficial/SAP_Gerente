@@ -9,7 +9,8 @@
 #
 # O CURSOR daqui é `<nome>:<versão>` e o servidor guarda cada versão da camada
 # inteira: o delta compara a versão do cursor com a atual, como o servidor real
-# compara as impressões dos baldes. Toda rota exige `Authorization: Bearer`.
+# compara as impressões dos baldes. Toda rota exige `Authorization` com o token,
+# com ou sem `Bearer `, como o validateToken do servidor.
 #
 # Dados fictícios, em EPSG:4674, numa grade de quadrados de 0,1 grau.
 
@@ -252,7 +253,13 @@ def rotas(estado):
     acomp = estado.acompanhamento
 
     def autorizado():
-        return (getattr(estado.pedido, 'autorizacao', '') or '').startswith('Bearer ')
+        # Como o validateToken do servidor (server/src/login/validate_token.js):
+        # o token com ou sem o prefixo `Bearer `. O catálogo vem pelo sapHttp,
+        # que manda o token cru como em toda rota do SAP; o provedor manda Bearer.
+        valor = (getattr(estado.pedido, 'autorizacao', '') or '').strip()
+        if valor.startswith('Bearer '):
+            valor = valor[7:].strip()
+        return bool(valor)
 
     def camadaOu404(nome):
         if not re.fullmatch(r'bloco|lote_\d+_subfase_\d+|lote_\d+_linha_\d+', nome):
