@@ -1,7 +1,6 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
-from SAP_Gerente.modules.sap.api.contrato import TIPO_DADO_BASE_VERSIONADA
 
 class AddProductionDataForm(InputDialogV2):
 
@@ -51,9 +50,11 @@ class AddProductionDataForm(InputDialogV2):
         return bool(self.getRepoId())
 
     def getData(self):
+        # Sem `tipo_dado_producao_id`: o servidor grava o 4 (toda producao e base
+        # versionada) e recusa a chave desde 2026-12-05; ate ali o Gerente mandava
+        # o 4 fixo, que ficava aceito por uma versao.
         data = {
-            'configuracao_producao': self.getRepoId(),
-            'tipo_dado_producao_id': TIPO_DADO_BASE_VERSIONADA
+            'configuracao_producao': self.getRepoId()
         }
         if self.isEditMode():
             data['id'] = self.getCurrentId()
