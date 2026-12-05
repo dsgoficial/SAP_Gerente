@@ -77,9 +77,14 @@ class PrepararCampo(QtWidgets.QDialog):
             QtWidgets.QApplication.restoreOverrideCursor()
             mensagem = mensagemErroCampo(e) if isinstance(e, ErroVersionamento) else str(e)
             if getattr(e, 'modoLocalIniciado', False):
+                # A atividade ficou em campo no servidor sem arquivo na pasta.
+                # Reiniciar atividade em campo é 409 `em_campo` desde a decisão
+                # do chefe de 2026-12-05: antes, o campo se cancela.
                 mensagem = (
-                    '{0}\n\nO modo local já foi iniciado no servidor. Para preparar de novo, '
-                    'reinicie a atividade (o que descarta o clone de campo, na base versionada).'
+                    '{0}\n\nO modo local já foi iniciado no servidor, e a atividade está em campo sem '
+                    'arquivo na pasta. Para preparar de novo, use "Cancelar campo" nesta atividade (nenhum '
+                    'trabalho de campo se perde: o arquivo não chegou a sair), depois reinicie a atividade e '
+                    'prepare o campo da atividade nova que o reinício cria.'
                 ).format(mensagem)
             self.showError('Aviso', mensagem)
 

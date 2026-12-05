@@ -216,12 +216,21 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   iguais aos do arquivo; senão marca `enviado_divergente` e não finaliza). Na finalização repetida
   vale a identidade do repositório, não os bytes (a própria marca muda os bytes): mesma identidade e
   nenhuma versão capturada depois da devolução, só finaliza; edição nova depois da devolução recusa
-  com o motivo, porque o servidor não aceita uma segunda devolução. Sem a marca (a gravação falhou
-  depois da devolução aceita) e com `nao_em_campo`, o arquivo é conferido com o clone pelo repasse
-  (`GET status`: `generation` é `dsg_seq.last` mais `schema_generation`); igual, grava a marca e
-  finaliza; diferente, recusa com o motivo. Atividade levada a campo por um Gerente anterior à 2.5.0
-  (pacote em `public.sap_local`) não se devolve por esta versão: finalize-a com a 2.4.2 antes de
-  atualizar, ou reinicie a atividade.
+  com o motivo, porque o servidor não aceita uma segunda devolução. Desde a decisão do chefe de
+  2026-12-05 (contrato do versionamento, seção 15) o servidor decide a devolução em aberto: o mesmo
+  arquivo, byte a byte, é aceito como foi (a marca que falhou é gravada e a atividade finaliza), e
+  outro arquivo é 409 `campo_ja_devolvido` (o primeiro devolvido vale), que para com a mensagem de
+  `contrato.mensagemErroCampo`, sem conferir pela geração nem finalizar. Sem a marca e com
+  `nao_em_campo` (fora de campo e sem arquivo devolvido desta ida: o campo foi cancelado), o arquivo
+  não sobe e é conferido com o clone pelo repasse (`GET status`: `generation` é `dsg_seq.last` mais
+  `schema_generation`); igual, grava a marca e finaliza; diferente, recusa com o motivo. "Cancelar
+  campo" (`widgets/cancelarCampo.py`, `sapHttp.cancelFieldWork`, `POST .../campo/cancelar` com
+  `{motivo}` de 3 a 1000 caracteres) tira a marca de campo sem arquivo quando o arquivo se perdeu,
+  depois de uma confirmação que diz que o trabalho de campo não devolvido se perde; reiniciar, pausar
+  e soltar pela zona de perigo atividade em campo é 409 `em_campo`, e o `checkError` acrescenta à
+  frase do servidor o caminho pelo painel (`contrato.DICA_EM_CAMPO`). Atividade levada a campo por
+  um Gerente anterior à 2.5.0 (pacote em `public.sap_local`) não se devolve por esta versão:
+  finalize-a com a 2.4.2 antes de atualizar, ou cancele o campo e reinicie a atividade.
 - **Justificativa da resolução (desde a 2.4.2, cópia do SAP Operador 4.4.1):** o serviço recusa
   `reason` em branco (409 "Justificativa obrigatória para resolução.", `controle_acervo`
   `versionamento/backend/sync/src/exchange.rs`, `resolve`), e a 2.4.1 mandava `''` em "Manter o meu"

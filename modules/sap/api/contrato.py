@@ -51,9 +51,25 @@ CODIGO_CAMPO_PENDENTE = 'campo_pendente'
 CODIGO_CONFLITO = 'conflito_versionamento'
 CODIGO_CAMPO_DIVERGIU = 'field_diverged'
 CODIGO_CAMPO_ADULTERADO = 'field_tampered'
-# O clone vivo já não está em campo: o arquivo já voltou (`campo.js` do
-# servidor), e só falta finalizar.
+# O clone vivo não está em campo e o servidor não tem arquivo devolvido desta
+# ida (`campo.js` do servidor): o campo foi cancelado ("Cancelar campo"), ou a
+# atividade não foi levada a campo. Com um arquivo já devolvido, a recusa de
+# outro arquivo é `campo_ja_devolvido`, e o mesmo arquivo de novo é aceito como
+# foi (contrato do versionamento, seção 15, decisão do chefe de 2026-12-05).
 CODIGO_NAO_EM_CAMPO = 'nao_em_campo'
+CODIGO_CAMPO_JA_DEVOLVIDO = 'campo_ja_devolvido'
+# A atividade está em campo, e a operação descartaria o clone e o trabalho de
+# campo que não voltou: reiniciar, pausar e soltar pela zona de perigo (seção
+# 15). Nada foi feito; o gerente devolve o arquivo ou cancela o campo antes.
+CODIGO_EM_CAMPO = 'em_campo'
+
+# O que fazer no SAP Gerente, acrescentado à frase do servidor no 409
+# `em_campo` (a frase dele cita as rotas, e o gerente usa as ações do painel).
+DICA_EM_CAMPO = (
+    'No SAP Gerente: devolva o arquivo de campo em "Devolver campo"; se o trabalho de campo se '
+    'perdeu (o notebook ou o arquivo se perdeu), use "Cancelar campo", que abandona o trabalho de '
+    'campo não devolvido, e repita a operação depois.'
+)
 
 
 class ErroVersionamento(Exception):
@@ -109,7 +125,22 @@ def mensagemErroCampo(erro):
             '{0}\nO arquivo de campo já está no servidor e a atividade continua em modo local: '
             'resolva os conflitos da sessão {1} (repositório {2}) e use "Devolver campo" de novo.'
         ).format(servidor, dados.get('sessao_id'), dados.get('repo_id'))
+    if codigo == CODIGO_CAMPO_JA_DEVOLVIDO:
+        return (
+            'O servidor já recebeu OUTRO arquivo de campo desta atividade, e o primeiro devolvido '
+            'vale (campo_ja_devolvido): este arquivo não foi aceito, e nada foi finalizado. Para '
+            'finalizar com o que o servidor já tem, use "Devolver campo" com o arquivo que foi '
+            'devolvido; o que só existe neste arquivo não entra.\n{0}'
+        ).format(servidor)
+    if codigo == CODIGO_EM_CAMPO:
+        return mensagemEmCampo(servidor)
     return servidor
+
+
+def mensagemEmCampo(servidor):
+    # O 409 `em_campo` (reiniciar, pausar, soltar em campo): a frase do
+    # servidor, que diz que nada foi feito, e o caminho pelas ações do painel.
+    return '{0}\n\n{1}'.format(servidor, DICA_EM_CAMPO)
 
 
 def versionamentoDoPacote(pacote):

@@ -350,6 +350,13 @@ class Estado:
         self.emCampo = set()
         self.campoRecusa = None
         self.campoRecebido = {}
+        # Cancelar campo (decisão do chefe de 2026-12-05, contrato seção 15):
+        # as atividades cujo campo foi cancelado, com o motivo.
+        self.campoCancelado = {}
+        # O reinício e a soltura pela zona de perigo de atividade em campo:
+        # 409 `em_campo`, com a frase do servidor (`recusaEmCampo`).
+        self.reiniciarEmCampo = False
+        self.soltarEmCampo = False
         self.conflitosFinalizar = 0
         self.campoPendenteSempre = False
         self.sessaoResolvida = False
@@ -495,7 +502,28 @@ def rotas(estado):
         if not (isinstance(corpo, dict) and corpo.get('binario')):
             return recusa(400, 'O corpo deve ser o arquivo de campo.')
         if atividade not in estado.emCampo:
-            return recusa(409, 'O clone desta atividade não está em campo.', 'nao_em_campo')
+            # A DEVOLUÇÃO EM ABERTO (`campo.cloneParaDevolver`, contrato seção
+            # 15): fora de campo com um arquivo já devolvido desta ida, o
+            # serviço decide. O mesmo arquivo, byte a byte, é aceito como foi
+            # (`already_returned`); outro é 409 `campo_ja_devolvido`, e o
+            # primeiro vale. Sem arquivo devolvido (o campo foi cancelado, ou
+            # nunca saiu), `nao_em_campo`, e o arquivo não vai ao serviço.
+            anterior = estado.campoRecebido.get(atividade)
+            if anterior is None:
+                return recusa(409, 'O clone desta atividade não está em campo: o arquivo só sai e só volta '
+                                   'enquanto a atividade estiver em modo local (iniciar_modo_local).', 'nao_em_campo')
+            if anterior.get('sha256') != corpo.get('sha256'):
+                return recusa(
+                    409,
+                    'A atividade {0} já voltou de campo: um arquivo de campo já foi devolvido, e o primeiro '
+                    'devolvido vale. O clone já recebeu um arquivo de campo desde a última exportação; o '
+                    'primeiro devolvido vale.'.format(atividade),
+                    'campo_ja_devolvido'
+                )
+            relido = identidadeDoCorpo(estado.ultimoBinario) or {
+                'repo_id': 'atividade-{0}'.format(atividade), 'pending_versions': 2}
+            return 200, envelope({'repo_id': relido['repo_id'], 'head': 5, 'already_returned': True,
+                                  'pending_versions': relido['pending_versions']}, 'Arquivo de campo devolvido ao versionamento')
         if estado.campoRecusa:
             return recusa(409, 'Recusa do serviço: {0}'.format(estado.campoRecusa), estado.campoRecusa)
         estado.campoRecebido[atividade] = corpo
@@ -509,6 +537,62 @@ def rotas(estado):
             estado.geracaoClone[atividade] = relido['generation']
         return 200, envelope({'repo_id': relido['repo_id'], 'head': 5,
                               'pending_versions': relido['pending_versions']}, 'Arquivo de campo recebido')
+
+    def cancelarCampo(m, corpo):
+        # `campo.cancelar` do servidor: gerente, `{motivo}` de 3 a 1000
+        # caracteres (o Joi), 404 sem clone vivo, 409 `nao_em_campo` fora de
+        # campo; tira a marca sem arquivo e responde o registro.
+        atividade = int(m.group(1))
+        motivo = (corpo or {}).get('motivo') if isinstance(corpo, dict) else None
+        if not (isinstance(motivo, str) and 3 <= len(motivo.strip()) <= 1000) or set(corpo) != {'motivo'}:
+            return recusa(400, '"motivo" é obrigatório (de 3 a 1000 caracteres).')
+        if atividade not in estado.iniciadas:
+            return recusa(404, 'Esta atividade não tem clone vivo no versionamento: o arquivo de campo nasce no '
+                               'iniciar_modo_local da atividade de base versionada.')
+        if atividade not in estado.emCampo:
+            return recusa(409, 'O clone desta atividade não está em campo: o arquivo só sai e só volta enquanto '
+                               'a atividade estiver em modo local (iniciar_modo_local).', 'nao_em_campo')
+        estado.emCampo.discard(atividade)
+        estado.campoCancelado[atividade] = motivo.strip()
+        return 200, envelope({'atividade_id': atividade, 'repositorio_id': 31,
+                              'repo_id': 'atividade-{0}'.format(atividade),
+                              'em_campo_desde': '2026-12-05T13:30:00.000Z'}, 'Campo da atividade cancelado')
+
+    def recusaEmCampo(acao, nada):
+        # A frase de `ciclo_atividade.recusaEmCampo` do servidor.
+        rota = 'POST /api/versionamento/atividade/77/campo'
+        return recusa(
+            409,
+            'A atividade 77 está em campo desde 2026-12-05T13:30:00.000Z: {0} descartaria o clone e o '
+            'trabalho de campo que ainda não voltou. Devolva o arquivo de campo ({1}), ou cancele o campo '
+            '({1}/cancelar) se o trabalho de campo se perdeu, e {2} depois. {3}'.format(
+                acao, rota, 'reinicie' if acao == 'reiniciar' else 'solte', nada),
+            'em_campo'
+        )
+
+    def reiniciar(m, corpo):
+        # Reiniciar em campo é 409 `em_campo`, antes de mexer em qualquer
+        # atividade (decisão do chefe de 2026-12-05). Fora de campo, o
+        # reinício que falha no descarte (o cenário da 3.38.0).
+        if estado.reiniciarEmCampo:
+            return recusaEmCampo('reiniciar', 'Nada foi reiniciado.')
+        return 201, envelope(
+            {'versionamento': {
+                'ok': False, 'descartados': 0,
+                'falhas': [{'repositorio_id': 31, 'atividade_id': 5,
+                            'mensagem': 'O serviço de versionamento não respondeu'}],
+                'providencia': 'A operação foi concluída e as atividades foram reiniciadas. Os clones '
+                               'acima continuam vivos no serviço de versionamento até que um gerente '
+                               'os descarte (POST /api/versionamento/repositorio/:id/descartar).'}},
+            'Atividade reiniciada com sucesso')
+
+    def soltarAtividades(m, corpo):
+        # A zona de perigo: soltar as atividades de quem tem atividade em
+        # campo é 409 `em_campo` (decisão do chefe de 2026-12-05).
+        if estado.soltarEmCampo:
+            return recusaEmCampo('soltar as atividades da pessoa', 'Nada foi solto.')
+        return 200, envelope({'operacao': 'atividades_do_usuario', 'removidos': 1},
+                             'Atividades do usuário soltas com sucesso')
 
     def finalizarModoLocal(m, corpo):
         atividade = (corpo or {}).get('atividade_id')
@@ -756,6 +840,7 @@ def rotas(estado):
             'Atividade de integração do bloco criada'))),
         (G, r'/api/versionamento/atividade/(\d+)/campo', baixarCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo', subirCampo),
+        (P, r'/api/versionamento/atividade/(\d+)/campo/cancelar', cancelarCampo),
         # Conflitos para o Gerente (obra F3 e F4): antes das rotas genéricas
         # da sessão, porque a primeira que casa responde.
         (G, r'/api/versionamento/(bloco|lote)/(\d+)/conflitos', lambda m, c: (200, envelope(
@@ -843,15 +928,8 @@ def rotas(estado):
         # reinício falha no serviço e a volta descarta dois clones.
         (P, r'/api/gerencia_producao/atividade/pausar', lambda m, c: (201, envelope(
             None, 'Atividade pausada com sucesso'))),
-        (P, r'/api/gerencia_producao/atividade/reiniciar', lambda m, c: (201, envelope(
-            {'versionamento': {
-                'ok': False, 'descartados': 0,
-                'falhas': [{'repositorio_id': 31, 'atividade_id': 5,
-                            'mensagem': 'O serviço de versionamento não respondeu'}],
-                'providencia': 'A operação foi concluída e as atividades foram reiniciadas. Os clones '
-                               'acima continuam vivos no serviço de versionamento até que um gerente '
-                               'os descarte (POST /api/versionamento/repositorio/:id/descartar).'}},
-            'Atividade reiniciada com sucesso'))),
+        (P, r'/api/gerencia_producao/atividade/reiniciar', reiniciar),
+        (D, r'/api/perigo/atividades/usuario/([^/]+)', soltarAtividades),
         (P, r'/api/gerencia_producao/atividade/voltar', lambda m, c: (201, envelope(
             {'versionamento': {'ok': True, 'descartados': 2}},
             'Atividade voltou para a etapa anterior com sucesso'))),

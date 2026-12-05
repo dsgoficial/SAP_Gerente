@@ -472,6 +472,9 @@ def _zerarCampo():
         ESTADO.iniciadas.clear()
         ESTADO.emCampo.clear()
         ESTADO.campoRecebido.clear()
+        ESTADO.campoCancelado.clear()
+        ESTADO.reiniciarEmCampo = False
+        ESTADO.soltarEmCampo = False
         ESTADO.campoRecusa = None
         ESTADO.conflitosFinalizar = 0
         ESTADO.campoPendenteSempre = False
@@ -649,7 +652,7 @@ def item7_preparar_nao_grava_segredo():
 
 @cenario
 def item7_preparar_falha_depois_de_iniciar_avisa_e_limpa():
-    """Falha ao gravar a sap_campo DEPOIS do iniciar_modo_local: diz o que fazer (reiniciar a atividade) e não deixa arquivo pela metade na pasta."""
+    """Falha ao gravar a sap_campo DEPOIS do iniciar_modo_local: diz o que fazer ("Cancelar campo" e então reiniciar, porque reiniciar em campo é 409 em_campo desde 2026-12-05) e não deixa arquivo pela metade na pasta. Reprova o Gerente que mandava só reiniciar."""
     sapcampo = _sapcampo()
     _zerarCampo()
     pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
@@ -659,7 +662,8 @@ def item7_preparar_falha_depois_de_iniciar_avisa_e_limpa():
     assert chamadas('PUT', '/api/gerencia_producao/iniciar_modo_local', desde), 'o cenário não chegou ao iniciar'
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
     assert erros and 'o disco encheu (falso)' in erros[-1] and 'já foi iniciado no servidor' in erros[-1] \
-        and 'reinicie a atividade' in erros[-1], vistas
+        and '"Cancelar campo"' in erros[-1] and 'reinicie a atividade' in erros[-1], vistas
+    assert 'o que descarta o clone' not in erros[-1], 'ainda manda reiniciar a atividade em campo: {0}'.format(erros[-1])
     assert not os.listdir(pasta), 'sobrou arquivo pela metade: {0}'.format(os.listdir(pasta))
     return erros[-1].replace('\n', ' | ')
 
@@ -1006,8 +1010,8 @@ def item7_resolucao_depreciacao_sem_justificativa():
 
 
 @cenario
-def item7_finalizar_tipo4_campo_ja_devolvido():
-    """nao_em_campo na devolução: sem marca na sap_campo, confere o arquivo com o clone no servidor e finaliza; com a marca de uma devolução ANTERIOR a uma edição, para sem finalizar."""
+def item7_finalizar_tipo4_nao_em_campo_confere():
+    """nao_em_campo na devolução (fora de campo e sem arquivo devolvido desta ida): sem marca na sap_campo, confere o arquivo com o clone no servidor e finaliza só sem versão a mais; com a marca de uma devolução ANTERIOR a uma edição, para sem finalizar."""
     sapcampo = _sapcampo()
     arquivo = _campoReal()
     ESTADO.emCampo.discard(77)
@@ -1296,7 +1300,7 @@ def item7_finalizar_tipo4_edicao_depois_da_devolucao_recusa():
 
 @cenario
 def item7_finalizar_tipo4_marca_perdida_e_edicao_nova_recusa():
-    """Devolução aceita e a marca não gravada na sap_campo; depois, edição nova no QGIS: sem a marca, confere com o clone no servidor e recusa, sem finalizar."""
+    """Devolução aceita e a marca não gravada na sap_campo; depois, edição nova no QGIS: o servidor recusa o outro arquivo (409 campo_ja_devolvido, o primeiro vale, decisão de 2026-12-05), e o Gerente para com a mensagem do que fazer, sem conferir pela geração e sem finalizar. Reprova o Gerente que só repassava a frase do servidor."""
     sapcampo = _sapcampo()
     arquivo = _campoReal()
     desde = len(ESTADO.chamadas)
@@ -1312,10 +1316,145 @@ def item7_finalizar_tipo4_marca_perdida_e_edicao_nova_recusa():
     assert _versoesCapturadas(arquivo) == 4, 'a edição no QGIS não foi capturada'
     desde = len(ESTADO.chamadas)
     vistas = _devolverCampo(arquivo)
+    assert [(c['status'], (c['corpo'] or {}).get('binario') is not None)
+            for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde)] == [(409, True)], vistas
     assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'finalizou com a edição nova perdida'
+    assert not chamadas('GET', '/api/versionamento/servico/repos/atividade-77/status', desde), \
+        'conferiu pela geração depois do campo_ja_devolvido'
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
-    assert erros and 'marca da devolução não foi gravada' in erros[-1] and '1 versão(ões) capturada(s) que o clone no servidor não tem' in erros[-1], vistas
-    return erros[-1]
+    assert erros and 'campo_ja_devolvido' in erros[-1] and 'o primeiro devolvido vale' in erros[-1] \
+        and 'nada foi finalizado' in erros[-1] and '"Devolver campo" com o arquivo que foi devolvido' in erros[-1], vistas
+    assert _registro(arquivo)['enviado_sha256'] is None, 'gravou a marca de uma devolução recusada'
+    return erros[-1].replace('\n', ' | ')
+
+
+@cenario
+def item7_finalizar_tipo4_marca_perdida_mesmo_arquivo_finaliza():
+    """Devolução aceita e a marca não gravada; o MESMO arquivo de novo: o servidor o aceita como foi (already_returned, decisão de 2026-12-05), e a devolução grava a marca e finaliza."""
+    sapcampo = _sapcampo()
+    arquivo = _campoReal()
+    with mock.patch.object(sapcampo, 'gravarEnvio', side_effect=sapcampo.SapCampoError('o disco encheu (falso)')):
+        _devolverCampo(arquivo)
+    sha = _shaDoArquivo(arquivo)
+    desde = len(ESTADO.chamadas)
+    vistas = _devolverCampo(arquivo)
+    subidas = chamadas('POST', '/api/versionamento/atividade/77/campo', desde)
+    assert [c['status'] for c in subidas] == [200] and subidas[0]['corpo']['sha256'] == sha, subidas
+    assert [c['status'] for c in chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)] == [200], vistas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+    registro = _registro(arquivo)
+    assert (registro['enviado_sha256'], registro['enviado_seq']) == (sha, 3), registro
+    return 'mesmo sha256 aceito ({0}...), marca gravada e finalizado'.format(sha[:12])
+
+
+# "Cancelar campo" (decisão do chefe de 2026-12-05, contrato do
+# versionamento, seção 15): no mesmo lugar do "Preparar campo" e do "Devolver
+# campo", com motivo obrigatório e confirmação que diz que o trabalho de campo
+# não devolvido se perde. O 409 `em_campo` do reinício e da zona de perigo
+# ganha o caminho pelas ações do painel.
+
+ROTA_CANCELAR = '/api/versionamento/atividade/77/campo/cancelar'
+MOTIVO_CANCELAR = 'notebook do campo perdido na viagem'
+
+
+def _cancelarNoPainel(atividade, motivo):
+    w = abrir('Cancelar campo')
+    w.activityIdLe.setText(str(atividade))
+    w.motivoTe.setPlainText(motivo)
+    inicio = len(MENSAGENS)
+    w.okBtn.click()
+    APP.processEvents()
+    QtWidgets.QApplication.restoreOverrideCursor()
+    w.close()
+    return MENSAGENS[inicio:]
+
+
+@cenario
+def item9_cancelar_campo_com_motivo_e_confirmacao():
+    """Cancelar campo: confirma dizendo que o trabalho de campo não devolvido se perde, chama POST .../campo/cancelar com {motivo} e mostra a hora em Brasília; depois, o arquivo daquela ida não finaliza nada (nao_em_campo). Reprova o Gerente sem a ação."""
+    arquivo = _prepararCampo()
+    assert 77 in ESTADO.emCampo
+    desde = len(ESTADO.chamadas)
+    vistas = _cancelarNoPainel(77, '  ' + MOTIVO_CANCELAR + '  ')
+    perguntas = [m['texto'] for m in vistas if m['tipo'] == 'question']
+    assert perguntas and 'SE PERDE' in perguntas[0] and 'atividade 77' in perguntas[0], vistas
+    posts = chamadas('POST', ROTA_CANCELAR, desde)
+    assert [c['status'] for c in posts] == [200], vistas
+    assert posts[0]['corpo'] == {'motivo': MOTIVO_CANCELAR}, posts[0]['corpo']
+    assert posts[0]['autorizacao'], 'cancelou sem o token'
+    assert 77 not in ESTADO.emCampo and ESTADO.campoCancelado.get(77) == MOTIVO_CANCELAR, ESTADO.campoCancelado
+    infos = [m['texto'] for m in vistas if m['tipo'] == 'information']
+    assert infos and 'cancelado' in infos[-1] and '05/12/2026 10:30 (Brasília)' in infos[-1], vistas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+    desde = len(ESTADO.chamadas)
+    vistas = _devolverCampo(arquivo)
+    assert [c['status'] for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde)] == [409], vistas
+    assert not [c for c in chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde) if c['status'] == 200], \
+        'finalizou com o arquivo de uma ida cancelada'
+    assert any(m['tipo'] == 'critical' for m in vistas), vistas
+    return infos[-1]
+
+
+@cenario
+def item9_cancelar_campo_recusas():
+    """Cancelar campo: sem motivo (ou curto) e com a confirmação negada não chama o servidor; fora de campo (409 nao_em_campo) e sem clone vivo (404) dizem por quê e que nada foi cancelado."""
+    _zerarCampo()
+    vistos = []
+    for motivo in ('', '  ', 'ab'):
+        desde = len(ESTADO.chamadas)
+        vistas = _cancelarNoPainel(77, motivo)
+        assert not chamadas(desde=desde), 'motivo {0!r}: chamou o servidor'.format(motivo)
+        erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+        assert erros and 'motivo é obrigatório' in erros[-1] and 'Nada foi cancelado' in erros[-1], (motivo, vistas)
+    vistos.append('sem motivo')
+    _prepararCampo()
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(QtWidgets.QMessageBox, 'question',
+                           staticmethod(lambda *a, **k: QtWidgets.QMessageBox.StandardButton.No)):
+        _cancelarNoPainel(77, MOTIVO_CANCELAR)
+    assert not chamadas('POST', ROTA_CANCELAR, desde), 'cancelou com a confirmação negada'
+    assert 77 in ESTADO.emCampo
+    vistos.append('confirmação negada')
+    ESTADO.emCampo.discard(77)
+    desde = len(ESTADO.chamadas)
+    vistas = _cancelarNoPainel(77, MOTIVO_CANCELAR)
+    assert [c['status'] for c in chamadas('POST', ROTA_CANCELAR, desde)] == [409], vistas
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'não está em campo (nao_em_campo)' in erros[-1] and 'Nada foi cancelado' in erros[-1], vistas
+    vistos.append(erros[-1].split('\n')[0])
+    desde = len(ESTADO.chamadas)
+    vistas = _cancelarNoPainel(99, MOTIVO_CANCELAR)
+    assert [c['status'] for c in chamadas('POST', '/api/versionamento/atividade/99/campo/cancelar', desde)] == [404], vistas
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'não tem clone vivo' in erros[-1] and 'Nada foi cancelado' in erros[-1], vistas
+    vistos.append('404')
+    return ' | '.join(vistos)
+
+
+@cenario
+def item9_reiniciar_e_soltar_em_campo_dizem_o_que_fazer():
+    """409 em_campo do reiniciar e da zona de perigo (soltar as atividades da pessoa): a frase do servidor e o caminho pelo painel ("Devolver campo" ou "Cancelar campo"), como erro, sem sucesso calado. Reprova o Gerente que só repassava a frase com as rotas."""
+    _zerarCampo()
+    ESTADO.reiniciarEmCampo = True
+    ESTADO.soltarEmCampo = True
+    try:
+        vistas = _maquinaDeEstado('Reiniciar Atividades em Execução ou Pausadas', 'activityIdLe', '5')
+        erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+        assert erros and 'Nada foi reiniciado' in erros[-1] and '"Cancelar campo"' in erros[-1] \
+            and '"Devolver campo"' in erros[-1], vistas
+        assert not any(m['tipo'] == 'information' for m in vistas), vistas
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        controller.deleteSapUserActivities(EXECUTOR)
+        soltar = chamadas('DELETE', '/api/perigo/atividades/usuario/' + EXECUTOR, desde)
+        assert [c['status'] for c in soltar] == [409], soltar
+        assert soltar[0]['corpo'] == {'confirmar': EXECUTOR}, soltar[0]['corpo']
+        erros2 = textos('critical', inicio)
+        assert erros2 and 'Nada foi solto' in erros2[-1] and '"Cancelar campo"' in erros2[-1], erros2
+    finally:
+        ESTADO.reiniciarEmCampo = False
+        ESTADO.soltarEmCampo = False
+    return erros[-1].replace('\n', ' | ')
 
 
 @cenario

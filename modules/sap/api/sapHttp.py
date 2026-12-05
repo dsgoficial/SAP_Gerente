@@ -9,7 +9,8 @@ from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
     PERFIL_GERENTE, MODULO_PRODUCAO,
     naoDisponivel, emAndamento, pacoteEhBaseVersionada,
-    CODIGO_CONFLITO, CODIGO_NAO_EM_CAMPO, ErroVersionamento, codigoDaRecusa, versionamentoDoPacote,
+    CODIGO_CONFLITO, CODIGO_NAO_EM_CAMPO, CODIGO_EM_CAMPO, mensagemEmCampo,
+    ErroVersionamento, codigoDaRecusa, versionamentoDoPacote,
     nomeArquivoCampo, pacoteParaCampo, pluginsDoCliente, FORMATOS_EXPORTACAO_CONFLITOS
 )
 # O contrato da tabela `sap_campo` (cópia do SAP Operador, só biblioteca padrão).
@@ -277,9 +278,16 @@ class SapHttp:
             # 403 no SAP 3.0 é falta de PERFIL (ex.: rota do acervo para quem
             # só é gerente da produção), e a mensagem do servidor diz qual.
             try:
-                message = response.json()['message']
+                corpo = response.json()
+                message = corpo['message']
             except Exception:
+                corpo = None
                 message = 'Erro {0} do servidor.'.format(response.status_code)
+            # 409 `em_campo` (reiniciar, pausar ou soltar atividade em campo,
+            # decisão do chefe de 2026-12-05): a frase do servidor cita as
+            # rotas, e o gerente precisa das ações do painel.
+            if codigoDaRecusa(corpo) == CODIGO_EM_CAMPO:
+                message = mensagemEmCampo(message)
             self.showErrorMessageBox(self.qgis.getMainWindow(), 'Aviso', message)
             return False
         return True
@@ -1333,12 +1341,14 @@ class SapHttp:
     @staticmethod
     def _gravarMarca(caminho, nome, sha256, identidade, divergente=None):
         # As marcas da devolução aceita vão para a `sap_campo` DEPOIS da subida,
-        # e mudam os bytes do arquivo. Não atrapalham uma nova subida nem a
-        # finalização repetida: o serviço não compara a `sap_campo` (ela não casa
-        # com `dsg_*`, `v_*` nem `*_dsg_*`, `field_file.rs`), o SAP recusa a
-        # segunda subida com `nao_em_campo` antes do serviço, e a finalização
-        # repetida confere a identidade do repositório (`dsg_meta.repo_id` e
-        # `dsg_seq.last`, que a gravação na `sap_campo` não muda), nunca os bytes.
+        # e mudam os bytes do arquivo. Por isso a finalização repetida NÃO sobe
+        # o arquivo marcado de novo (o serviço o recusaria com
+        # `campo_ja_devolvido`: depois de uma devolução, só o mesmo arquivo, byte
+        # a byte, é aceito de novo, decisão do chefe de 2026-12-05): ela confere
+        # a identidade do repositório (`dsg_meta.repo_id` e `dsg_seq.last`, que a
+        # gravação na `sap_campo` não muda), nunca os bytes. O serviço não
+        # compara a `sap_campo` (ela não casa com `dsg_*`, `v_*` nem `*_dsg_*`,
+        # `field_file.rs`).
         try:
             sapcampo.gravarEnvio(
                 caminho, sha256,
@@ -1384,22 +1394,30 @@ class SapHttp:
         try:
             resposta = self.uploadFieldFile(registro['atividade_id'], caminho)
         except ErroVersionamento as erro:
+            # `campo_ja_devolvido` (decisão do chefe de 2026-12-05): o servidor
+            # já recebeu OUTRO arquivo desta ida, e o primeiro vale. Para aqui,
+            # sem conferir geração nem finalizar (a conferência pela geração
+            # passava com outro notebook de mesma contagem); a mensagem é a de
+            # `contrato.mensagemErroCampo`. O mesmo arquivo de novo o servidor
+            # aceita como foi (200), e a devolução segue abaixo.
             if erro.codigo != CODIGO_NAO_EM_CAMPO:
                 raise
-            # O clone já saiu de campo: um arquivo já voltou ao servidor (a
-            # marca se perdeu, ou a devolução foi por outro caminho). Uma marca
-            # sem a identidade (o arquivo devolvido não era um repositório
-            # legível) não prova que é este: para, em vez de finalizar calado.
+            # `nao_em_campo`: o clone saiu de campo e o servidor não tem arquivo
+            # devolvido desta ida (o campo foi cancelado, ou a devolução foi
+            # por outro caminho num servidor sem a marca `field_returned`). O
+            # arquivo não sobe. Uma marca sem a identidade (o arquivo devolvido
+            # não era um repositório legível) não prova que é este: para, em
+            # vez de finalizar calado.
             if registro.get('enviado_sha256'):
                 raise ErroVersionamento(
                     'O arquivo de campo {0} mudou depois de devolvido ao servidor, que já tem a '
                     'versão anterior e não aceita outra. Nada foi finalizado.'.format(nome),
                     status=erro.status, codigo=erro.codigo, dados=erro.dados
                 )
-            # Sem a marca (a gravação dela no arquivo falhou depois de uma
-            # devolução aceita, ou a devolução foi por outro caminho): o arquivo
-            # é conferido com o clone que o servidor tem antes de finalizar, e a
-            # marca é gravada com o que conferiu.
+            # Sem a marca: o arquivo é conferido com o clone que o servidor tem
+            # antes de finalizar, e só finaliza se o arquivo não tem versão
+            # capturada que o servidor não tenha (nada de campo fica para trás);
+            # a marca é gravada com o que conferiu.
             self._conferirComOServidor(nome, versionamento, identidade)
             self._gravarMarca(caminho, nome, sha256, identidade)
             return
@@ -1464,15 +1482,17 @@ class SapHttp:
         }
 
     def _conferirComOServidor(self, nome, versionamento, identidade):
-        # O servidor já tem um arquivo de campo desta atividade (`nao_em_campo`)
-        # e a `sap_campo` do arquivo não diz qual. O clone de campo é GeoPackage, e o
-        # `generation` do `status` dele no serviço é `dsg_seq.last` mais o
-        # `schema_generation` do `dsg_meta` (`storage-gpkg`, `repo.rs`): a mesma
-        # conta feita no arquivo da pasta. Igual, o servidor tem tudo o que o
-        # arquivo capturou; qualquer outra coisa para, com o motivo.
+        # O clone saiu de campo sem arquivo devolvido desta ida (`nao_em_campo`:
+        # o campo foi cancelado, ou a devolução foi por outro caminho) e a
+        # `sap_campo` do arquivo não tem a marca de uma devolução. O clone de
+        # campo é GeoPackage, e o `generation` do `status` dele no serviço é
+        # `dsg_seq.last` mais o `schema_generation` do `dsg_meta`
+        # (`storage-gpkg`, `repo.rs`): a mesma conta feita no arquivo da pasta.
+        # Igual, o servidor tem tudo o que o arquivo capturou; qualquer outra
+        # coisa para, com o motivo.
         semMarca = (
-            'O servidor já tem um arquivo de campo devolvido desta atividade, e o arquivo não diz '
-            'qual (a marca da devolução não foi gravada nele). '
+            'A atividade não está em campo no servidor (nao_em_campo: o campo foi cancelado, ou o '
+            'arquivo voltou por outro caminho), e o arquivo não tem a marca de uma devolução. '
         )
         if identidade is None:
             raise ErroVersionamento(
@@ -1506,8 +1526,8 @@ class SapHttp:
         if arquivoGeracao > servidorGeracao:
             raise ErroVersionamento(
                 semMarca + 'O arquivo {0} tem {1} versão(ões) capturada(s) que o clone no servidor não tem '
-                '(geração {2} no arquivo, {3} no servidor): são edições gravadas depois da devolução, e o '
-                'servidor não aceita outra. Nada foi finalizado.'.format(
+                '(geração {2} no arquivo, {3} no servidor), e o servidor não aceita mais arquivo de campo '
+                'desta ida. Nada foi finalizado.'.format(
                     nome, arquivoGeracao - servidorGeracao, arquivoGeracao, servidorGeracao)
             )
         if arquivoGeracao < servidorGeracao:
@@ -1681,6 +1701,30 @@ class SapHttp:
         if not response.ok:
             raise self._erroDaResposta(response)
         return response.json()
+
+    def cancelFieldWork(self, activityId, motivo):
+        # "Cancelar campo" (decisão do chefe de 2026-12-05, contrato do
+        # versionamento, seção 15): `POST .../campo/cancelar` com `{motivo}`
+        # (3 a 1000 caracteres no Joi do servidor). Tira a marca de campo SEM
+        # arquivo, auditada com o motivo; o clone do servidor fica como saiu,
+        # e um arquivo daquela ida que aparecer depois é `nao_em_campo`. As
+        # recusas (404 sem clone vivo, 409 `nao_em_campo`) sobem como
+        # `ErroVersionamento`, para a tela dizer o motivo. Devolve `dados`:
+        # `{atividade_id, repositorio_id, repo_id, em_campo_desde}`.
+        response = self._requestSemCaixa(
+            'post',
+            '{0}/cancelar'.format(self._campoUrl(activityId)),
+            corpo=json.dumps({'motivo': motivo}),
+            headers={'content-type': 'application/json'}
+        )
+        try:
+            if not response.ok:
+                raise self._erroDaResposta(response)
+            corpo = response.json()
+        finally:
+            response.close()
+        dados = corpo.get('dados') if isinstance(corpo, dict) else None
+        return dados if isinstance(dados, dict) else {}
 
     def finishLocalModeVersioned(self, corpo):
         # `PUT /api/gerencia_producao/finalizar_modo_local` do tipo 4: 409
