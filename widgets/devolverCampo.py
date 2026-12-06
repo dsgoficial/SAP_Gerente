@@ -2,7 +2,9 @@ import os
 from qgis.PyQt import QtCore, uic, QtWidgets
 from qgis import gui
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
-from SAP_Gerente.modules.sap.api.contrato import ErroVersionamento, mensagemErroCampo, versionamentoDoPacote
+from SAP_Gerente.modules.sap.api.contrato import (
+    ErroVersionamento, mensagemErroCampo, versionamentoDoPacote, avisoDoVersionamento
+)
 
 
 class DevolverCampo(QtWidgets.QDialog):
@@ -37,6 +39,9 @@ class DevolverCampo(QtWidgets.QDialog):
 
     def showError(self, title, message):
         self.messageFactory.createMessage('ErrorMessageBox').show(self, title, message)
+
+    def showWarning(self, title, message):
+        self.messageFactory.createMessage('WarningMessageBox').show(self, title, message)
 
     def showInfo(self, title, message):
         self.messageFactory.createMessage('InfoMessageBox').show(self, title, message)
@@ -95,7 +100,10 @@ class DevolverCampo(QtWidgets.QDialog):
             self.showInfo('Aviso', mensagem or 'Executado com sucesso!')
         except ErroVersionamento as e:
             QtWidgets.QApplication.restoreOverrideCursor()
-            self.showError('Aviso', mensagemErroCampo(e))
+            # A finalização que segue no serviço (o gerente parou de esperar a
+            # barra, que já avisou) e a recusa do serviço: aviso.
+            if not avisoDoVersionamento(e, self.showWarning):
+                self.showError('Aviso', mensagemErroCampo(e))
         except Exception as e:
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showError('Aviso', str(e))

@@ -4,7 +4,7 @@ from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
     ErroVersionamento, mensagemErroCampo,
     CODIGO_CAMPO_PENDENTE, CODIGO_SEM_MERGE_PENDENTE, CODIGO_ATIVIDADE_FORA_DE_EXECUCAO,
-    CODIGO_INTEGRACAO_LOTE_PELO_PORTAO, ACAO_CONCLUIR_MERGE_COM_PERDA
+    CODIGO_INTEGRACAO_LOTE_PELO_PORTAO, ACAO_CONCLUIR_MERGE_COM_PERDA, avisoDoVersionamento
 )
 from SAP_Gerente.widgets.cancelarCampo import MOTIVO_MINIMO, MOTIVO_MAXIMO
 
@@ -52,6 +52,9 @@ class ConcluirMergeComPerda(QtWidgets.QDialog):
 
     def showInfo(self, title, message):
         self.messageFactory.createMessage('InfoMessageBox').show(self, title, message)
+
+    def showWarning(self, title, message):
+        self.messageFactory.createMessage('WarningMessageBox').show(self, title, message)
 
     def showQuestion(self, title, message):
         return self.messageFactory.createMessage('QuestionMessageBox').show(self, title, message)
@@ -163,6 +166,13 @@ class ConcluirMergeComPerda(QtWidgets.QDialog):
             mensagem, dados = self.sap.concludeMergeWithLoss(atividadeId, self.getMotivo())
         except ErroVersionamento as e:
             QtWidgets.QApplication.restoreOverrideCursor()
+            # O 409 de andamento (a aplicação do merge que segue no serviço) a
+            # camada HTTP espera sozinha, com a barra; chega aqui quando o
+            # gerente para de esperar (a barra já avisou), e a recusa do serviço
+            # sai como aviso. A tela fica como está para o clique seguinte, que
+            # confere a mesma tarefa sem regravar o resgate.
+            if avisoDoVersionamento(e, self.showWarning):
+                return
             self.showError('Aviso', self.mensagemDaRecusa(e))
             return
         except Exception as e:

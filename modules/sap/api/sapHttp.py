@@ -4,18 +4,23 @@ import os
 import re
 import sqlite3
 import tempfile
+import time
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
     PERFIL_GERENTE, MODULO_PRODUCAO,
     naoDisponivel, emAndamento, pacoteEhBaseVersionada,
     CODIGO_CONFLITO, CODIGO_NAO_EM_CAMPO, CODIGO_EM_CAMPO, mensagemEmCampo,
+    CODIGO_OPERACAO_EM_ANDAMENTO, CODIGO_RECUSA_VERSIONAMENTO,
     ACAO_FINALIZAR_COM_SERVIDOR,
     ErroVersionamento, codigoDaRecusa, versionamentoDoPacote,
     nomeArquivoCampo, pacoteParaCampo, pluginsDoCliente, FORMATOS_EXPORTACAO_CONFLITOS
 )
 # O contrato da tabela `sap_campo` (cópia do SAP Operador, só biblioteca padrão).
 from SAP_Gerente.modules.versionamento import sapcampo
+# A espera do 409 `operacao_em_andamento` com a barra de progresso (cópia do SAP
+# Operador, decisão do chefe de 2026-12-06).
+from SAP_Gerente.modules.versionamento import andamento
 
 SSL_VERIFY=False
 
@@ -55,6 +60,9 @@ class SapHttp:
     def showInfoMessageBox(self, parent, title, message):
         infoMessageBox = self.messageFactory.createMessage('InfoMessageBox')
         infoMessageBox.show(parent, title, message)
+
+    def showWarningMessageBox(self, parent, title, message):
+        self.messageFactory.createMessage('WarningMessageBox').show(parent, title, message)
 
     def login(self):
         self.loginView.loadData(
@@ -124,13 +132,38 @@ class SapHttp:
             headers['authorization'] = self.getToken()
         kwargs['headers'] = headers
         kwargs.setdefault('timeout', TIMEOUT)
+        inicio = time.monotonic()
         response = getattr(self.session, method)(url, **kwargs)
         if response.status_code == 401 and not self._isReAuthenticating and self._reAuth():
             kwargs['headers']['authorization'] = self.getToken()
             response = getattr(self.session, method)(url, **kwargs)
+        try:
+            response = self._esperarAndamento(response, method, url, kwargs.get('data'), kwargs, inicio)
+        except andamento.WaitStopped:
+            # O gerente parou de esperar: a barra já avisou que a operação
+            # continua no servidor e que o mesmo botão retoma. Falha já mostrada.
+            return None
         if not self.checkError(response):
             return None
         return response
+
+    def _esperarAndamento(self, response, method, url, corpo, kwargs, inicio):
+        # O 409 `operacao_em_andamento` da mesma operação: o plugin repete o
+        # pedido sozinho, com a barra de progresso, até a resposta final
+        # (decisão do chefe de 2026-12-06, contrato do versionamento no SAP 3.0,
+        # seção 20). Parar de esperar sobe `andamento.WaitStopped`, já avisado.
+        if callable(corpo) or not andamento.should_wait(response, url, method):
+            return response
+        return andamento.wait(
+            response, method, url,
+            body=corpo,
+            headers=lambda: dict(kwargs.get('headers') or {}, authorization=self.getToken()),
+            renew_login=lambda: not self._isReAuthenticating and self._reAuth(),
+            verify_ssl=SSL_VERIFY,
+            timeout=kwargs.get('timeout') or TIMEOUT,
+            parent=self.qgis.getMainWindow(),
+            started=inicio
+        )
 
     def httpPost(self, url, postData, headers, timeout=TIMEOUT):
         return self._requestWithRetry('post', url, data=json.dumps(postData), headers=headers, timeout=timeout)
@@ -289,6 +322,11 @@ class SapHttp:
             # rotas, e o gerente precisa das ações do painel.
             if codigoDaRecusa(corpo) == CODIGO_EM_CAMPO:
                 message = mensagemEmCampo(message)
+            # A recusa do serviço (a tarefa recusada) e o 409 de andamento de
+            # outra operação não são erro do plugin: aviso, com a frase dele.
+            if codigoDaRecusa(corpo) in (CODIGO_RECUSA_VERSIONAMENTO, CODIGO_OPERACAO_EM_ANDAMENTO):
+                self.showWarningMessageBox(self.qgis.getMainWindow(), 'Aviso', message)
+                return False
             self.showErrorMessageBox(self.qgis.getMainWindow(), 'Aviso', message)
             return False
         return True
@@ -1710,6 +1748,7 @@ class SapHttp:
         # tentativa: o arquivo aberto é consumido pelo envio, e o 401 repete o
         # pedido depois de renovar o login.
         kwargs.setdefault('timeout', TIMEOUT)
+        inicio = time.monotonic()
         for tentativa in (0, 1):
             cabecalhos = dict(headers or {})
             if self.getToken():
@@ -1726,7 +1765,14 @@ class SapHttp:
                 ):
                 response.close()
                 continue
-            return response
+            try:
+                return self._esperarAndamento(
+                    response, method, url, corpo, dict(kwargs, headers=dict(headers or {})), inicio)
+            except andamento.WaitStopped as parada:
+                # O gerente parou de esperar, e a barra já avisou: quem chama
+                # recebe o andamento `avisado` e não mostra outra caixa.
+                raise ErroVersionamento(
+                    parada.message, status=409, codigo=CODIGO_OPERACAO_EM_ANDAMENTO, dados=parada.data, avisado=True)
 
     @staticmethod
     def _erroDaResposta(response):
@@ -1893,7 +1939,10 @@ class SapHttp:
         # num arquivo de resgate, reaplica a mesma operação (o clone se
         # encerra), finaliza a atividade e audita a perda. Recusas: 409
         # `sem_merge_pendente`, `atividade_fora_de_execucao`,
-        # `integracao_lote_pelo_portao` e `campo_pendente`; 400 corpo ou
+        # `integracao_lote_pelo_portao` e `campo_pendente`; 409
+        # `operacao_em_andamento` quando a aplicação passa de 25 s e segue no
+        # serviço, que a camada HTTP repete sozinha com a barra de progresso; 409
+        # `recusa_versionamento` quando o serviço recusa a tarefa; 400 corpo ou
         # atividade fora da base versionada; 404 atividade. Devolve
         # `(mensagem, dados)`, com `dados` `{atividade_id, repositorio_id, repo_id,
         # merge, perda, resgate}`; as recusas sobem como `ErroVersionamento`.

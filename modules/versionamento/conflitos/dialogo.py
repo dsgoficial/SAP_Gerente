@@ -744,8 +744,7 @@ class ConflictDialog(QDialog):
                                                        ('delete','Aceitar a exclusão',self.accept_deletion),
                                                        ('original','Voltar ao original',self.revert_original)],locked)
         elif kind=='inclusao':
-            self._special('As duas edições incluíram uma feição nova com a mesma identidade. Fique com uma, com a outra, ou '
-                          'com as duas (a outra ganha identificador novo).',
+            self._special(nucleo.both_text(item,(mine,theirs)),
                           [('mine','Ficar com a minha',lambda:self.decide('mine')),('theirs','Ficar com a outra',lambda:self.decide('theirs')),
                            ('both','Ficar com as duas',self.decide_both)],locked)
             allowed=getattr(self.resolver,'both_allowed',None)
@@ -998,8 +997,7 @@ class ConflictDialog(QDialog):
                 advanced=self.next_pending(from_key=key)
         text='Decisão gravada para '+str(item['feature_id'])+'.'
         renumbered=(answer or {}).get('renumbered') if isinstance(answer,dict) else None
-        if isinstance(renumbered,dict) and renumbered.get('to'):
-            text+=' A feição '+str(renumbered.get('from') or item['feature_id'])+' entrou também com o identificador novo '+str(renumbered['to'])+'.'
+        text+=nucleo.renumbered_text(renumbered,self.resolver.sides(),item['feature_id'])
         if not self.pending: text+=' Nenhum conflito pendente: repita a finalização (ou a atualização).'
         else: text+=' Faltam '+plural(self.pending,'pendente','pendentes')+('; aberto o próximo.' if advanced else '.')
         self.message(text)
