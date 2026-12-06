@@ -96,11 +96,27 @@ CODIGO_EDICOES_DEPOIS_DO_MERGE = 'edicoes_depois_do_merge'
 CODIGO_SEM_MERGE_PENDENTE = 'sem_merge_pendente'
 CODIGO_ATIVIDADE_FORA_DE_EXECUCAO = 'atividade_fora_de_execucao'
 CODIGO_INTEGRACAO_LOTE_PELO_PORTAO = 'integracao_lote_pelo_portao'
-# A aplicação do merge que passou de 25 s e segue no serviço (servidor, obra
-# retomável 2, 2026-12-06): não é recusa, é andamento. O servidor guarda a
-# tarefa, e o clique seguinte em "Concluir merge com perda" a confere, sem
-# regravar o resgate.
-CODIGO_INTEGRACAO_EM_ANDAMENTO = 'integracao_em_andamento'
+# A operação que continua no servidor (contrato do versionamento no SAP 3.0,
+# seção 20; até 2026-12-06, `integracao_em_andamento`): a camada HTTP repete o
+# pedido sozinha, com a barra de progresso (`modules/versionamento/andamento.py`,
+# decisão do chefe de 2026-12-06). Só chega a quem chama quando o gerente para
+# de esperar (`avisado`: a barra já avisou) ou quando a operação do 409 é outra.
+# A recusa do serviço (a tarefa recusada, `dados.codigo_servico`) não se repete:
+# é aviso com a frase dele.
+CODIGO_OPERACAO_EM_ANDAMENTO = 'operacao_em_andamento'
+CODIGO_RECUSA_VERSIONAMENTO = 'recusa_versionamento'
+
+
+def avisoDoVersionamento(erro, mostrarAviso):
+    # True quando `erro` é o 409 de andamento ou a recusa do serviço, que não
+    # são erro do plugin: o aviso sai por `mostrarAviso(titulo, texto)`, com a
+    # frase do servidor, ou não sai quando a espera já avisou. False para o
+    # resto, que quem chama mostra como sempre.
+    if getattr(erro, 'codigo', None) not in (CODIGO_OPERACAO_EM_ANDAMENTO, CODIGO_RECUSA_VERSIONAMENTO):
+        return False
+    if not getattr(erro, 'avisado', False):
+        mostrarAviso('Aviso', getattr(erro, 'mensagem', None) or str(erro))
+    return True
 
 # O que fazer no SAP Gerente, acrescentado à frase do servidor no 409
 # `em_campo` (a frase dele cita as rotas, e o gerente usa as ações do painel).
@@ -115,12 +131,15 @@ class ErroVersionamento(Exception):
     # Recusa de uma rota do versionamento com o que o plugin decide: o status
     # HTTP, o código estável (`codigo` do envelope do SAP ou `code` do serviço)
     # e os `dados` (no conflito: `sessao_id`, `repo_id`, `conflitos`).
-    def __init__(self, mensagem, status=None, codigo=None, dados=None):
+    def __init__(self, mensagem, status=None, codigo=None, dados=None, avisado=False):
         super(ErroVersionamento, self).__init__(mensagem)
         self.mensagem = mensagem
         self.status = status
         self.codigo = codigo
         self.dados = dados if isinstance(dados, dict) else {}
+        # `avisado`: a espera do andamento já mostrou o aviso (o gerente parou
+        # de esperar); quem chama não mostra outra caixa.
+        self.avisado = avisado
 
 
 def codigoDaRecusa(corpo):
@@ -312,17 +331,58 @@ def mensagemComDescarte(resposta):
                 )
             )
         else:
-            partes.append(
-                'ATENÇÃO: o descarte do clone do versionamento FALHOU '
-                '(descartados: {0}).'.format(descarte.get('descartados', 0))
-            )
-            for falha in descarte.get('falhas') or []:
+            falhas = descarte.get('falhas') or []
+            emAndamento = descarte.get('em_andamento') or []
+            if falhas or not emAndamento:
+                partes.append(
+                    'ATENÇÃO: o descarte do clone do versionamento FALHOU '
+                    '(descartados: {0}).'.format(descarte.get('descartados', 0))
+                )
+            for falha in falhas:
                 partes.append('Atividade {0} (repositório {1}): {2}'.format(
                     falha.get('atividade_id'), falha.get('repositorio_id'), falha.get('mensagem')
                 ))
-            if descarte.get('providencia'):
+            if emAndamento:
+                # O descarte que segue no serviço (servidor, obra retomável 3)
+                # não falhou: o clone continua vivo até o descarte repetido.
+                partes.append(
+                    'O descarte do clone continua no serviço de versionamento em {0} atividade(s) ({1}). '
+                    'O clone segue vivo até o descarte terminar: repita pelo "Descartar" do repositório em '
+                    '"Acompanhar Versionamento", que confere a mesma tarefa.'.format(
+                        len(emAndamento),
+                        ', '.join('atividade {0}, repositório {1}'.format(
+                            e.get('atividade_id'), e.get('repositorio_id')) for e in emAndamento))
+                )
+            if descarte.get('providencia') and falhas:
                 partes.append(descarte['providencia'])
     return '\n'.join(partes)
+
+
+def descartesEmAndamento(resposta):
+    # Os descartes de clone que seguem no serviço depois de reiniciar ou voltar
+    # (`dados.versionamento.em_andamento`, obra retomável 3): `[{repositorio_id,
+    # atividade_id, ...}]`. O gerente os repete pelo descarte do repositório.
+    descarte = _descarteDaResposta(resposta)
+    lista = (descarte or {}).get('em_andamento') or []
+    return [e for e in lista if isinstance(e, dict) and e.get('repositorio_id') is not None]
+
+
+def semDescartesConcluidos(resposta, concluidos):
+    # A resposta com os descartes `concluidos` (ids de repositório) tirados do
+    # `em_andamento` e somados aos `descartados`; sem falha nem andamento que
+    # sobre, `ok` volta a ser verdadeiro.
+    if not concluidos:
+        return resposta
+    novo = json.loads(json.dumps(resposta))
+    descarte = _descarteDaResposta(novo)
+    if not descarte:
+        return novo
+    restantes = [e for e in descarte.get('em_andamento') or [] if e.get('repositorio_id') not in concluidos]
+    descarte['em_andamento'] = restantes
+    descarte['descartados'] = (descarte.get('descartados') or 0) + len(concluidos)
+    if not restantes and not (descarte.get('falhas') or []):
+        descarte['ok'] = True
+    return novo
 
 
 def descarteFalhou(resposta):

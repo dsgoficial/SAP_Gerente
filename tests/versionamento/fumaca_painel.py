@@ -1795,13 +1795,15 @@ def item9_concluir_merge_com_perda():
 
 @cenario
 def item9_concluir_merge_em_andamento():
-    """Concluir merge com perda cuja aplicação segue no serviço (servidor, obra retomável 2): o 409 integracao_em_andamento sai como AVISO (warning) com a frase do servidor, nunca como erro; o ID e o motivo continuam na tela, e o clique seguinte no mesmo botão conclui (200) sem redigitar nada. Reprova o Gerente que mostra o 409 como erro (critical)."""
+    """Concluir merge com perda cuja aplicação segue no serviço (decisão do chefe de 2026-12-06, contrato seção 20): UM clique, e a camada HTTP repete sozinha o pedido que volta 409 operacao_em_andamento (duas vezes), com a barra de progresso, até o 200; nenhuma caixa de erro nem de aviso, o resultado sai na informação. A recusa do serviço (409 recusa_versionamento) sai como AVISO com a frase do serviço, sem repetir, e o ID e o motivo ficam na tela. Reprova o Gerente anterior, que não repetia (um 409 e o aviso de "clique de novo") e mostrava a recusa como erro."""
+    from SAP_Gerente.modules.versionamento import andamento
     rota = ROTA_MERGE_COM_PERDA.format(77)
     # A conclusão do cenário anterior fica no falso; esta começa sem ela.
     ESTADO.mergesConcluidos.pop(77, None)
     ESTADO.mergePreso.add(77)
-    ESTADO.mergeEmAndamento.add(77)
     try:
+        # A recusa do serviço: aviso, um pedido só.
+        ESTADO.mergeRecusado.add(77)
         w = abrir(ACAO_MERGE_COM_PERDA)
         w.activityIdLe.setText('77')
         w.motivoTe.setPlainText(MOTIVO_MERGE)
@@ -1812,34 +1814,43 @@ def item9_concluir_merge_em_andamento():
         QtWidgets.QApplication.restoreOverrideCursor()
         vistas = MENSAGENS[inicio:]
         assert [c['status'] for c in chamadas('POST', rota, desde)] == [409], vistas
-        assert not any(m['tipo'] == 'critical' for m in vistas), 'o 409 de andamento saiu como erro: {0}'.format(vistas)
-        avisos = [m['texto'] for m in vistas if m['tipo'] == 'warning']
-        assert avisos and 'clique em Concluir merge com perda de novo' in avisos[-1] \
-            and 'Nada falhou' in avisos[-1] and 'não se grava de novo' in avisos[-1], vistas
+        assert [m['tipo'] for m in vistas] == ['warning'] and 'stale_generation' in vistas[0]['texto'], vistas
         assert w.activityIdLe.text() == '77' and w.motivoTe.toPlainText() == MOTIVO_MERGE, \
             (w.activityIdLe.text(), w.motivoTe.toPlainText())
-        assert 77 not in ESTADO.mergesConcluidos, ESTADO.mergesConcluidos
-        aviso = avisos[-1]
+        aviso = vistas[0]['texto']
+        ESTADO.mergeRecusado.discard(77)
 
-        # A tarefa terminou no serviço: o mesmo botão, sem redigitar, conclui.
-        ESTADO.mergeEmAndamento.discard(77)
+        # O andamento: dois 409 e o 200, num clique só, com a barra.
+        ESTADO.mergeEmAndamento[77] = 2
+        textos = []
+        relogio = QtCore.QTimer()
+        relogio.setInterval(100)
+
+        def ler():
+            espera = andamento.active()
+            if espera is not None and espera.dialog.labelText() not in textos:
+                textos.append(espera.dialog.labelText())
+        relogio.timeout.connect(ler)
+        relogio.start()
         desde = len(ESTADO.chamadas)
         inicio = len(MENSAGENS)
         w.okBtn.click()
+        relogio.stop()
         APP.processEvents()
         QtWidgets.QApplication.restoreOverrideCursor()
         vistas = MENSAGENS[inicio:]
         w.close()
         finais = chamadas('POST', rota, desde)
-        assert [c['status'] for c in finais] == [200], vistas
-        assert finais[0]['corpo'] == {'motivo': MOTIVO_MERGE, 'confirmar_perda': True}, finais[0]['corpo']
-        infos = [m['texto'] for m in vistas if m['tipo'] == 'information']
-        assert infos and 'merge sessao-9 concluído' in infos[-1], vistas
-        assert not any(m['tipo'] == 'critical' for m in vistas), vistas
-        return 'aviso: {0} | depois: {1}'.format(aviso.replace('\n', ' '), infos[-1].replace('\n', ' '))
+        assert [c['status'] for c in finais] == [409, 409, 200], ([c['status'] for c in finais], vistas)
+        assert all(c['corpo'] == {'motivo': MOTIVO_MERGE, 'confirmar_perda': True} for c in finais), finais
+        assert any('A conclusão do merge com perda continua no servidor.' in t and 'Etapa 1 de 1' in t for t in textos), textos
+        assert [m['tipo'] for m in vistas] == ['information'] and 'merge sessao-9 concluído' in vistas[0]['texto'], vistas
+        return 'recusa: {0} | barra: {1} | depois: {2}'.format(
+            aviso.replace('\n', ' '), textos[0].replace('\n', ' ') if textos else '', vistas[0]['texto'].replace('\n', ' '))
     finally:
         ESTADO.mergePreso.discard(77)
-        ESTADO.mergeEmAndamento.discard(77)
+        ESTADO.mergeEmAndamento.pop(77, None)
+        ESTADO.mergeRecusado.discard(77)
 
 
 @cenario

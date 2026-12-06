@@ -3,8 +3,10 @@ from SAP_Gerente.modules.utils.interfaces.IMessage  import IMessage
 
 
 class WarningMessageBox(IMessage):
-    # O aviso (amarelo) do que não é erro: a operação continua no servidor e
-    # se repete pelo mesmo botão (o 409 `integracao_em_andamento`).
+    # O aviso (amarelo) do que não é erro: a operação que continua no servidor
+    # depois de o gerente parar de esperar a barra (o 409
+    # `operacao_em_andamento`, que o mesmo botão retoma) e a recusa do serviço
+    # (`recusa_versionamento`).
 
     def __init__(self):
         super(WarningMessageBox, self).__init__()

@@ -4,7 +4,7 @@ from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
     ErroVersionamento, mensagemErroCampo, horaBrasilia,
     CODIGO_CAMPO_PENDENTE, CODIGO_CONFLITO, CODIGO_ATIVIDADE_FINALIZADA, CODIGO_NAO_FOI_A_CAMPO,
-    CODIGO_CAMPO_NAO_DEVOLVIDO, ACAO_FINALIZAR_COM_SERVIDOR
+    CODIGO_CAMPO_NAO_DEVOLVIDO, ACAO_FINALIZAR_COM_SERVIDOR, avisoDoVersionamento
 )
 from SAP_Gerente.widgets.devolverCampo import DevolverCampo
 from SAP_Gerente.widgets.cancelarCampo import MOTIVO_MINIMO, MOTIVO_MAXIMO
@@ -67,6 +67,9 @@ class FinalizarCampoServidor(QtWidgets.QDialog):
 
     def showError(self, title, message):
         self.messageFactory.createMessage('ErrorMessageBox').show(self, title, message)
+
+    def showWarning(self, title, message):
+        self.messageFactory.createMessage('WarningMessageBox').show(self, title, message)
 
     def showInfo(self, title, message):
         self.messageFactory.createMessage('InfoMessageBox').show(self, title, message)
@@ -193,7 +196,10 @@ class FinalizarCampoServidor(QtWidgets.QDialog):
             )
         except ErroVersionamento as e:
             QtWidgets.QApplication.restoreOverrideCursor()
-            self.showError('Aviso', self.mensagemDaRecusa(e, atividadeId))
+            # A finalização que segue no serviço (o gerente parou de esperar a
+            # barra, que já avisou) e a recusa do serviço: aviso.
+            if not avisoDoVersionamento(e, self.showWarning):
+                self.showError('Aviso', self.mensagemDaRecusa(e, atividadeId))
             return
         except Exception as e:
             QtWidgets.QApplication.restoreOverrideCursor()

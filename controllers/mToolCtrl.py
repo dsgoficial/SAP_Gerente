@@ -6,7 +6,8 @@ from SAP_Gerente.modules.dsgTools.factories.processingQgisFactory import Process
 from qgis.utils import iface
 from qgis import gui, core
 from SAP_Gerente.modules.sap.api.contrato import (
-    datasetParaCamada, mensagemComDescarte, descarteFalhou, basesVersionadas
+    datasetParaCamada, mensagemComDescarte, descarteFalhou, basesVersionadas,
+    descartesEmAndamento, semDescartesConcluidos
 )
 
 from PyQt6 import sip
@@ -511,10 +512,29 @@ class MToolCtrl(QObject):
     def _resultadoMaquinaEstado(self, resposta):
         if not resposta:
             return False
+        resposta = self._repetirDescartesEmAndamento(resposta)
         return {
             'texto': mensagemComDescarte(resposta),
             'alerta': descarteFalhou(resposta)
         }
+
+    def _repetirDescartesEmAndamento(self, resposta):
+        # O descarte do clone que reiniciar ou voltar deixou seguindo no serviço
+        # (`dados.versionamento.em_andamento`, obra retomável 3 do servidor): o
+        # gerente o repete sozinho pelo descarte do repositório, que confere a
+        # MESMA tarefa e espera com a barra de progresso (decisão do chefe de
+        # 2026-12-06). O que o gerente parar de esperar, ou falhar, fica na
+        # mensagem para o "Descartar" de "Acompanhar Versionamento".
+        concluidos = []
+        for item in descartesEmAndamento(resposta):
+            motivo = (
+                'Repetição do descarte do clone da atividade {0}, que seguia no serviço de versionamento '
+                'depois da operação do gerente.'.format(item.get('atividade_id'))
+            )
+            if not self.sapCtrl.descartarRepositorio(item['repositorio_id'], motivo):
+                break
+            concluidos.append(item['repositorio_id'])
+        return semDescartesConcluidos(resposta, concluidos)
 
     def pauseSapActivity(self, workspacesIds):
         return self._resultadoMaquinaEstado(self.sapCtrl.pauseActivity(workspacesIds))

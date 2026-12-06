@@ -410,9 +410,11 @@ class Estado:
         # `edicoes_depois_do_merge` (o destino registra o merge, o clone está
         # aberto e andou depois dele) e as concluídas, com o corpo.
         self.mergePreso = set()
-        # A conclusão cuja aplicação passa do teto (servidor, obra retomável 2):
-        # 409 `integracao_em_andamento` enquanto a atividade estiver aqui.
-        self.mergeEmAndamento = set()
+        # A conclusão cuja aplicação passa do teto (contrato, seção 20): o
+        # número de 409 `operacao_em_andamento` que a atividade ainda devolve
+        # antes da resposta final; e a recusa do serviço (`recusa_versionamento`).
+        self.mergeEmAndamento = {}
+        self.mergeRecusado = set()
         self.mergesConcluidos = {}
         self.campoPendenteSempre = False
         self.sessaoResolvida = False
@@ -817,16 +819,25 @@ def rotas(estado):
             return recusa(409, 'O repositório de destino não registra merge do clone da atividade {0}: não há '
                                'merge pendente para concluir, e nada se perde. Finalize a atividade pelo caminho '
                                'comum. Nada foi alterado.'.format(atividade), 'sem_merge_pendente')
-        if atividade in estado.mergeEmAndamento:
-            # A frase de `retomavel.emAndamento` com a ação do gerente.
+        if estado.mergeEmAndamento.get(atividade, 0) > 0:
+            # O 409 de andamento do contrato, seção 20: a camada HTTP repete.
+            estado.mergeEmAndamento[atividade] -= 1
             return recusa(
                 409,
                 'A aplicação do merge desta conclusão do merge leva mais que 25 s no serviço de versionamento '
-                '(tarefa job-7 (aplicando, 1 de 3)). A conclusão do merge continua no servidor, e o resgate já '
-                'gravado não se grava de novo; clique em Concluir merge com perda de novo em alguns instantes.',
-                'integracao_em_andamento',
-                {'etapa': 'merge_aplicacao', 'job_id': 'job-7', 'repo_id': 'bloco-1',
-                 'estado_da_tarefa': 'running', 'progresso': {'phase': 'aplicando', 'completed': 1, 'total': 3}}
+                '(tarefa job-7). A operação continua no servidor; repita o pedido em alguns instantes.',
+                'operacao_em_andamento',
+                {'operacao': 'concluir_merge_com_perda', 'etapa': 'merge_aplicacao', 'etapa_numero': 1,
+                 'etapas_total': 1, 'job_id': 'job-7', 'repo_id': 'bloco-1', 'estado_da_tarefa': 'running',
+                 'progresso': {'phase': 'aplicando', 'completed': 1}}
+            )
+        if atividade in estado.mergeRecusado:
+            return recusa(
+                409,
+                'A aplicação do merge falhou no serviço de versionamento: o destino mudou (stale_generation). '
+                'Nada foi alterado.',
+                'recusa_versionamento',
+                {'codigo_servico': 'stale_generation', 'job_id': 'job-8'}
             )
         estado.mergePreso.discard(atividade)
         estado.mergesConcluidos[atividade] = dict(corpo, motivo=motivo.strip())
