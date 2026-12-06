@@ -406,6 +406,11 @@ class Estado:
         self.reiniciarEmCampo = False
         self.soltarEmCampo = False
         self.conflitosFinalizar = 0
+        # "Concluir merge com perda" (2026-12-06): as atividades presas no 409
+        # `edicoes_depois_do_merge` (o destino registra o merge, o clone está
+        # aberto e andou depois dele) e as concluídas, com o corpo.
+        self.mergePreso = set()
+        self.mergesConcluidos = {}
         self.campoPendenteSempre = False
         self.sessaoResolvida = False
         # A sessão do conflito oferece o item contra depreciação (`only_absent`,
@@ -790,6 +795,35 @@ def rotas(estado):
             'versionamento': {'repositorio_id': 31, 'ja_integrado': False},
         }, 'Atividade finalizada com o arquivo de campo que o servidor recebeu')
 
+    def concluirMergeComPerda(m, corpo):
+        # `ciclo.concluirMergeComPerda` do servidor (2026-12-06): Joi estrito
+        # `{motivo (3 a 1000), confirmar_perda: true}`; 404 sem a atividade;
+        # 409 `sem_merge_pendente` sem merge registrado no destino com o clone
+        # aberto; 200 com a perda e o arquivo de resgate.
+        atividade = int(m.group(1))
+        motivo = corpo.get('motivo') if isinstance(corpo, dict) else None
+        if not (isinstance(corpo, dict) and set(corpo) == {'motivo', 'confirmar_perda'}):
+            return recusa(400, 'Confira os dados enviados: o corpo é {motivo, confirmar_perda}.')
+        if corpo['confirmar_perda'] is not True:
+            return recusa(400, '"confirmar_perda" must be [true]')
+        if not (isinstance(motivo, str) and 3 <= len(motivo.strip()) <= 1000):
+            return recusa(400, '"motivo" é obrigatório (de 3 a 1000 caracteres).')
+        if atividade not in (77, 78, 79) and atividade not in estado.iniciadas:
+            return recusa(404, 'Atividade não encontrada.')
+        if atividade not in estado.mergePreso:
+            return recusa(409, 'O repositório de destino não registra merge do clone da atividade {0}: não há '
+                               'merge pendente para concluir, e nada se perde. Finalize a atividade pelo caminho '
+                               'comum. Nada foi alterado.'.format(atividade), 'sem_merge_pendente')
+        estado.mergePreso.discard(atividade)
+        estado.mergesConcluidos[atividade] = dict(corpo, motivo=motivo.strip())
+        arquivo = 'resgate-atividade-{0}-merge-sessao-9-2026-12-06T13-00-00-000Z.json'.format(atividade)
+        return 200, envelope({
+            'atividade_id': atividade, 'repositorio_id': 31, 'repo_id': 'atividade-{0}'.format(atividade),
+            'merge': 'sessao-9',
+            'perda': {'geracao_no_merge': 40, 'geracao_atual': 43, 'edicoes_capturadas_perdidas': 2},
+            'resgate': {'arquivo': arquivo, 'eventos': 3, 'classes': 2, 'truncado': False, 'sha256': 'a' * 64},
+        }, 'Merge concluído e atividade finalizada')
+
     def recusaEmCampo(acao, nada):
         # A frase de `ciclo_atividade.recusaEmCampo` do servidor.
         rota = 'POST /api/versionamento/atividade/77/campo'
@@ -1101,6 +1135,7 @@ def rotas(estado):
         (P, r'/api/versionamento/atividade/(\d+)/campo', subirCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo/cancelar', cancelarCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo/finalizar_com_servidor', finalizarComServidor),
+        (P, r'/api/versionamento/atividade/(\d+)/concluir_merge_com_perda', concluirMergeComPerda),
         # Conflitos para o Gerente (obra F3 e F4): antes das rotas genéricas
         # da sessão, porque a primeira que casa responde.
         (G, r'/api/versionamento/(bloco|lote)/(\d+)/conflitos', lambda m, c: (200, envelope(

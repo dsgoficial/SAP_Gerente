@@ -363,7 +363,8 @@ def main():
     # As rotas da onda 2 (contrato 9.2): no roteador do disco ou só no contrato.
     for grupo, metodo, padrao in ([('onda 2',) + r for r in ONDA2] + [('preparo',) + r for r in PREPARO]
                                   + [('conflitos',) + r for r in CONFLITOS]
-                                  + [('campo sem arquivo',) + r for r in CAMPO_SEM_ARQUIVO]):
+                                  + [('campo sem arquivo',) + r for r in CAMPO_SEM_ARQUIVO]
+                                  + [('merge com perda',) + r for r in MERGE_COM_PERDA]):
         vistas_ = [c for c in conferidas if c['metodo'] == metodo and re.fullmatch(padrao, c['caminho'])]
         if not vistas_:
             situacao = 'nenhuma chamada na fumaça'
@@ -426,6 +427,14 @@ CAMPO_SEM_ARQUIVO = [
     ('GET', r'/api/versionamento/servico/repos/[^/]+/status'),
     ('GET', r'/api/acompanhamento/usuarios_sem_perfil'),
     ('POST', r'/api/versionamento/atividade/\d+/campo/finalizar_com_servidor'),
+]
+
+# "Concluir merge com perda" (2026-12-06): a rota própria do servidor, `POST
+# .../concluir_merge_com_perda` com `{motivo, confirmar_perda: true}`, no
+# roteador e no Joi reais (estrito: sem `confirmar_perda` true é 400). Sem a
+# rota no servidor apontado, a chamada sai SEM ROTA e reprova.
+MERGE_COM_PERDA = [
+    ('POST', r'/api/versionamento/atividade/\d+/concluir_merge_com_perda'),
 ]
 
 

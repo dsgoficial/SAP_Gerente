@@ -1884,6 +1884,36 @@ class SapHttp:
             'actor': devolvido.get('actor'),
         }
 
+    def concludeMergeWithLoss(self, activityId, motivo):
+        # "Concluir merge com perda" (2026-12-06): `POST
+        # /versionamento/atividade/:id/concluir_merge_com_perda` com
+        # `{motivo, confirmar_perda: true}` (Joi estrito; motivo de 3 a 1000
+        # caracteres). O servidor confere que o destino registra o merge do
+        # clone e que o clone está aberto, guarda o trabalho posterior ao merge
+        # num arquivo de resgate, reaplica a mesma operação (o clone se
+        # encerra), finaliza a atividade e audita a perda. Recusas: 409
+        # `sem_merge_pendente`, `atividade_fora_de_execucao`,
+        # `integracao_lote_pelo_portao` e `campo_pendente`; 400 corpo ou
+        # atividade fora da base versionada; 404 atividade. Devolve
+        # `(mensagem, dados)`, com `dados` `{atividade_id, repositorio_id, repo_id,
+        # merge, perda, resgate}`; as recusas sobem como `ErroVersionamento`.
+        corpo = json.dumps({'motivo': motivo, 'confirmar_perda': True})
+        response = self._requestSemCaixa(
+            'post',
+            '{0}/versionamento/atividade/{1}/concluir_merge_com_perda'.format(self.getServer(), int(activityId)),
+            corpo=corpo,
+            headers={'content-type': 'application/json'}
+        )
+        try:
+            if not response.ok:
+                raise self._erroDaResposta(response)
+            resposta = response.json()
+        finally:
+            response.close()
+        resposta = resposta if isinstance(resposta, dict) else {}
+        dados = resposta.get('dados') if isinstance(resposta.get('dados'), dict) else {}
+        return resposta.get('message'), dados
+
     def finishFieldWithServerCopy(self, activityId, executorUuid, motivo, resolveConflict=None, pacote=None):
         # "Finalizar com o que o servidor recebeu": `POST
         # /versionamento/atividade/:id/campo/finalizar_com_servidor` com

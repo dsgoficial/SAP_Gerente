@@ -1723,6 +1723,76 @@ def item9_finalizar_com_o_servidor_arquivo_perdido_e_conflito():
     return 'tela fechada: {0} | aceita: 409 e 200'.format(erros[-1].split('\n')[-1])
 
 
+# "Concluir merge com perda" (2026-12-06): a atividade presa no 409
+# `edicoes_depois_do_merge` do finaliza (o serviço caiu entre o merge no
+# destino e o encerramento do clone, e o clone recebeu trabalho depois). A ação
+# pede o motivo, confirma dizendo que o trabalho posterior ao merge não entra
+# no destino, e chama `POST .../concluir_merge_com_perda` com `{motivo,
+# confirmar_perda: true}`; o aviso final diz a perda e o arquivo de resgate.
+
+ACAO_MERGE_COM_PERDA = 'Concluir merge com perda'
+ROTA_MERGE_COM_PERDA = '/api/versionamento/atividade/{0}/concluir_merge_com_perda'
+MOTIVO_MERGE = 'serviço caiu no merge e o operador salvou depois'
+
+
+def _concluirMergeNoPainel(atividade, motivo=MOTIVO_MERGE):
+    w = abrir(ACAO_MERGE_COM_PERDA)
+    w.activityIdLe.setText(str(atividade))
+    w.motivoTe.setPlainText(motivo)
+    inicio = len(MENSAGENS)
+    w.okBtn.click()
+    APP.processEvents()
+    QtWidgets.QApplication.restoreOverrideCursor()
+    w.close()
+    return MENSAGENS[inicio:]
+
+
+@cenario
+def item9_concluir_merge_com_perda():
+    """Concluir merge com perda, ao lado de "Finalizar com o que o servidor recebeu": sem motivo não chama o servidor; confirmação negada não conclui; confirmada, chama POST .../concluir_merge_com_perda com {motivo, confirmar_perda: true} e diz a perda e o arquivo de resgate; sem merge pendente mostra a recusa do servidor com o caminho comum. Reprova o Gerente sem a ação."""
+    vistos = []
+    rota = ROTA_MERGE_COM_PERDA.format(77)
+    for motivo in ('', '   ', 'ab'):
+        desde = len(ESTADO.chamadas)
+        vistas = _concluirMergeNoPainel(77, motivo=motivo)
+        assert not chamadas(desde=desde), 'motivo {0!r}: chamou o servidor'.format(motivo)
+        erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+        assert erros and 'motivo é obrigatório' in erros[-1] and 'Nada foi concluído' in erros[-1], (motivo, vistas)
+    vistos.append('sem motivo')
+    ESTADO.mergePreso.add(77)
+    try:
+        desde = len(ESTADO.chamadas)
+        with mock.patch.object(QtWidgets.QMessageBox, 'question',
+                               staticmethod(lambda *a, **k: QtWidgets.QMessageBox.StandardButton.No)):
+            _concluirMergeNoPainel(77)
+        assert not chamadas('POST', rota, desde), 'concluiu com a confirmação negada'
+        vistos.append('confirmação negada')
+        desde = len(ESTADO.chamadas)
+        vistas = _concluirMergeNoPainel(77, motivo='  ' + MOTIVO_MERGE + '  ')
+        perguntas = [m['texto'] for m in vistas if m['tipo'] == 'question']
+        assert perguntas and 'atividade 77' in perguntas[0] and 'NÃO entra no destino' in perguntas[0] \
+            and 'resgate' in perguntas[0], vistas
+        finais = chamadas('POST', rota, desde)
+        assert [c['status'] for c in finais] == [200], vistas
+        assert finais[0]['corpo'] == {'motivo': MOTIVO_MERGE, 'confirmar_perda': True}, finais[0]['corpo']
+        assert finais[0]['autorizacao'], 'concluiu sem o token'
+        assert ESTADO.mergesConcluidos.get(77, {}).get('motivo') == MOTIVO_MERGE, ESTADO.mergesConcluidos
+        infos = [m['texto'] for m in vistas if m['tipo'] == 'information']
+        assert infos and 'merge sessao-9 concluído' in infos[-1] and 'geração 40 no merge, 43 no clone' in infos[-1] \
+            and 'resgate-atividade-77-' in infos[-1] and '3 evento(s) de 2 classe(s)' in infos[-1], vistas
+        assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+        vistos.append(infos[-1])
+    finally:
+        ESTADO.mergePreso.discard(77)
+    desde = len(ESTADO.chamadas)
+    vistas = _concluirMergeNoPainel(77)
+    assert [c['status'] for c in chamadas('POST', rota, desde)] == [409], vistas
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'não registra merge' in erros[-1] and 'finaliza a atividade normalmente' in erros[-1], vistas
+    vistos.append('sem merge pendente')
+    return ' | '.join(v.replace('\n', ' ') for v in vistos)
+
+
 @cenario
 def item9_finalizar_com_o_servidor_recusas():
     """Finalizar com o que o servidor recebeu, primeira barreira no Gerente: sem executor e sem motivo (ou curto) não chamam o servidor; fora da base versionada e com o clone em campo sem arquivo devolvido recusam antes da rota; confirmação negada não finaliza; a marca de campo que sobrou com o arquivo já recebido não impede (o servidor a tira e finaliza). Reprova o Gerente sem a ação."""

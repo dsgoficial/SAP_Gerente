@@ -82,6 +82,21 @@ CODIGO_ATIVIDADE_FINALIZADA = 'atividade_finalizada'
 CODIGO_NAO_FOI_A_CAMPO = 'nao_foi_a_campo'
 CODIGO_CAMPO_NAO_DEVOLVIDO = 'campo_nao_devolvido'
 
+# A ação que destrava a atividade presa no 409 `edicoes_depois_do_merge` do
+# finaliza (2026-12-06): o serviço caiu entre o apply do merge no destino e o
+# encerramento do clone, e o clone recebeu trabalho depois do merge. Quem
+# chama é `sapHttp.concludeMergeWithLoss`; a tela é
+# `widgets/concluirMergeComPerda.py`; a rota do servidor é `POST
+# /versionamento/atividade/:id/concluir_merge_com_perda` (contrato do
+# versionamento, seção 13.1), que guarda o trabalho posterior ao merge num
+# arquivo de resgate do servidor antes de encerrar o clone.
+ACAO_CONCLUIR_MERGE_COM_PERDA = 'Concluir merge com perda'
+CODIGO_EDICOES_DEPOIS_DO_MERGE = 'edicoes_depois_do_merge'
+# As recusas da rota dela, além de `campo_pendente`.
+CODIGO_SEM_MERGE_PENDENTE = 'sem_merge_pendente'
+CODIGO_ATIVIDADE_FORA_DE_EXECUCAO = 'atividade_fora_de_execucao'
+CODIGO_INTEGRACAO_LOTE_PELO_PORTAO = 'integracao_lote_pelo_portao'
+
 # O que fazer no SAP Gerente, acrescentado à frase do servidor no 409
 # `em_campo` (a frase dele cita as rotas, e o gerente usa as ações do painel).
 DICA_EM_CAMPO = (
