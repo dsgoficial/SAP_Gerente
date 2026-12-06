@@ -2477,6 +2477,160 @@ def plugins_exigidos_por_cliente():
     return 'sap_fp {0}; ferramentas_edicao gravado e editado com cliente'.format(_nomesPlugins(w))
 
 
+def _responder(resposta):
+    # Como `_caixa`, mas com a resposta escolhida: a pergunta fica registrada.
+    def mostrar(parent, title, text, *args, **kwargs):
+        MENSAGENS.append({'tipo': 'question', 'titulo': title, 'texto': text})
+        return resposta
+    return staticmethod(mostrar)
+
+
+NAO = QtWidgets.QMessageBox.StandardButton.No
+TELA_WEB = '#/producao/versoes_minimas'
+
+
+@cenario
+def piso_do_sap_fg_no_gerenciador_com_confirmacao():
+    """"Gerenciador Plugins" mostra e edita a lista do SAP Gerente (`sap_fg`) e pede confirmação explícita antes de gravar um piso acima da versão deste Gerente (decisão do chefe, 2026-12-05): o SAP 3.0 cobra do Gerente a lista dele, e o piso alto demais o tranca fora do QGIS. A pergunta diz que o gerente pode se trancar fora e que a correção é pela tela web (`#/producao/versoes_minimas`); negada, nada vai ao servidor; o piso na versão aberta grava sem pergunta. Reprova a 2.5.0 sem esta mudança: o combo não tem o `sap_fg`."""
+    w = abrir('Gerenciador Plugins')
+    clientes = [d for _, d in itens(w.clienteCb)]
+    assert clientes == ['sap_fp', 'sap_fg', 'ferramentas_edicao'], 'clientes do combo: {0}'.format(clientes)
+    w.clienteCb.setCurrentIndex(w.clienteCb.findData('sap_fg'))
+    APP.processEvents()
+    assert _nomesPlugins(w) == ['SAP_Gerente'], 'lista do sap_fg: {0}'.format(_nomesPlugins(w))
+    vistos = []
+    rota = '/api/gerencia_producao/plugins'
+
+    # 1. O piso na versão aberta (a 2.5.0 deste Gerente): grava sem pergunta.
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w.handleEditBtn(w.tableWidget.model().index(0, 2))
+    w.addForm.versionLe.setText('2.5.0')
+    w.addForm.okBtn.click()
+    APP.processEvents()
+    assert not textos('question', inicio), textos('question', inicio)
+    puts = chamadas('PUT', rota, desde)
+    assert puts and puts[-1]['corpo'] == {'plugins': [
+        {'id': 4, 'nome': 'SAP_Gerente', 'versao_minima': '2.5.0', 'cliente': 'sap_fg'}]}, puts
+    vistos.append('2.5.0 sem pergunta')
+
+    # 2. Acima da versão aberta, confirmação NEGADA: nada vai ao servidor.
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    with mock.patch.object(QtWidgets.QMessageBox, 'question', _responder(NAO)):
+        w.handleEditBtn(w.tableWidget.model().index(0, 2))
+        w.addForm.versionLe.setText('9.0.0')
+        w.addForm.okBtn.click()
+        APP.processEvents()
+    assert not chamadas('PUT', rota, desde), 'gravou com a confirmação negada'
+    perguntas = textos('question', inicio)
+    assert perguntas, 'gravou o piso acima da versão aberta sem perguntar'
+    for trecho in ('SAP_Gerente 9.0.0', 'versão aberta nesta máquina é a 2.5.0', 'se trancar fora do QGIS', TELA_WEB):
+        assert trecho in perguntas[-1], (trecho, perguntas[-1])
+    vistos.append('9.0.0 negado')
+
+    # 3. Confirmada: grava.
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w.handleEditBtn(w.tableWidget.model().index(0, 2))
+    w.addForm.versionLe.setText('9.0.0')
+    w.addForm.okBtn.click()
+    APP.processEvents()
+    assert textos('question', inicio), 'não perguntou'
+    puts = chamadas('PUT', rota, desde)
+    assert puts and puts[-1]['corpo']['plugins'][0]['versao_minima'] == '9.0.0', puts
+    vistos.append('9.0.0 confirmado')
+
+    # 4. Plugin novo no sap_fg que este Gerente nem tem habilitado: pergunta, e
+    # negada não cria.
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    with mock.patch.object(QtWidgets.QMessageBox, 'question', _responder(NAO)):
+        w.on_addFormBtn_clicked()
+        w.addForm.nameLe.setText('PluginQueNaoExisteAqui')
+        w.addForm.versionLe.setText('1.0')
+        w.addForm.okBtn.click()
+        APP.processEvents()
+    assert not chamadas('POST', rota, desde), 'criou com a confirmação negada'
+    assert 'não está habilitado nesta máquina' in textos('question', inicio)[-1], textos('question', inicio)
+    vistos.append('plugin ausente negado')
+
+    # 5. Fora do sap_fg não há pergunta: o piso do operador não tranca o gerente.
+    w.clienteCb.setCurrentIndex(w.clienteCb.findData('sap_fp'))
+    APP.processEvents()
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w.on_addFormBtn_clicked()
+    w.addForm.nameLe.setText('PluginDoOperador')
+    w.addForm.versionLe.setText('99.0')
+    w.addForm.okBtn.click()
+    APP.processEvents()
+    assert not textos('question', inicio), textos('question', inicio)
+    posts = chamadas('POST', rota, desde)
+    assert posts and posts[-1]['corpo'] == {'plugins': [
+        {'nome': 'PluginDoOperador', 'versao_minima': '99.0', 'cliente': 'sap_fp'}]}, posts
+    vistos.append('sap_fp sem pergunta')
+    w.close()
+    with ESTADO.lock:
+        ESTADO.plugins = [p for p in ESTADO.plugins if p['nome'] != 'PluginDoOperador']
+        for p in ESTADO.plugins:
+            if p['id'] == 4:
+                p['versao_minima'] = '2.5.0'
+    return '; '.join(vistos)
+
+
+@cenario
+def qgis_minimo_acima_do_qgis_em_uso_pede_confirmacao():
+    """"Definir Versão Mínima do QGIS" pede confirmação explícita antes de gravar um QGIS mínimo acima do QGIS em uso (decisão do chefe, 2026-12-05): o SAP 3.0 passou a cobrar o QGIS mínimo também do SAP Gerente. A pergunta diz que o gerente pode se trancar fora e aponta a tela web; negada, nada vai ao servidor; o mínimo igual ou abaixo do QGIS em uso grava sem pergunta. Reprova a 2.5.0 sem esta mudança: grava sem perguntar."""
+    rota = '/api/gerencia_producao/versao_qgis'
+    emUso = qgisCtrl.getVersion()
+    vistos = []
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    with mock.patch.object(QtWidgets.QMessageBox, 'question', _responder(NAO)):
+        w = abrir('Definir Versão Mínima do QGIS')
+        w.qgisVersionLe.setText('99.0')
+        w.saveBtn.click()
+        APP.processEvents()
+    assert not chamadas('PUT', rota, desde), 'gravou o QGIS mínimo com a confirmação negada'
+    perguntas = textos('question', inicio)
+    assert perguntas, 'gravou o QGIS mínimo acima do QGIS em uso sem perguntar'
+    for trecho in ('QGIS mínimo 99.0', emUso, 'se trancar fora do QGIS', TELA_WEB):
+        assert trecho in perguntas[-1], (trecho, perguntas[-1])
+    w.close()
+    vistos.append('99.0 negado')
+
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w = abrir('Definir Versão Mínima do QGIS')
+    w.qgisVersionLe.setText('99.0')
+    w.saveBtn.click()
+    APP.processEvents()
+    assert textos('question', inicio), 'não perguntou'
+    puts = chamadas('PUT', rota, desde)
+    assert puts and puts[-1]['corpo'] == {'versao_minima': '99.0'}, puts
+    vistos.append('99.0 confirmado')
+
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w = abrir('Definir Versão Mínima do QGIS')
+    w.qgisVersionLe.setText(emUso)
+    w.saveBtn.click()
+    APP.processEvents()
+    assert not textos('question', inicio), textos('question', inicio)
+    puts = chamadas('PUT', rota, desde)
+    assert puts and puts[-1]['corpo'] == {'versao_minima': emUso}, puts
+    vistos.append('{0} (o em uso) sem pergunta'.format(emUso))
+    with ESTADO.lock:
+        ESTADO.versaoQgis = '4.0.0'
+    return '; '.join(vistos)
+
+
+@cenario
+def login_manda_a_versao_do_proprio_gerente():
+    """O login do SAP Gerente manda a versão dos plugins habilitados (`qgisApi.getPluginsVersions`), e o SAP 3.0 cobra dela o piso do `sap_fg` (SAP_Gerente 2.5.0, decisão do chefe de 2026-12-05). Reprova a 2.5.0 sem esta mudança: o `ConfigParser.readfp` saiu no Python 3.12 do QGIS 4.2.1, o AttributeError era engolido e a lista ia VAZIA, com o login recusado pelo piso."""
+    class PluginFalso:
+        plugin_dir = PLUGIN
+    with mock.patch.dict(qgis.utils.plugins, {'SAP_Gerente': PluginFalso()}, clear=True):
+        versoes = qgisCtrl.getPluginsVersions()
+    with open(os.path.join(PLUGIN, 'metadata.txt'), encoding='utf-8') as f:
+        esperada = re.search(r'^version=(\S+)', f.read(), re.M).group(1).split('-')[0]
+    assert versoes == [{'nome': 'SAP_Gerente', 'versao': esperada}], versoes
+    return 'SAP_Gerente {0}'.format(esperada)
+
+
 @cenario
 def item6_remover_feicoes_nao_depende_de_postgres():
     """Remover Feições em Área: as ferramentas editam pelo buffer da camada, sem `postgres`."""

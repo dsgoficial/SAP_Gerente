@@ -320,11 +320,24 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
 ## Plugins exigidos no login, por cliente (2.5.0)
 
 Decisão do chefe, 2026-12-03: "Gerenciador Plugins" escolhe o cliente (SAP Operador `sap_fp`, padrão,
-ou Ferramentas de Edição `ferramentas_edicao`, os nomes de cliente do login) e mostra e edita só a
-lista dele; o plugin novo ou editado vai com `cliente` no corpo de `POST`/`PUT
-/gerencia_producao/plugins`. A lista vem inteira de `GET /plugins` e se filtra pelo `cliente` de cada
-linha (`contrato.pluginsDoCliente`; linha sem `cliente` é do `sap_fp`). "Configurar Atualizador de
-Plugins" segue com UM caminho (`qgis.plugin_path`, linha `code = 1`). Prova: `plugins_exigidos_por_cliente`.
+SAP Gerente `sap_fg` desde 2026-12-05, ou Ferramentas de Edição `ferramentas_edicao`, os nomes de
+cliente do login) e mostra e edita só a lista dele; o plugin novo ou editado vai com `cliente` no corpo
+de `POST`/`PUT /gerencia_producao/plugins`. A lista vem inteira de `GET /plugins` e se filtra pelo
+`cliente` de cada linha (`contrato.pluginsDoCliente`; linha sem `cliente` é do `sap_fp`). "Configurar
+Atualizador de Plugins" segue com UM caminho (`qgis.plugin_path`, linha `code = 1`). Prova:
+`plugins_exigidos_por_cliente`.
+
+**O Gerente obedece aos pisos que publica (decisão do chefe, 2026-12-05).** O SAP 3.0 cobra do `sap_fg`
+a lista dele (nasce com `SAP_Gerente 2.5.0`) e o QGIS mínimo, e a recusa do login aponta a tela web
+"Versões mínimas" do SAP (`#/producao/versoes_minimas`, perfil gerente), por onde o gerente trancado
+fora do QGIS corrige o piso pelo navegador. Aqui, gravar um piso do `sap_fg` acima da versão daquele
+plugin aberta nesta máquina (ou de plugin que nem está habilitado aqui), ou um QGIS mínimo acima do QGIS
+em uso, pede confirmação explícita (`contrato.avisoPisoDoGerente` e `contrato.avisoQgisMinimo`, padrão
+"Não"), dizendo que o gerente pode se trancar fora e que a correção é pela tela web. A versão comparada
+é a que o login manda (`qgisApi.getPluginsVersions`, que desde então lê o `metadata.txt` por
+`read_file`: o `readfp` saiu no Python 3.12 do QGIS 4.2.1 e a lista ia vazia). Prova:
+`piso_do_sap_fg_no_gerenciador_com_confirmacao`, `qgis_minimo_acima_do_qgis_em_uso_pede_confirmacao` e
+`login_manda_a_versao_do_proprio_gerente`.
 
 ## Pontos de Atenção
 

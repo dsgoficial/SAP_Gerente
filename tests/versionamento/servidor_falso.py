@@ -444,7 +444,11 @@ class Estado:
             {'id': 1, 'nome': 'SAP_Operador', 'versao_minima': '4.5.0', 'cliente': 'sap_fp'},
             {'id': 2, 'nome': 'DsgTools', 'versao_minima': '4.10.0'},
             {'id': 3, 'nome': 'ferramentas_edicao', 'versao_minima': '2.1.0', 'cliente': 'ferramentas_edicao'},
+            {'id': 4, 'nome': 'SAP_Gerente', 'versao_minima': '2.5.0', 'cliente': 'sap_fg'},
         ]
+        # O QGIS mínimo (`qgis.versao_qgis`), que o SAP Gerente também obedece
+        # desde a decisão do chefe de 2026-12-05.
+        self.versaoQgis = '4.0.0'
         self.leiturasBancoEdicao = {}
         self.criacoesBancoEdicao = 0
         # O lote 10 com duas bases versionadas nas UTs: sem
@@ -1022,13 +1026,21 @@ def rotas(estado):
                                               'job_id': 'job-import-7'},
                               'job_id': 'job-import-7'}, 'Criação da base pedida ao serviço de versionamento')
 
-    CLIENTES = ('sap_fp', 'ferramentas_edicao')
+    CLIENTES = ('sap_fp', 'sap_fg', 'ferramentas_edicao')
+
+    def atualizarVersaoQgis(m, c):
+        # O schema do servidor: só `versao_minima`, no formato do CHECK.
+        versao = (c or {}).get('versao_minima')
+        if set(c or {}) != {'versao_minima'} or not re.match(r'^\d+(\.\d+){0,2}$', versao or ''):
+            return recusa(400, 'A versão mínima precisa ser numérica, no formato 3, 3.22 ou 3.22.2')
+        estado.versaoQgis = versao
+        return 200, envelope(None, 'Versão mínima do QGIS atualizada com sucesso')
 
     def gravarPlugins(m, c):
         # A forma assumida da rota do agente S2: cada plugin com `cliente`.
         novos = (c or {}).get('plugins') or []
         if not novos or any(p.get('cliente') not in CLIENTES for p in novos):
-            return recusa(400, 'Cada plugin precisa do cliente (sap_fp ou ferramentas_edicao).')
+            return recusa(400, 'Cada plugin precisa do cliente (sap_fp, sap_fg ou ferramentas_edicao).')
         proximo = max([p['id'] for p in estado.plugins] + [0]) + 1
         for i, p in enumerate(novos):
             estado.plugins.append(dict(p, id=proximo + i))
@@ -1037,7 +1049,7 @@ def rotas(estado):
     def atualizarPlugins(m, c):
         novos = (c or {}).get('plugins') or []
         if not novos or any(p.get('cliente') not in CLIENTES for p in novos):
-            return recusa(400, 'Cada plugin precisa do cliente (sap_fp ou ferramentas_edicao).')
+            return recusa(400, 'Cada plugin precisa do cliente (sap_fp, sap_fg ou ferramentas_edicao).')
         porId = {p['id']: p for p in novos}
         estado.plugins = [dict(porId[p['id']]) if p['id'] in porId else p for p in estado.plugins]
         return 200, envelope(None, 'Plugins atualizados com sucesso')
@@ -1162,7 +1174,8 @@ def rotas(estado):
             {'id': 1, 'schema': 'edgv', 'nome': 'ja_importada_p'},
         ]))),
         (P, r'/api/producao/configuracao/camadas', lambda m, c: (201, envelope(None, 'Camadas importadas com sucesso'))),
-        (G, r'/api/gerencia_producao/versao_qgis', lambda m, c: (200, envelope({'versao_minima': '4.0.0'}))),
+        (G, r'/api/gerencia_producao/versao_qgis', lambda m, c: (200, envelope({'versao_minima': estado.versaoQgis}))),
+        (U, r'/api/gerencia_producao/versao_qgis', atualizarVersaoQgis),
         (G, r'/api/gerencia_producao/plugin_path', lambda m, c: (200, envelope({'path': 'repositorio-ficticio'}))),
         (G, r'/api/gerencia_producao/habilitacao', lambda m, c: (200, envelope([
             {'id': 1, 'nome': 'Habilitação de teste'},

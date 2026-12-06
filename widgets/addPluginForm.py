@@ -1,7 +1,10 @@
 import os, sys
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
-from SAP_Gerente.modules.sap.api.contrato import CLIENTES_PLUGIN, CLIENTE_PLUGIN_PADRAO
+from SAP_Gerente.config import Config
+from SAP_Gerente.modules.sap.api.contrato import (
+    CLIENTES_PLUGIN, CLIENTE_PLUGIN_PADRAO, CLIENTE_DO_GERENTE, PLUGIN_DO_GERENTE, avisoPisoDoGerente
+)
 import re
 
 class AddPluginForm(InputDialogV2):
@@ -50,12 +53,45 @@ class AddPluginForm(InputDialogV2):
         self.nameLe.setText(data['nome'])
         self.versionLe.setText(data['versao_minima'])
 
+    def versoesInstaladas(self):
+        # As versões que o login deste Gerente manda (`getPluginsVersions`, a
+        # mesma lista do `authUser`); o próprio Gerente pela `Config` se a lista
+        # não o trouxer.
+        versoes = {}
+        try:
+            versoes = dict(
+                (p['nome'], p['versao']) for p in (self.sap.qgis.getPluginsVersions() or [])
+            )
+        except Exception:
+            versoes = {}
+        versoes.setdefault(PLUGIN_DO_GERENTE, Config.VERSION)
+        return versoes
+
+    def confirmaPisoDoGerente(self, data):
+        # O piso do `sap_fg` acima do que este Gerente tem o tranca fora do QGIS
+        # (decisão do chefe, 2026-12-05): só grava com confirmação explícita.
+        if data.get('cliente') != CLIENTE_DO_GERENTE:
+            return True
+        aviso = avisoPisoDoGerente(data['nome'], data['versao_minima'], self.versoesInstaladas())
+        if not aviso:
+            return True
+        resposta = QtWidgets.QMessageBox.question(
+            self,
+            'Atenção: você pode se trancar fora',
+            aviso,
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No
+        )
+        return resposta == QtWidgets.QMessageBox.StandardButton.Yes
+
     @QtCore.pyqtSlot(bool)
     def on_okBtn_clicked(self):
         try:
             if not self.validInput():
                 return
             data = self.getData()
+            if not self.confirmaPisoDoGerente(data):
+                return
             if self.isEditMode():
                 message = self.sap.updatePlugins([data])
             else:
