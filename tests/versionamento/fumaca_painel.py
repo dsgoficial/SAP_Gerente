@@ -1794,6 +1794,55 @@ def item9_concluir_merge_com_perda():
 
 
 @cenario
+def item9_concluir_merge_em_andamento():
+    """Concluir merge com perda cuja aplicação segue no serviço (servidor, obra retomável 2): o 409 integracao_em_andamento sai como AVISO (warning) com a frase do servidor, nunca como erro; o ID e o motivo continuam na tela, e o clique seguinte no mesmo botão conclui (200) sem redigitar nada. Reprova o Gerente que mostra o 409 como erro (critical)."""
+    rota = ROTA_MERGE_COM_PERDA.format(77)
+    # A conclusão do cenário anterior fica no falso; esta começa sem ela.
+    ESTADO.mergesConcluidos.pop(77, None)
+    ESTADO.mergePreso.add(77)
+    ESTADO.mergeEmAndamento.add(77)
+    try:
+        w = abrir(ACAO_MERGE_COM_PERDA)
+        w.activityIdLe.setText('77')
+        w.motivoTe.setPlainText(MOTIVO_MERGE)
+        desde = len(ESTADO.chamadas)
+        inicio = len(MENSAGENS)
+        w.okBtn.click()
+        APP.processEvents()
+        QtWidgets.QApplication.restoreOverrideCursor()
+        vistas = MENSAGENS[inicio:]
+        assert [c['status'] for c in chamadas('POST', rota, desde)] == [409], vistas
+        assert not any(m['tipo'] == 'critical' for m in vistas), 'o 409 de andamento saiu como erro: {0}'.format(vistas)
+        avisos = [m['texto'] for m in vistas if m['tipo'] == 'warning']
+        assert avisos and 'clique em Concluir merge com perda de novo' in avisos[-1] \
+            and 'Nada falhou' in avisos[-1] and 'não se grava de novo' in avisos[-1], vistas
+        assert w.activityIdLe.text() == '77' and w.motivoTe.toPlainText() == MOTIVO_MERGE, \
+            (w.activityIdLe.text(), w.motivoTe.toPlainText())
+        assert 77 not in ESTADO.mergesConcluidos, ESTADO.mergesConcluidos
+        aviso = avisos[-1]
+
+        # A tarefa terminou no serviço: o mesmo botão, sem redigitar, conclui.
+        ESTADO.mergeEmAndamento.discard(77)
+        desde = len(ESTADO.chamadas)
+        inicio = len(MENSAGENS)
+        w.okBtn.click()
+        APP.processEvents()
+        QtWidgets.QApplication.restoreOverrideCursor()
+        vistas = MENSAGENS[inicio:]
+        w.close()
+        finais = chamadas('POST', rota, desde)
+        assert [c['status'] for c in finais] == [200], vistas
+        assert finais[0]['corpo'] == {'motivo': MOTIVO_MERGE, 'confirmar_perda': True}, finais[0]['corpo']
+        infos = [m['texto'] for m in vistas if m['tipo'] == 'information']
+        assert infos and 'merge sessao-9 concluído' in infos[-1], vistas
+        assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+        return 'aviso: {0} | depois: {1}'.format(aviso.replace('\n', ' '), infos[-1].replace('\n', ' '))
+    finally:
+        ESTADO.mergePreso.discard(77)
+        ESTADO.mergeEmAndamento.discard(77)
+
+
+@cenario
 def item9_finalizar_com_o_servidor_recusas():
     """Finalizar com o que o servidor recebeu, primeira barreira no Gerente: sem executor e sem motivo (ou curto) não chamam o servidor; fora da base versionada e com o clone em campo sem arquivo devolvido recusam antes da rota; confirmação negada não finaliza; a marca de campo que sobrou com o arquivo já recebido não impede (o servidor a tira e finaliza). Reprova o Gerente sem a ação."""
     vistos = []

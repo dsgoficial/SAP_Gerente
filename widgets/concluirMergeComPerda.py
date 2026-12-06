@@ -4,7 +4,7 @@ from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
     ErroVersionamento, mensagemErroCampo,
     CODIGO_CAMPO_PENDENTE, CODIGO_SEM_MERGE_PENDENTE, CODIGO_ATIVIDADE_FORA_DE_EXECUCAO,
-    CODIGO_INTEGRACAO_LOTE_PELO_PORTAO, ACAO_CONCLUIR_MERGE_COM_PERDA
+    CODIGO_INTEGRACAO_LOTE_PELO_PORTAO, CODIGO_INTEGRACAO_EM_ANDAMENTO, ACAO_CONCLUIR_MERGE_COM_PERDA
 )
 from SAP_Gerente.widgets.cancelarCampo import MOTIVO_MINIMO, MOTIVO_MAXIMO
 
@@ -52,6 +52,9 @@ class ConcluirMergeComPerda(QtWidgets.QDialog):
 
     def showInfo(self, title, message):
         self.messageFactory.createMessage('InfoMessageBox').show(self, title, message)
+
+    def showWarning(self, title, message):
+        self.messageFactory.createMessage('WarningMessageBox').show(self, title, message)
 
     def showQuestion(self, title, message):
         return self.messageFactory.createMessage('QuestionMessageBox').show(self, title, message)
@@ -114,6 +117,17 @@ class ConcluirMergeComPerda(QtWidgets.QDialog):
         return mensagemErroCampo(erro)
 
     @staticmethod
+    def textoDoAndamento(erro):
+        # O 409 `integracao_em_andamento` (servidor, obra retomável 2): a
+        # aplicação do merge passou de 25 s e segue no serviço. Não é erro: o
+        # servidor guardou a tarefa, e o clique seguinte a confere.
+        servidor = getattr(erro, 'mensagem', None) or str(erro)
+        return (
+            '{0}\n\nNada falhou: o ID e o motivo continuam preenchidos. O arquivo de resgate já gravado '
+            'não se grava de novo.'
+        ).format(servidor)
+
+    @staticmethod
     def textoDaConfirmacao(atividadeId):
         return (
             'Concluir o merge da atividade {0} com perda?\n\n'
@@ -163,6 +177,11 @@ class ConcluirMergeComPerda(QtWidgets.QDialog):
             mensagem, dados = self.sap.concludeMergeWithLoss(atividadeId, self.getMotivo())
         except ErroVersionamento as e:
             QtWidgets.QApplication.restoreOverrideCursor()
+            if getattr(e, 'codigo', None) == CODIGO_INTEGRACAO_EM_ANDAMENTO:
+                # Andamento, não recusa: aviso, e a tela fica como está para o
+                # clique seguinte.
+                self.showWarning('Aviso', self.textoDoAndamento(e))
+                return
             self.showError('Aviso', self.mensagemDaRecusa(e))
             return
         except Exception as e:

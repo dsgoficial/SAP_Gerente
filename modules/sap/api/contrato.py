@@ -96,6 +96,11 @@ CODIGO_EDICOES_DEPOIS_DO_MERGE = 'edicoes_depois_do_merge'
 CODIGO_SEM_MERGE_PENDENTE = 'sem_merge_pendente'
 CODIGO_ATIVIDADE_FORA_DE_EXECUCAO = 'atividade_fora_de_execucao'
 CODIGO_INTEGRACAO_LOTE_PELO_PORTAO = 'integracao_lote_pelo_portao'
+# A aplicação do merge que passou de 25 s e segue no serviço (servidor, obra
+# retomável 2, 2026-12-06): não é recusa, é andamento. O servidor guarda a
+# tarefa, e o clique seguinte em "Concluir merge com perda" a confere, sem
+# regravar o resgate.
+CODIGO_INTEGRACAO_EM_ANDAMENTO = 'integracao_em_andamento'
 
 # O que fazer no SAP Gerente, acrescentado à frase do servidor no 409
 # `em_campo` (a frase dele cita as rotas, e o gerente usa as ações do painel).

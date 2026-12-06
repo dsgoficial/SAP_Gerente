@@ -1893,7 +1893,9 @@ class SapHttp:
         # num arquivo de resgate, reaplica a mesma operação (o clone se
         # encerra), finaliza a atividade e audita a perda. Recusas: 409
         # `sem_merge_pendente`, `atividade_fora_de_execucao`,
-        # `integracao_lote_pelo_portao` e `campo_pendente`; 400 corpo ou
+        # `integracao_lote_pelo_portao` e `campo_pendente`; 409
+        # `integracao_em_andamento` (obra retomável 2) quando a aplicação passa
+        # de 25 s e segue no serviço, que o clique seguinte confere; 400 corpo ou
         # atividade fora da base versionada; 404 atividade. Devolve
         # `(mensagem, dados)`, com `dados` `{atividade_id, repositorio_id, repo_id,
         # merge, perda, resgate}`; as recusas sobem como `ErroVersionamento`.
