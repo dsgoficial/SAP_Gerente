@@ -68,6 +68,7 @@ from SAP_Gerente.widgets.atividadesEmCampo import AtividadesEmCampo
 from SAP_Gerente.widgets.devolverCampo import DevolverCampo
 from SAP_Gerente.widgets.cancelarCampo import CancelarCampo
 from SAP_Gerente.widgets.finalizarCampoServidor import FinalizarCampoServidor
+from SAP_Gerente.widgets.concluirMergeComPerda import ConcluirMergeComPerda
 from SAP_Gerente.widgets.mChangeReport import MChangeReport
 from SAP_Gerente.widgets.resetPropertiesUT import ResetPropertiesUT
 from SAP_Gerente.widgets.setRepositoryPluginURL import SetRepositoryPluginURL
@@ -230,6 +231,10 @@ class DockDirector:
                 {
                     "name" : 'Finalizar com o que o servidor recebeu',
                     "widget" : lambda: FinalizarCampoServidor(controller, qgis, sap)
+                },
+                {
+                    "name" : 'Concluir merge com perda',
+                    "widget" : lambda: ConcluirMergeComPerda(controller, qgis, sap)
                 },
             ]:
             dockSapBuilder.addProjectManagementWidget(functionWidget['name'], functionWidget['widget'])
