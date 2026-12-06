@@ -4,6 +4,7 @@ from SAP_Gerente.modules.acompanhamento import camadas as acompanhamentoCamadas
 from qgis import gui, core
 from qgis.utils import plugins, iface
 from configparser import ConfigParser
+import configparser
 from qgis.PyQt.QtWidgets import QMenu
 from qgis.PyQt import QtCore, QtXml
 from qgis.PyQt.QtGui import QAction, QIcon
@@ -235,6 +236,11 @@ class QgisApi(IQgisApi):
         return core.QgsExpressionContextUtils.globalScope().variable('qgis_version').split('-')[0]
 
     def getPluginsVersions(self):
+        # A lista que o login manda ao SAP 3.0, que cobra dela o piso do
+        # `sap_fg` (o próprio SAP_Gerente, decisão do chefe de 2026-12-05).
+        # `read_file`, e não `readfp`: o `readfp` saiu no Python 3.12 (o do
+        # QGIS 4.2.1), e o AttributeError abaixo o engolia em silêncio, plugin
+        # por plugin, mandando a lista VAZIA e o login recusado pelo piso.
         pluginsVersions = []
         for name, plugin in plugins.items():
             try:
@@ -244,14 +250,18 @@ class QgisApi(IQgisApi):
                 )
                 with open(metadata_path) as mf:
                     cp = ConfigParser()
-                    cp.readfp(mf)
+                    cp.read_file(mf)
                     pluginsVersions.append(
                         {
                             'nome' : name,
                             'versao' : cp.get('general', 'version').split('-')[0]
                         }
                     )
-            except AttributeError:
+            # O plugin sem `plugin_dir`, sem metadata.txt legível ou sem
+            # `version` fica de fora da lista, como antes ficava só o primeiro
+            # caso: derrubar o login inteiro por um plugin alheio seria pior, e
+            # o plugin exigido que fica de fora o servidor recusa com a lista.
+            except (AttributeError, OSError, ValueError, configparser.Error):
                 pass
         return pluginsVersions
 

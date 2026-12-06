@@ -359,15 +359,80 @@ def repositorioComPendencia(repo, integracao=None):
 # --- Plugins exigidos no login, por cliente ----------------------------------
 #
 # Os plugins exigidos no login são POR CLIENTE (decisão do chefe, 2026-12-03):
-# o SAP Operador (`sap_fp`) e o Ferramentas de Edição (`ferramentas_edicao`),
-# os nomes de cliente do login (`login/login_schema.js`). Cada linha de
+# o SAP Operador (`sap_fp`), o SAP Gerente (`sap_fg`, este plugin, desde a
+# decisão do chefe de 2026-12-05) e o Ferramentas de Edição
+# (`ferramentas_edicao`), os nomes de cliente do login
+# (`CLIENTES_COM_GATE` em `login/login_schema.js`). Cada linha de
 # `GET /gerencia_producao/plugins` traz `cliente`; a linha sem ele é do
 # `sap_fp`, que era o único cliente travado pela versão até a 3.56.0.
 CLIENTES_PLUGIN = (
     ('SAP Operador', 'sap_fp'),
+    ('SAP Gerente', 'sap_fg'),
     ('Ferramentas de Edição', 'ferramentas_edicao'),
 )
 CLIENTE_PLUGIN_PADRAO = 'sap_fp'
+
+# --- O gerente que se tranca fora (decisão do chefe, 2026-12-05) -------------
+#
+# O SAP 3.0 cobra do SAP Gerente a lista do `sap_fg` e o QGIS mínimo. Gravar
+# aqui um piso acima do que está aberto NESTA máquina recusa o próximo login
+# deste Gerente: o gerente se tranca fora do QGIS. A gravação pede confirmação
+# explícita, e a correção, depois, é pela tela web do SAP, que não depende do
+# QGIS (`TELA_DAS_VERSOES_MINIMAS` em `login/login_ctrl.js`).
+CLIENTE_DO_GERENTE = 'sap_fg'
+PLUGIN_DO_GERENTE = 'SAP_Gerente'
+TELA_WEB_VERSOES_MINIMAS = 'Produção > Versões mínimas (#/producao/versoes_minimas)'
+
+
+def _partesVersao(texto):
+    # Como o `semver.coerce` do servidor: a primeira sequência numérica de até
+    # três partes ('3.22.2-Białowieża' é 3.22.2; '4.2' é 4.2.0).
+    achado = re.search(r'(\d+)(?:\.(\d+))?(?:\.(\d+))?', texto or '')
+    if not achado:
+        return None
+    return tuple(int(parte or 0) for parte in achado.groups())
+
+
+def versaoAbaixoDoPiso(atual, piso):
+    # Como o `versaoAtende` do login: sem piso legível não há o que cobrar, e a
+    # versão ilegível (ou ausente) conta como ABAIXO, que é o lado seguro.
+    minimo = _partesVersao(piso)
+    if minimo is None:
+        return False
+    versao = _partesVersao(atual)
+    return versao is None or versao < minimo
+
+
+def avisoPisoDoGerente(nome, versaoMinima, versoesInstaladas):
+    # O piso de um plugin do `sap_fg` acima da versão dele aberta aqui (ou o
+    # plugin que nem está habilitado aqui). Devolve o texto da confirmação, ou
+    # None quando o piso não tranca este Gerente.
+    instalada = (versoesInstaladas or {}).get(nome)
+    if not versaoAbaixoDoPiso(instalada, versaoMinima):
+        return None
+    aberta = (
+        'a versão aberta nesta máquina é a {0}'.format(instalada) if instalada
+        else 'o plugin não está habilitado nesta máquina'
+    )
+    return (
+        'O piso de {0} {1} na lista do SAP Gerente fica acima do que este SAP Gerente tem ({2}). '
+        'Ao gravar, o próximo login deste SAP Gerente é recusado: você pode se trancar fora do QGIS.\n\n'
+        'A correção, depois, é pelo navegador, na interface web do SAP: {3}.\n\n'
+        'Gravar mesmo assim?'
+    ).format(nome, versaoMinima, aberta, TELA_WEB_VERSOES_MINIMAS)
+
+
+def avisoQgisMinimo(versaoMinima, versaoQgis):
+    # O QGIS mínimo acima do QGIS em uso: o SAP Gerente também é cobrado por ele.
+    if not versaoAbaixoDoPiso(versaoQgis, versaoMinima):
+        return None
+    return (
+        'O QGIS mínimo {0} fica acima do QGIS em uso nesta máquina ({1}). O SAP Gerente também é '
+        'cobrado pelo QGIS mínimo: ao gravar, o próximo login deste SAP Gerente é recusado, e você pode '
+        'se trancar fora do QGIS.\n\n'
+        'A correção, depois, é pelo navegador, na interface web do SAP: {2}.\n\n'
+        'Gravar mesmo assim?'
+    ).format(versaoMinima, versaoQgis or 'desconhecido', TELA_WEB_VERSOES_MINIMAS)
 
 
 def clienteDoPlugin(plugin):
