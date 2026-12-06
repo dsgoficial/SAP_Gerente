@@ -53,6 +53,12 @@ CODIGO_CAMPO_PENDENTE = 'campo_pendente'
 CODIGO_CONFLITO = 'conflito_versionamento'
 CODIGO_CAMPO_DIVERGIU = 'field_diverged'
 CODIGO_CAMPO_ADULTERADO = 'field_tampered'
+# O PREPARO DO CAMPO RETOMADO (decisão do chefe de 2026-12-05, contrato do
+# versionamento, seção 15): o arquivo de campo desta ida já foi entregue, e
+# outro só sai pela retomada (`campo_ja_entregue`); depois da retomada, o
+# arquivo da exportação anterior é recusado na devolução (`campo_substituido`).
+CODIGO_CAMPO_JA_ENTREGUE = 'campo_ja_entregue'
+CODIGO_CAMPO_SUBSTITUIDO = 'campo_substituido'
 # O clone vivo não está em campo e o servidor não tem arquivo devolvido desta
 # ida (`campo.js` do servidor): o campo foi cancelado ("Cancelar campo"), ou a
 # atividade não foi levada a campo. Com um arquivo já devolvido, a recusa de
@@ -115,6 +121,18 @@ def mensagemErroCampo(erro):
     # O texto que o gerente lê para cada recusa do fluxo de campo.
     codigo = getattr(erro, 'codigo', None)
     servidor = getattr(erro, 'mensagem', None) or str(erro)
+    if codigo == CODIGO_CAMPO_SUBSTITUIDO:
+        return (
+            'Este arquivo de campo foi SUBSTITUÍDO (campo_substituido): o preparo do campo desta '
+            'atividade foi retomado e um arquivo novo foi gerado depois dele, e só o arquivo gerado por '
+            'último volta ao servidor. Nada mudou no servidor; devolva o arquivo novo.\n{0}'
+        ).format(servidor)
+    if codigo == CODIGO_CAMPO_JA_ENTREGUE:
+        return (
+            'O arquivo de campo desta atividade já foi entregue (campo_ja_entregue). Se ele não chegou à '
+            'pasta, use "Atividades em campo" e "Retomar preparo": o arquivo entregue antes deixa de valer, '
+            'e o novo nasce com identidade nova.\n{0}'
+        ).format(servidor)
     if codigo == CODIGO_CAMPO_DIVERGIU:
         return (
             'O clone da atividade no servidor recebeu gravações depois que o arquivo de campo '

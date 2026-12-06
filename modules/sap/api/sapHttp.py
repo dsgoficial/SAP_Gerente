@@ -1217,42 +1217,43 @@ class SapHttp:
         return geometria.asWkt()
 
     @staticmethod
-    def _conferirPasta(pasta):
+    def _conferirPasta(pasta, nada='Nada foi iniciado.'):
         # A pasta do arquivo de campo aceita gravação: conferido ANTES do
-        # `iniciar_modo_local`, que muda a atividade no servidor.
+        # `iniciar_modo_local` (e da retomada), que muda o servidor.
         if not (pasta and os.path.isdir(pasta)):
-            raise Exception('Escolha a pasta onde gravar o arquivo de campo. Nada foi iniciado.')
+            raise Exception('Escolha a pasta onde gravar o arquivo de campo. {0}'.format(nada))
         try:
             descritor, teste = tempfile.mkstemp(prefix='.sap_campo_', dir=pasta)
             os.close(descritor)
             os.remove(teste)
         except OSError as e:
-            raise Exception('A pasta do arquivo de campo não aceita gravação ({0}). Nada foi iniciado.'.format(e))
+            raise Exception('A pasta do arquivo de campo não aceita gravação ({0}). {1}'.format(e, nada))
 
-    def prepareFieldFile(self, activityId, folder):
-        # "Preparar campo" (substitui o "Configurar SAP Local"). As conferências
-        # vêm ANTES do `iniciar_modo_local`, que muda o servidor: a pasta, a base
-        # versionada e a moldura. Depois dele: o pacote relido (só então ele tem
-        # o `repo_id` do clone), o download, a `sap_campo` gravada no arquivo e
-        # SÓ ENTÃO o SHA-256, que o SAP Operador confere, gravado ao lado.
-        # Devolve `{arquivo, caminho, sha256}`, ou None quando o servidor recusou
-        # o `iniciar_modo_local` (a recusa já foi mostrada por `checkError`).
-        # Falha depois do `iniciar_modo_local` sai com `modoLocalIniciado`.
-        self._conferirPasta(folder)
+    def _conferirParaCampo(self, activityId, folder, nada):
+        # As conferências que vêm ANTES de mudar o servidor (o
+        # `iniciar_modo_local` do preparo, a retomada): a pasta, a base
+        # versionada e a moldura. Devolve a moldura em 4326 e o pacote.
+        self._conferirPasta(folder, nada)
         activityData = self.getActivityDataById(activityId)
         if not pacoteEhBaseVersionada(activityData):
             raise Exception(
                 'O dado de produção da atividade {0} não é uma base versionada, e o SAP '
-                'Gerente só leva a campo atividade de base versionada. Nada foi '
-                'iniciado.'.format(activityId)
+                'Gerente só leva a campo atividade de base versionada. {1}'.format(activityId, nada)
             )
         atividade = ((activityData or {}).get('dados') or {}).get('atividade') or {}
         try:
             moldura = self._molduraEm4326(atividade.get('geom'))
         except Exception as e:
-            raise Exception('{0} Nada foi iniciado.'.format(e))
-        if self.startLocalMode(activityId) is None:
-            return None
+            raise Exception('{0} {1}'.format(e, nada))
+        return moldura, activityData
+
+    def _baixarEGravarCampo(self, activityId, folder, moldura, marca):
+        # Depois de o servidor pôr a atividade em campo (ou de retomar o
+        # preparo): o pacote relido (só então ele tem o `repo_id` do clone), o
+        # download, a `sap_campo` gravada no arquivo e SÓ ENTÃO o SHA-256, que o
+        # SAP Operador confere, gravado ao lado. Devolve `{arquivo, caminho,
+        # sha256}`. A falha sai com o atributo `marca` verdadeiro, e não deixa
+        # arquivo pela metade na pasta.
         caminho = None
         try:
             activityData = self.getActivityDataById(activityId)
@@ -1289,8 +1290,101 @@ class SapHttp:
                             os.remove(resto)
                     except OSError:
                         pass
-            e.modoLocalIniciado = True
+                # O download terminou, e o servidor o registrou como entregue;
+                # o arquivo saiu da pasta. A entrega se zera aqui (com evento),
+                # para a lista "Atividades em campo" dizer "sem arquivo" e a
+                # retomada não avisar de um arquivo que não existe. Sem
+                # garantia: se falhar, a lista diz "entregue" e a retomada
+                # pergunta com o aviso mais forte.
+                try:
+                    motivo = 'O SAP Gerente baixou o arquivo de campo e não o gravou na pasta: {0}'.format(e)
+                    self.resumeFieldWork(activityId, motivo[:1000])
+                except Exception:
+                    pass
+            setattr(e, marca, True)
             raise
+
+    def prepareFieldFile(self, activityId, folder):
+        # "Preparar campo" (substitui o "Configurar SAP Local"). As conferências
+        # vêm ANTES do `iniciar_modo_local`, que muda o servidor: a pasta, a base
+        # versionada e a moldura. Depois dele, `_baixarEGravarCampo`.
+        # Devolve `{arquivo, caminho, sha256}`, ou None quando o servidor recusou
+        # o `iniciar_modo_local` (a recusa já foi mostrada por `checkError`).
+        # Falha depois do `iniciar_modo_local` sai com `modoLocalIniciado`: a
+        # atividade ficou em campo sem arquivo, e o caminho é retomar o preparo
+        # ("Atividades em campo").
+        moldura, _ = self._conferirParaCampo(activityId, folder, 'Nada foi iniciado.')
+        if self.startLocalMode(activityId) is None:
+            return None
+        return self._baixarEGravarCampo(activityId, folder, moldura, 'modoLocalIniciado')
+
+    def resumeFieldFile(self, activityId, folder, motivo=None):
+        # "Retomar preparo" (decisão do chefe de 2026-12-05, contrato do
+        # versionamento, seção 15): a atividade está em campo sem o arquivo na
+        # pasta (o QGIS caiu no "Preparar campo"). As conferências do preparo
+        # vêm ANTES da retomada, que muda o servidor, e mais uma: o arquivo do
+        # clone não pode já estar na pasta, porque o arquivo que existe é
+        # levado a campo, e a retomada o invalidaria. Depois da retomada, o
+        # download é uma exportação nova (identidade nova), e o arquivo da
+        # anterior passa a ser recusado na devolução (`campo_substituido`).
+        # Devolve `{arquivo, caminho, sha256, retomada}`; a falha depois da
+        # retomada sai com `preparoRetomado` (a atividade segue em campo sem
+        # arquivo, e se retoma de novo). As recusas da retomada sobem como
+        # `ErroVersionamento`.
+        nada = 'Nada foi retomado.'
+        moldura, activityData = self._conferirParaCampo(activityId, folder, nada)
+        repoId = (versionamentoDoPacote(activityData) or {}).get('repo_id')
+        if repoId:
+            existente = os.path.join(folder, nomeArquivoCampo(None, repoId))
+            if os.path.exists(existente):
+                raise Exception(
+                    'Já existe o arquivo {0} na pasta escolhida: pode ser o arquivo de campo desta atividade, '
+                    'e retomar o preparo o invalidaria. Se ele está inteiro (com o {0}.sha256), leve-o a campo '
+                    'e não retome; se não, mova-o para outra pasta e retome. {1}'.format(
+                        os.path.basename(existente), nada)
+                )
+        retomada = self.resumeFieldWork(activityId, motivo)
+        preparado = self._baixarEGravarCampo(activityId, folder, moldura, 'preparoRetomado')
+        preparado['retomada'] = retomada
+        return preparado
+
+    def listFieldActivities(self):
+        # `GET /api/versionamento/campo/atividades` (gerente, decisão do chefe
+        # de 2026-12-05): as atividades em campo, as sem arquivo entregue nesta
+        # ida primeiro (`sem_arquivo`). A recusa sobe como `ErroVersionamento`.
+        response = self._requestSemCaixa('get', '{0}/versionamento/campo/atividades'.format(self.getServer()))
+        try:
+            if not response.ok:
+                raise self._erroDaResposta(response)
+            corpo = response.json()
+        finally:
+            response.close()
+        dados = corpo.get('dados') if isinstance(corpo, dict) else None
+        return dados if isinstance(dados, list) else []
+
+    def resumeFieldWork(self, activityId, motivo=None):
+        # `POST .../campo/retomar` (gerente, `{motivo}` opcional, de 3 a 1000
+        # caracteres no Joi): zera a entrega do arquivo de campo, com evento, e
+        # libera o download seguinte. As recusas (404 sem clone vivo, 409
+        # `campo_ja_devolvido` e `nao_em_campo`) sobem como
+        # `ErroVersionamento`. Devolve `dados`: `{atividade_id,
+        # repositorio_id, repo_id, em_campo_desde, entregue_em_anterior,
+        # identidade_anterior}`.
+        corpo = {'motivo': motivo} if motivo else {}
+        response = self._requestSemCaixa(
+            'post',
+            '{0}/retomar'.format(self._campoUrl(activityId)),
+            corpo=json.dumps(corpo),
+            headers={'content-type': 'application/json'}
+        )
+        try:
+            if not response.ok:
+                raise self._erroDaResposta(response)
+            resposta = response.json()
+        finally:
+            response.close()
+        dados = resposta.get('dados') if isinstance(resposta, dict) else None
+        return dados if isinstance(dados, dict) else {}
 
     def returnFieldFile(self, path, resolveConflict=None):
         # "Devolver campo" (substitui o "Finalizar SAP Local"): tudo vem do

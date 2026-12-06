@@ -142,6 +142,47 @@ def _arquivoCampo():
 ARQUIVO_CAMPO = _arquivoCampo()
 
 
+# A IDENTIDADE DE CADA EXPORTAÇÃO (decisão do chefe de 2026-12-05, contrato do
+# versionamento, seção 15): o serviço grava na cópia a tabela `dsg_field_trip`
+# (`field_file.rs`), e o download leva `X-Dsg-Field-Trip`. O falso faz o mesmo
+# sobre o `ARQUIVO_CAMPO`, e lê a identidade do arquivo devolvido.
+def arquivoDaIda(ida, instante):
+    import sqlite3
+    import tempfile
+    caminho = os.path.join(tempfile.mkdtemp(prefix='falso_ida_'), 'ida.gpkg')
+    with open(caminho, 'wb') as f:
+        f.write(ARQUIVO_CAMPO)
+    conexao = sqlite3.connect(caminho, isolation_level=None)
+    try:
+        conexao.executescript('''
+            CREATE TABLE dsg_field_trip (k INTEGER PRIMARY KEY CHECK (k = 1), trip TEXT NOT NULL, at TEXT NOT NULL);
+        ''')
+        conexao.execute('INSERT INTO dsg_field_trip VALUES (1, ?, ?)', (ida, instante))
+    finally:
+        conexao.close()
+    with open(caminho, 'rb') as f:
+        return f.read()
+
+
+def idaDoCorpo(bruto):
+    # A identidade da exportação gravada no arquivo, ou None (sem a tabela,
+    # ou corpo que não é SQLite).
+    import sqlite3
+    import tempfile
+    caminho = os.path.join(tempfile.mkdtemp(prefix='falso_ida_lida_'), 'recebido.gpkg')
+    with open(caminho, 'wb') as f:
+        f.write(bruto or b'')
+    try:
+        conexao = sqlite3.connect(caminho)
+        try:
+            linha = conexao.execute('SELECT trip FROM dsg_field_trip WHERE k = 1').fetchone()
+        finally:
+            conexao.close()
+    except sqlite3.Error:
+        return None
+    return linha[0] if linha else None
+
+
 # --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) ----
 # A forma das rotas do servidor 3.56.0 (`server/src/versionamento/conflitos.js`
 # do `controle_acervo`, `conflitos.resumo`, `presenca`, `decisoes`, `exportar`;
@@ -379,6 +420,15 @@ class Estado:
         # Geração do clone de cada atividade no serviço (`status`), relida do
         # último arquivo de campo aceito, como o serviço a conta.
         self.geracaoClone = {}
+        # O PREPARO DO CAMPO RETOMADO (decisão do chefe de 2026-12-05): a
+        # entrega do arquivo de campo de cada atividade (`campo_entregue_em`,
+        # gravada no download), a identidade da última exportação, as
+        # retomadas com o motivo, e a recusa forçada da retomada (o código).
+        self.campoEntregue = {}
+        self.seqIda = 0
+        self.idaAtual = {}
+        self.retomadas = {}
+        self.retomarRecusa = None
         # Camadas de acompanhamento (provedor `sapacompanhamento`, 2.5.0).
         self.acompanhamento = servidor_falso_acompanhamento.EstadoAcompanhamento()
         # Acompanhar Versionamento com pendência: o bloco com sessão de
@@ -543,16 +593,86 @@ def rotas(estado):
         atividade = int(m.group(1))
         if atividade not in estado.emCampo:
             return recusa(409, 'A atividade não está em campo.', 'nao_em_campo')
-        return 200, ARQUIVO_CAMPO, {
+        # Entregue nesta ida, outro download só pela retomada (`campo.baixar`).
+        if atividade in estado.campoEntregue:
+            return recusa(409, 'O arquivo de campo da atividade {0} já foi entregue em {1}, e baixar de novo '
+                               'faria outra cópia da mesma ida. Retome o preparo do campo. Nada foi '
+                               'baixado.'.format(atividade, estado.campoEntregue[atividade]['at']),
+                          'campo_ja_entregue')
+        estado.seqIda += 1
+        ida = 'ida-{0}'.format(estado.seqIda)
+        instante = '2026-12-05T13:3{0}:00.000Z'.format(min(estado.seqIda, 9))
+        estado.idaAtual[atividade] = {'id': ida, 'at': instante}
+        estado.campoEntregue[atividade] = {'at': instante, 'ida': ida}
+        return 200, arquivoDaIda(ida, instante), {
             'Content-Type': 'application/geopackage+sqlite3',
             'Content-Disposition': 'attachment; filename="atividade-{0}.gpkg"'.format(atividade),
             'X-Dsg-Head': '5',
+            'X-Dsg-Field-Trip': ida,
         }
+
+    def listarCampo(m, corpo):
+        # `campo.listarEmCampo`: as atividades em campo, as sem arquivo
+        # entregue primeiro.
+        linhas = []
+        for atividade in sorted(a for a in estado.emCampo if isinstance(a, int)):
+            entregue = estado.campoEntregue.get(atividade)
+            linhas.append({
+                'atividade_id': atividade, 'repositorio_id': 31, 'repo_id': 'atividade-{0}'.format(atividade),
+                'em_campo_desde': '2026-12-05T13:30:00.000Z', 'em_campo_por': '00000000-0000-4000-8000-0000000000aa',
+                'em_campo_por_nome': 'Cap Gerente', 'campo_entregue_em': entregue['at'] if entregue else None,
+                'sem_arquivo': entregue is None, 'unidade_trabalho_id': 801,
+                'unidade_trabalho': 'UT da folha', 'tipo_situacao_atividade_id': 2,
+            })
+        linhas.sort(key=lambda linha: not linha['sem_arquivo'])
+        return 200, envelope(linhas, 'Atividades em campo retornadas')
+
+    def retomarCampo(m, corpo):
+        # `campo.retomar` do servidor: gerente, `{motivo}` opcional (de 3 a
+        # 1000 caracteres, o Joi), 404 sem clone vivo, 409
+        # `campo_ja_devolvido` com o arquivo já devolvido, 409 `nao_em_campo`
+        # fora de campo; zera a entrega e responde o registro.
+        atividade = int(m.group(1))
+        corpo = corpo if corpo is not None else {}
+        motivo = corpo.get('motivo') if isinstance(corpo, dict) else None
+        if not isinstance(corpo, dict) or set(corpo) - {'motivo'} or (
+                'motivo' in corpo and not (isinstance(motivo, str) and 3 <= len(motivo.strip()) <= 1000)):
+            return recusa(400, '"motivo", quando vem, tem de 3 a 1000 caracteres.')
+        if atividade not in estado.iniciadas:
+            return recusa(404, 'Esta atividade não tem clone vivo no versionamento. Nada foi retomado.')
+        if estado.retomarRecusa:
+            return recusa(409, 'Recusa forçada da retomada ({0}). Nada foi retomado.'.format(estado.retomarRecusa),
+                          estado.retomarRecusa)
+        if atividade in estado.campoRecebido:
+            return recusa(409, 'O arquivo de campo da atividade {0} já voltou ao servidor, e o arquivo devolvido '
+                               'vale: o preparo do campo não se retoma. Finalize a atividade. Nada foi '
+                               'retomado.'.format(atividade), 'campo_ja_devolvido')
+        if atividade not in estado.emCampo:
+            return recusa(409, 'A atividade {0} não está em campo: o campo foi cancelado. Nada foi '
+                               'retomado.'.format(atividade), 'nao_em_campo')
+        anterior = estado.campoEntregue.pop(atividade, None)
+        estado.retomadas.setdefault(atividade, []).append(motivo.strip() if motivo else None)
+        return 200, envelope({'atividade_id': atividade, 'repositorio_id': 31,
+                              'repo_id': 'atividade-{0}'.format(atividade),
+                              'em_campo_desde': '2026-12-05T13:30:00.000Z',
+                              'entregue_em_anterior': anterior['at'] if anterior else None,
+                              'identidade_anterior': anterior['ida'] if anterior else None},
+                             'Preparo do campo da atividade retomado')
 
     def subirCampo(m, corpo):
         atividade = int(m.group(1))
         if not (isinstance(corpo, dict) and corpo.get('binario')):
             return recusa(400, 'O corpo deve ser o arquivo de campo.')
+        # O arquivo de uma exportação anterior à última (o preparo foi
+        # retomado): 409 `campo_substituido`, também depois de o novo voltar.
+        idaAtual = estado.idaAtual.get(atividade)
+        declarada = idaDoCorpo(estado.ultimoBinario) if idaAtual else None
+        if idaAtual and declarada and declarada != idaAtual['id'] and (
+                atividade in estado.emCampo or atividade in estado.campoRecebido):
+            return recusa(409, 'O arquivo de campo da atividade {0} foi substituído: o preparo do campo foi '
+                               'retomado e um arquivo novo foi gerado depois deste, e só o arquivo novo volta ao '
+                               'servidor. Este não entra, e nada foi alterado; devolva o arquivo gerado por '
+                               'último.'.format(atividade), 'campo_substituido')
         if atividade not in estado.emCampo:
             # A DEVOLUÇÃO EM ABERTO (`campo.cloneParaDevolver`, contrato seção
             # 15): fora de campo com um arquivo já devolvido desta ida, o
@@ -963,6 +1083,8 @@ def rotas(estado):
             {'atividade_id': 902, 'unidade_trabalho_id': 802, 'etapa_id': 702,
              'geometria': 'uniao', 'unidades_de_origem': 3},
             'Atividade de integração do bloco criada'))),
+        (G, r'/api/versionamento/campo/atividades', listarCampo),
+        (P, r'/api/versionamento/atividade/(\d+)/campo/retomar', retomarCampo),
         (G, r'/api/versionamento/atividade/(\d+)/campo', baixarCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo', subirCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo/cancelar', cancelarCampo),
