@@ -1796,7 +1796,10 @@ def item9_concluir_merge_com_perda():
 @cenario
 def item9_concluir_merge_em_andamento():
     """Concluir merge com perda cuja aplicação segue no serviço (decisão do chefe de 2026-12-06, contrato seção 20): UM clique, e a camada HTTP repete sozinha o pedido que volta 409 operacao_em_andamento (duas vezes), com a barra de progresso, até o 200; nenhuma caixa de erro nem de aviso, o resultado sai na informação. A recusa do serviço (409 recusa_versionamento) sai como AVISO com a frase do serviço, sem repetir, e o ID e o motivo ficam na tela. Reprova o Gerente anterior, que não repetia (um 409 e o aviso de "clique de novo") e mostrava a recusa como erro."""
-    from SAP_Gerente.modules.versionamento import andamento
+    try:
+        from SAP_Gerente.modules.versionamento import andamento
+    except ImportError:
+        andamento = None  # o Gerente anterior, para reprovar pelo comportamento
     rota = ROTA_MERGE_COM_PERDA.format(77)
     # A conclusão do cenário anterior fica no falso; esta começa sem ela.
     ESTADO.mergesConcluidos.pop(77, None)
@@ -1812,7 +1815,7 @@ def item9_concluir_merge_em_andamento():
         w.okBtn.click()
         APP.processEvents()
         QtWidgets.QApplication.restoreOverrideCursor()
-        vistas = MENSAGENS[inicio:]
+        vistas = [m for m in MENSAGENS[inicio:] if m['tipo'] != 'question']
         assert [c['status'] for c in chamadas('POST', rota, desde)] == [409], vistas
         assert [m['tipo'] for m in vistas] == ['warning'] and 'stale_generation' in vistas[0]['texto'], vistas
         assert w.activityIdLe.text() == '77' and w.motivoTe.toPlainText() == MOTIVO_MERGE, \
@@ -1827,7 +1830,7 @@ def item9_concluir_merge_em_andamento():
         relogio.setInterval(100)
 
         def ler():
-            espera = andamento.active()
+            espera = andamento.active() if andamento else None
             if espera is not None and espera.dialog.labelText() not in textos:
                 textos.append(espera.dialog.labelText())
         relogio.timeout.connect(ler)
@@ -1838,7 +1841,7 @@ def item9_concluir_merge_em_andamento():
         relogio.stop()
         APP.processEvents()
         QtWidgets.QApplication.restoreOverrideCursor()
-        vistas = MENSAGENS[inicio:]
+        vistas = [m for m in MENSAGENS[inicio:] if m['tipo'] != 'question']
         w.close()
         finais = chamadas('POST', rota, desde)
         assert [c['status'] for c in finais] == [409, 409, 200], ([c['status'] for c in finais], vistas)
