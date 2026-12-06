@@ -64,6 +64,7 @@ from SAP_Gerente.widgets.reshapeUT import ReshapeUT
 from SAP_Gerente.widgets.cutUT import CutUT
 from SAP_Gerente.widgets.mergeUT import MergeUT
 from SAP_Gerente.widgets.prepararCampo import PrepararCampo
+from SAP_Gerente.widgets.atividadesEmCampo import AtividadesEmCampo
 from SAP_Gerente.widgets.devolverCampo import DevolverCampo
 from SAP_Gerente.widgets.cancelarCampo import CancelarCampo
 from SAP_Gerente.widgets.mChangeReport import MChangeReport
@@ -212,6 +213,10 @@ class DockDirector:
                 {
                     "name" : 'Preparar campo',
                     "widget" : lambda: PrepararCampo(controller, qgis, sap)
+                },
+                {
+                    "name" : 'Atividades em campo',
+                    "widget" : lambda: AtividadesEmCampo(controller, qgis, sap)
                 },
                 {
                     "name" : 'Devolver campo',

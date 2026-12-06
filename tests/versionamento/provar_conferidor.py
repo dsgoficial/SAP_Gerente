@@ -34,6 +34,27 @@ def acharRe(chamadas, metodo, padrao):
     raise SystemExit('o registro não tem {0} {1}: rode a fumaça atual'.format(metodo, padrao))
 
 
+def _degradacoesRetomar(chamadas):
+    # O preparo do campo retomado (decisão do chefe de 2026-12-05): a lista e
+    # a retomada passam pelo roteador e pelo Joi reais (`retomarCampo`).
+    import copy as _copia
+    retomar = acharRe(chamadas, 'POST', r'/api/versionamento/atividade/\d+/campo/retomar')
+    lista = acharRe(chamadas, 'GET', r'/api/versionamento/campo/atividades')
+
+    def com(base, **mudancas):
+        c = _copia.deepcopy(base)
+        c.update(mudancas)
+        return c
+
+    return [
+        ('retomada com motivo curto', com(retomar, corpo={'motivo': 'ab'})),
+        ('retomada com chave a mais', com(retomar, corpo={'motivo': 'o QGIS caiu', 'arquivo': 'x.gpkg'})),
+        ('retomada por PUT', com(retomar, metodo='PUT')),
+        ('retomada com atividade texto', com(retomar, caminho='/api/versionamento/atividade/abc/campo/retomar')),
+        ('lista do campo por POST', com(lista, metodo='POST')),
+    ]
+
+
 def degradacoes(chamadas):
     lote = acharRe(chamadas, 'POST', r'/api/versionamento/lote/\d+')
     descarte = achar(chamadas, 'POST', '/api/versionamento/repositorio/')
@@ -71,7 +92,7 @@ def degradacoes(chamadas):
         c.update(mudancas)
         return c
 
-    return [
+    return _degradacoesRetomar(chamadas) + [
         ('chave do corpo trocada (Joi estrito)', com(lote, corpo={'dado_producao': lote['corpo']['dado_producao_id']})),
         ('chave a mais no corpo', com(lote, corpo=dict(lote['corpo'], actor='x'))),
         ('motivo vazio no descarte', com(descarte, corpo={'motivo': ''})),

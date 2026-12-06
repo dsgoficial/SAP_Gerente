@@ -481,6 +481,10 @@ def _zerarCampo():
         ESTADO.sessaoResolvida = False
         ESTADO.pendentesServidor = None
         ESTADO.geracaoClone.clear()
+        ESTADO.campoEntregue.clear()
+        ESTADO.idaAtual.clear()
+        ESTADO.retomadas.clear()
+        ESTADO.retomarRecusa = None
 
 
 def _sapcampo():
@@ -652,7 +656,7 @@ def item7_preparar_nao_grava_segredo():
 
 @cenario
 def item7_preparar_falha_depois_de_iniciar_avisa_e_limpa():
-    """Falha ao gravar a sap_campo DEPOIS do iniciar_modo_local: diz o que fazer ("Cancelar campo" e então reiniciar, porque reiniciar em campo é 409 em_campo desde 2026-12-05) e não deixa arquivo pela metade na pasta. Reprova o Gerente que mandava só reiniciar."""
+    """Falha ao gravar a sap_campo DEPOIS do iniciar_modo_local: diz o que fazer ("Atividades em campo" e "Retomar preparo", decisão do chefe de 2026-12-05, sem cancelar o campo nem reiniciar), zera a entrega no servidor (retomada com o erro no motivo, porque o arquivo baixado saiu da pasta) e não deixa arquivo pela metade na pasta. Reprova o Gerente que mandava cancelar o campo e reiniciar."""
     sapcampo = _sapcampo()
     _zerarCampo()
     pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
@@ -662,10 +666,156 @@ def item7_preparar_falha_depois_de_iniciar_avisa_e_limpa():
     assert chamadas('PUT', '/api/gerencia_producao/iniciar_modo_local', desde), 'o cenário não chegou ao iniciar'
     erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
     assert erros and 'o disco encheu (falso)' in erros[-1] and 'já foi iniciado no servidor' in erros[-1] \
-        and '"Cancelar campo"' in erros[-1] and 'reinicie a atividade' in erros[-1], vistas
-    assert 'o que descarta o clone' not in erros[-1], 'ainda manda reiniciar a atividade em campo: {0}'.format(erros[-1])
+        and '"Atividades em campo"' in erros[-1] and '"Retomar preparo"' in erros[-1], vistas
+    assert '"Cancelar campo"' not in erros[-1] and 'reinicie a atividade' not in erros[-1], \
+        'ainda manda cancelar o campo e reiniciar: {0}'.format(erros[-1])
     assert not os.listdir(pasta), 'sobrou arquivo pela metade: {0}'.format(os.listdir(pasta))
+    lista = chamadas(desde=desde)
+    baixar = _indice(lista, 'GET', '/api/versionamento/atividade/77/campo')
+    retomar = _indice(lista, 'POST', '/api/versionamento/atividade/77/campo/retomar')
+    assert baixar is not None and retomar is not None and retomar > baixar, \
+        'a entrega do arquivo que saiu da pasta não foi zerada: {0}'.format([(c['metodo'], c['caminho']) for c in lista])
+    assert 'o disco encheu (falso)' in (lista[retomar]['corpo'] or {}).get('motivo', ''), lista[retomar]['corpo']
+    assert 77 not in ESTADO.campoEntregue, 'o servidor ficou com o arquivo como entregue'
     return erros[-1].replace('\n', ' | ')
+
+
+def _atividadesEmCampo():
+    w = abrir('Atividades em campo')
+    APP.processEvents()
+    return w
+
+
+def _linhasDaTabela(w):
+    return [[w.tabelaTw.item(i, j).text() for j in range(w.tabelaTw.columnCount())]
+            for i in range(w.tabelaTw.rowCount())]
+
+
+def _retomarNoPainel(w, atividade, pasta, motivo=''):
+    for i in range(w.tabelaTw.rowCount()):
+        if w.tabelaTw.item(i, 0).text() == str(atividade):
+            w.tabelaTw.selectRow(i)
+    if pasta is not None:
+        w.pastaCampoFw.setFilePath(pasta)
+    w.motivoLe.setText(motivo)
+    inicio = len(MENSAGENS)
+    with mock.patch.object(qgisCtrl, 'getSettingsVariable', side_effect=_settingsFalso):
+        w.retomarBtn.click()
+    APP.processEvents()
+    QtWidgets.QApplication.restoreOverrideCursor()
+    return MENSAGENS[inicio:]
+
+
+def _idaDoArquivo(caminho):
+    import sqlite3
+    conexao = sqlite3.connect(caminho)
+    try:
+        return conexao.execute('SELECT trip FROM dsg_field_trip WHERE k = 1').fetchone()[0]
+    finally:
+        conexao.close()
+
+
+@cenario
+def item7_atividades_em_campo_avisa_sem_arquivo_e_retoma():
+    """Atividades em campo (decisão do chefe de 2026-12-05): a atividade que o QGIS largou em campo sem arquivo (iniciada, sem download) aparece com SEM ARQUIVO ENTREGUE e o aviso; "Retomar preparo" chama a retomada ANTES do download, com o motivo, grava o arquivo com a sap_campo e o .sha256 na pasta, e a lista volta sem o aviso."""
+    sapcampo = _sapcampo()
+    _zerarCampo()
+    with ESTADO.lock:
+        ESTADO.iniciadas.add(77)
+        ESTADO.emCampo.add(77)
+    w = _atividadesEmCampo()
+    linhas = _linhasDaTabela(w)
+    assert len(linhas) == 1 and linhas[0][0] == '77' and linhas[0][-1] == 'SEM ARQUIVO ENTREGUE', linhas
+    assert 'Brasília' in linhas[0][3] and linhas[0][2] == 'Cap Gerente', linhas
+    assert 'SEM arquivo entregue' in w.avisoLb.text() and '(77)' in w.avisoLb.text(), w.avisoLb.text()
+    pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
+    desde = len(ESTADO.chamadas)
+    vistas = _retomarNoPainel(w, 77, pasta, 'o QGIS caiu no preparo')
+    lista = chamadas(desde=desde)
+    retomar = _indice(lista, 'POST', '/api/versionamento/atividade/77/campo/retomar')
+    baixar = _indice(lista, 'GET', '/api/versionamento/atividade/77/campo')
+    assert retomar is not None and baixar is not None and baixar > retomar, \
+        'a retomada tem de vir antes do download: {0}'.format([(c['metodo'], c['caminho']) for c in lista])
+    assert lista[retomar]['corpo'] == {'motivo': 'o QGIS caiu no preparo'}, lista[retomar]['corpo']
+    assert not chamadas('PUT', '/api/gerencia_producao/iniciar_modo_local', desde), 'reiniciou o modo local'
+    perguntas = [m['texto'] for m in vistas if m['tipo'] == 'question']
+    assert perguntas and 'não registrou arquivo de campo entregue' in perguntas[-1], vistas
+    arquivo = os.path.join(pasta, 'atividade-77.gpkg')
+    assert sorted(os.listdir(pasta)) == ['atividade-77.gpkg', 'atividade-77.gpkg.sha256'], os.listdir(pasta)
+    assert sapcampo.ler(arquivo)['atividade_id'] == 77
+    assert sapcampo.lerSha256(arquivo) == _shaDoArquivo(arquivo)
+    assert any('retomado' in m['texto'] for m in vistas if m['tipo'] == 'information'), vistas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+    assert _linhasDaTabela(w)[0][-1] == 'arquivo entregue' and 'todas com o arquivo' in w.avisoLb.text(), \
+        (_linhasDaTabela(w), w.avisoLb.text())
+    w.close()
+    return 'ida {0}; aviso antes: {1}'.format(_idaDoArquivo(arquivo), linhas[0])
+
+
+@cenario
+def item7_retomar_invalida_a_copia_anterior():
+    """Retomar depois de um arquivo entregue (a cópia anterior existe fora da pasta): a pergunta avisa que o arquivo já foi entregue, o arquivo novo tem identidade nova, a cópia velha devolvida é recusada com campo_substituido e nada é finalizado, e o arquivo novo volta e finaliza."""
+    import shutil
+    arquivo = _prepararCampo(controle=False)
+    velhaPasta = tempfile.mkdtemp(prefix='fumaca_campo_velho_')
+    velha = os.path.join(velhaPasta, 'atividade-77.gpkg')
+    shutil.copy(arquivo, velha)
+    shutil.copy(arquivo + '.sha256', velha + '.sha256')
+    os.remove(arquivo)
+    os.remove(arquivo + '.sha256')
+    w = _atividadesEmCampo()
+    assert _linhasDaTabela(w)[0][-1] == 'arquivo entregue', _linhasDaTabela(w)
+    vistas = _retomarNoPainel(w, 77, os.path.dirname(arquivo))
+    w.close()
+    perguntas = [m['texto'] for m in vistas if m['tipo'] == 'question']
+    assert perguntas and 'JÁ FOI ENTREGUE' in perguntas[-1], vistas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+    assert ESTADO.retomadas.get(77) == [None], 'a retomada sem motivo foi com corpo: {0}'.format(ESTADO.retomadas)
+    idaVelha, idaNova = _idaDoArquivo(velha), _idaDoArquivo(arquivo)
+    assert idaVelha != idaNova, 'o arquivo novo tem a identidade do anterior ({0})'.format(idaNova)
+    _preencherControle(velha)
+    desde = len(ESTADO.chamadas)
+    vistasVelha = _devolverCampo(velha)
+    erros = [m['texto'] for m in vistasVelha if m['tipo'] == 'critical']
+    assert erros and 'SUBSTITUÍDO' in erros[-1] and 'campo_substituido' in erros[-1], vistasVelha
+    assert not chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde), 'finalizou com a cópia velha'
+    _preencherControle(arquivo)
+    vistasNova = _devolverCampo(arquivo)
+    assert any('finalizada' in m['texto'] for m in vistasNova if m['tipo'] == 'information'), vistasNova
+    return 'velha {0} recusada, nova {1} finalizada: {2}'.format(idaVelha, idaNova, erros[-1][:90])
+
+
+@cenario
+def item7_retomar_recusas_nao_baixam():
+    """Retomar recusado: o arquivo do clone já na pasta barra antes de qualquer chamada; campo_ja_devolvido diz para finalizar e nao_em_campo para atualizar, e nenhuma baixa arquivo."""
+    _zerarCampo()
+    with ESTADO.lock:
+        ESTADO.iniciadas.add(77)
+        ESTADO.emCampo.add(77)
+    w = _atividadesEmCampo()
+    cheia = tempfile.mkdtemp(prefix='fumaca_campo_')
+    with open(os.path.join(cheia, 'atividade-77.gpkg'), 'wb') as f:
+        f.write(b'arquivo que ja estava na pasta')
+    desde = len(ESTADO.chamadas)
+    vistas = _retomarNoPainel(w, 77, cheia)
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'Já existe o arquivo atividade-77.gpkg' in erros[-1] and 'Nada foi retomado' in erros[-1], vistas
+    assert not chamadas('POST', '/api/versionamento/atividade/77/campo/retomar', desde), 'retomou com o arquivo na pasta'
+    saidas = [erros[-1][:60]]
+    for codigo, frase in (('campo_ja_devolvido', 'Finalize a atividade'), ('nao_em_campo', 'Atualize a lista')):
+        with ESTADO.lock:
+            ESTADO.retomarRecusa = codigo
+        pasta = tempfile.mkdtemp(prefix='fumaca_campo_')
+        desde = len(ESTADO.chamadas)
+        vistas = _retomarNoPainel(w, 77, pasta)
+        erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+        assert erros and codigo in erros[-1] and frase in erros[-1] and 'Nada foi retomado' in erros[-1], vistas
+        assert chamadas('POST', '/api/versionamento/atividade/77/campo/retomar', desde), 'não chamou a retomada'
+        assert not chamadas('GET', '/api/versionamento/atividade/77/campo', desde), 'baixou depois da recusa'
+        assert not os.listdir(pasta), os.listdir(pasta)
+        saidas.append(codigo)
+    w.close()
+    return ', '.join(saidas)
 
 
 @cenario
