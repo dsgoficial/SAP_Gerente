@@ -46,6 +46,7 @@ def degradacoes(chamadas):
     subir = acharRe(chamadas, 'POST', r'/api/versionamento/atividade/\d+/campo')
     baixar = acharRe(chamadas, 'GET', r'/api/versionamento/atividade/\d+/campo')
     finalizar = acharRe(chamadas, 'PUT', r'/api/gerencia_producao/finalizar_modo_local')
+    finalizarServidor = acharRe(chamadas, 'POST', r'/api/versionamento/atividade/\d+/campo/finalizar_com_servidor')
     resolver = acharRe(chamadas, 'POST', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/resolve')
     # Camadas de acompanhamento (provedor `sapacompanhamento`, 2.5.0).
     catalogo = acharRe(chamadas, 'GET', r'/api/camadas_acompanhamento')
@@ -90,6 +91,26 @@ def degradacoes(chamadas):
         ('campo pela rota de arquivo do serviço', com(baixar, caminho='/api/versionamento/servico/repos/atividade-77/file')),
         ('finalizar modo local sem usuario_uuid', com(finalizar, corpo={
             k: v for k, v in finalizar['corpo'].items() if k != 'usuario_uuid'})),
+        # O `finalizar_modo_local` não tem motivo, e o Joi estrito do servidor o
+        # recusa: prova que a conferência pega a chave que o servidor não aceita.
+        ('finalizar modo local com motivo, que a rota não tem', com(finalizar, corpo=dict(
+            finalizar['corpo'], motivo='arquivo de campo devolvido perdido'))),
+        ('finalizar modo local com o fim antes do início', com(finalizar, corpo=dict(
+            finalizar['corpo'], data_inicio='2026-12-05T15:00:00Z', data_fim='2026-12-05T14:00:00Z'))),
+        # "Finalizar com o que o servidor recebeu" (decisão do chefe de
+        # 2026-12-05), a rota própria: cada eixo do Joi estrito dela, e a rota
+        # que só existe no servidor da obra.
+        ('finalizar com o servidor sem motivo', com(finalizarServidor, corpo={
+            'usuario_uuid': finalizarServidor['corpo']['usuario_uuid']})),
+        ('finalizar com o servidor com motivo só de espaços', com(finalizarServidor, corpo=dict(
+            finalizarServidor['corpo'], motivo='   '))),
+        ('finalizar com o servidor com uuid fora do v4', com(finalizarServidor, corpo=dict(
+            finalizarServidor['corpo'], usuario_uuid='u-1'))),
+        ('finalizar com o servidor com datas, que a rota não tem', com(finalizarServidor, corpo=dict(
+            finalizarServidor['corpo'], data_fim='2026-12-05T15:00:00Z'))),
+        ('finalizar com o servidor por PUT', com(finalizarServidor, metodo='PUT')),
+        ('finalizar com o servidor com atividade texto', com(
+            finalizarServidor, caminho='/api/versionamento/atividade/abc/campo/finalizar_com_servidor')),
         ('decisão de sessão por PUT', com(resolver, metodo='PUT')),
         ('catálogo com filtro fora do Joi', com(catalogo, query='bloco=abc')),
         ('feições com limite acima de 5000', com(feicoes, query='limite=6000')),

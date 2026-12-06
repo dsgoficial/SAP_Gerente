@@ -10,6 +10,7 @@ from SAP_Gerente.modules.sap.api.contrato import (
     PERFIL_GERENTE, MODULO_PRODUCAO,
     naoDisponivel, emAndamento, pacoteEhBaseVersionada,
     CODIGO_CONFLITO, CODIGO_NAO_EM_CAMPO, CODIGO_EM_CAMPO, mensagemEmCampo,
+    ACAO_FINALIZAR_COM_SERVIDOR,
     ErroVersionamento, codigoDaRecusa, versionamentoDoPacote,
     nomeArquivoCampo, pacoteParaCampo, pluginsDoCliente, FORMATOS_EXPORTACAO_CONFLITOS
 )
@@ -1562,7 +1563,8 @@ class SapHttp:
                 'O arquivo de campo {0} tem {1} edição(ões) gravada(s) depois de devolvido ao servidor ({2}). '
                 'O servidor já tem o arquivo devolvido e não aceita outro, então elas não entrariam na '
                 'finalização: nada foi finalizado. Para finalizar com o que o servidor já tem, devolva '
-                'o arquivo como ele foi devolvido.'.format(nome, novas, versoes)
+                'o arquivo como ele foi devolvido, ou use "{3}", que deixa essas edições para '
+                'trás.'.format(nome, novas, versoes, ACAO_FINALIZAR_COM_SERVIDOR)
             )
         if novas < 0:
             raise ErroVersionamento(
@@ -1725,6 +1727,108 @@ class SapHttp:
             response.close()
         dados = corpo.get('dados') if isinstance(corpo, dict) else None
         return dados if isinstance(dados, dict) else {}
+
+    def fieldReturnOnServer(self, activityId):
+        # "Finalizar com o que o servidor recebeu" (decisão do chefe de
+        # 2026-12-05), a PRIMEIRA BARREIRA, antes da confirmação: o servidor
+        # tem de ter recebido um arquivo de campo desta ida. O pacote da
+        # atividade (`GET /gerencia_producao/atividade/:id`) diz se ela é da
+        # base versionada e o `repo_id` do clone vivo; o `status` do clone pelo
+        # repasse traz `field_returned` (`{at, versions, actor}` do arquivo que
+        # voltou desde a última exportação, ou nulo: `status` de `ops.rs` do
+        # serviço), que a confirmação mostra. A AUTORIDADE é a rota
+        # `campo/finalizar_com_servidor`, que confere o mesmo no servidor e
+        # recusa com código; aqui é a mensagem rápida, antes de perguntar.
+        # Devolve `{pacote, repo_id, at, versions, actor}`.
+        activityId = int(activityId)
+        pacote = self.getActivityDataById(activityId)
+        if not pacote:
+            raise ErroVersionamento(
+                'Não foi possível ler a atividade {0} no servidor. Nada foi finalizado.'.format(activityId)
+            )
+        if not pacoteEhBaseVersionada(pacote):
+            raise ErroVersionamento(
+                'O dado de produção da atividade {0} não é uma base versionada, e "{1}" só finaliza '
+                'atividade de base versionada que voltou de campo. Nada foi finalizado.'.format(
+                    activityId, ACAO_FINALIZAR_COM_SERVIDOR)
+            )
+        repoId = (versionamentoDoPacote(pacote) or {}).get('repo_id')
+        if not repoId:
+            raise ErroVersionamento(
+                'A atividade {0} não tem clone vivo no versionamento: ela já foi finalizada, ou não foi '
+                'levada a campo. Nada foi finalizado.'.format(activityId)
+            )
+        response = self._requestSemCaixa(
+            'get', '{0}/versionamento/servico/repos/{1}/status'.format(self.getServer(), repoId)
+        )
+        try:
+            if not response.ok:
+                erro = self._erroDaResposta(response)
+                raise ErroVersionamento(
+                    'Não foi possível ler o clone {0} da atividade {1} no servidor ({2}). Nada foi '
+                    'finalizado.'.format(repoId, activityId, erro.mensagem),
+                    status=erro.status, codigo=erro.codigo, dados=erro.dados
+                )
+            status = response.json()
+        finally:
+            response.close()
+        devolvido = status.get('field_returned') if isinstance(status, dict) else None
+        if not isinstance(devolvido, dict):
+            raise ErroVersionamento(
+                'O servidor não recebeu nenhum arquivo de campo desta ida da atividade {0} (o clone {1} '
+                'não tem devolução registrada): o arquivo ainda está em campo, o campo foi cancelado sem '
+                'arquivo, ou a atividade não foi levada a campo. "{2}" só finaliza com um arquivo que o '
+                'servidor já recebeu: com o arquivo em mãos, use "Devolver campo"; se ele se perdeu sem '
+                'nunca ter sido devolvido, use "Cancelar campo" e reinicie a atividade. Nada foi '
+                'finalizado.'.format(activityId, repoId, ACAO_FINALIZAR_COM_SERVIDOR)
+            )
+        return {
+            'pacote': pacote,
+            'repo_id': repoId,
+            'at': devolvido.get('at'),
+            'versions': devolvido.get('versions'),
+            'actor': devolvido.get('actor'),
+        }
+
+    def finishFieldWithServerCopy(self, activityId, executorUuid, motivo, resolveConflict=None, pacote=None):
+        # "Finalizar com o que o servidor recebeu": `POST
+        # /versionamento/atividade/:id/campo/finalizar_com_servidor` com
+        # `{usuario_uuid, motivo}` (Joi estrito; motivo de 3 a 1000
+        # caracteres), SEM arquivo e sem datas: o servidor exige a atividade
+        # levada a campo e o arquivo já recebido, finaliza pelo mesmo miolo do
+        # `finalizar_modo_local` na hora dele e grava o evento próprio com o
+        # motivo. Recusas: 409 `atividade_finalizada`, `nao_foi_a_campo`,
+        # `campo_pendente`, `campo_nao_devolvido` e `conflito_versionamento`
+        # (`sessao_id`, `repo_id`); 400 corpo ou executor; 404 atividade.
+        # `resolveConflict(erro, pacote)` abre a resolução do conflito e diz se
+        # vale finalizar de novo, como em `returnFieldFile`. Devolve
+        # `(mensagem, dados)`; as recusas sobem como `ErroVersionamento`.
+        corpo = json.dumps({'usuario_uuid': executorUuid, 'motivo': motivo})
+        while True:
+            try:
+                response = self._requestSemCaixa(
+                    'post',
+                    '{0}/finalizar_com_servidor'.format(self._campoUrl(activityId)),
+                    corpo=corpo,
+                    headers={'content-type': 'application/json'}
+                )
+                try:
+                    if not response.ok:
+                        raise self._erroDaResposta(response)
+                    resposta = response.json()
+                finally:
+                    response.close()
+                resposta = resposta if isinstance(resposta, dict) else {}
+                dados = resposta.get('dados') if isinstance(resposta.get('dados'), dict) else {}
+                return resposta.get('message'), dados
+            except ErroVersionamento as erro:
+                if (
+                        erro.codigo == CODIGO_CONFLITO
+                        and resolveConflict
+                        and resolveConflict(erro, pacote)
+                    ):
+                    continue
+                raise
 
     def finishLocalModeVersioned(self, corpo):
         # `PUT /api/gerencia_producao/finalizar_modo_local` do tipo 4: 409

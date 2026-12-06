@@ -362,7 +362,8 @@ def main():
         else 'NÃO (server/src/versionamento ausente): versionamento conferido pelo contrato'))
     # As rotas da onda 2 (contrato 9.2): no roteador do disco ou só no contrato.
     for grupo, metodo, padrao in ([('onda 2',) + r for r in ONDA2] + [('preparo',) + r for r in PREPARO]
-                                  + [('conflitos',) + r for r in CONFLITOS]):
+                                  + [('conflitos',) + r for r in CONFLITOS]
+                                  + [('campo sem arquivo',) + r for r in CAMPO_SEM_ARQUIVO]):
         vistas_ = [c for c in conferidas if c['metodo'] == metodo and re.fullmatch(padrao, c['caminho'])]
         if not vistas_:
             situacao = 'nenhuma chamada na fumaça'
@@ -411,6 +412,20 @@ CONFLITOS = [
     ('GET', r'/api/versionamento/atividade/\d+/sessao/decisoes'),
     ('GET', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/decisions'),
     ('GET', r'/api/versionamento/servico/repos/[^/]+/features/[^/]+/[^/]+/decisions'),
+]
+
+# "Finalizar com o que o servidor recebeu" (decisão do chefe de 2026-12-05): o
+# pacote da atividade, o `status` do clone pelo repasse (`field_returned`, a
+# primeira barreira), a lista de quem executou o campo e a rota própria do
+# servidor, `POST .../campo/finalizar_com_servidor` com `{usuario_uuid, motivo}`.
+# Conferidas no roteador e no Joi reais (o da rota própria é o estrito: chave a
+# mais, motivo vazio e uuid fora do v4 são 400, e `provar_conferidor.py` o
+# prova). Sem a rota no servidor apontado, a chamada sai SEM ROTA e reprova.
+CAMPO_SEM_ARQUIVO = [
+    ('GET', r'/api/gerencia_producao/atividade/\d+'),
+    ('GET', r'/api/versionamento/servico/repos/[^/]+/status'),
+    ('GET', r'/api/acompanhamento/usuarios_sem_perfil'),
+    ('POST', r'/api/versionamento/atividade/\d+/campo/finalizar_com_servidor'),
 ]
 
 

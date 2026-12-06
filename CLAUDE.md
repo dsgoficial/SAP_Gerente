@@ -228,7 +228,21 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   `{motivo}` de 3 a 1000 caracteres) tira a marca de campo sem arquivo quando o arquivo se perdeu,
   depois de uma confirmação que diz que o trabalho de campo não devolvido se perde; reiniciar, pausar
   e soltar pela zona de perigo atividade em campo é 409 `em_campo`, e o `checkError` acrescenta à
-  frase do servidor o caminho pelo painel (`contrato.DICA_EM_CAMPO`). Atividade levada a campo por
+  frase do servidor o caminho pelo painel (`contrato.DICA_EM_CAMPO`). "Finalizar com o que o
+  servidor recebeu" (decisão do chefe de 2026-12-05; `widgets/finalizarCampoServidor.py`,
+  `sapHttp.fieldReturnOnServer` e `finishFieldWithServerCopy`) finaliza SEM arquivo quando o
+  devolvido se perdeu ou foi alterado depois da devolução. Primeira barreira no Gerente, para a
+  mensagem rápida e para a confirmação: lê o pacote (só base versionada, com clone vivo) e o `status`
+  do clone pelo repasse, e recusa sem `field_returned`; confirma dizendo quando o arquivo voltou,
+  quantas versões e que as edições que não chegaram ao servidor se perdem. A AUTORIDADE é a rota do
+  servidor `POST /versionamento/atividade/:id/campo/finalizar_com_servidor` (`{usuario_uuid, motivo}`,
+  Joi estrito, motivo de 3 a 1000 caracteres, obrigatório na tela; contrato do versionamento, seção
+  15), que exige a atividade levada a campo e o arquivo já recebido, recusa com 409
+  `atividade_finalizada`, `nao_foi_a_campo`, `campo_pendente` ou `campo_nao_devolvido` (a tela
+  acrescenta o caminho pelo painel), finaliza pelo mesmo miolo do `finalizar_modo_local` na hora do
+  servidor e grava o evento próprio com o motivo. O 409 de conflito abre a mesma resolução do
+  "Devolver campo". A finalização depois do cancelamento com um arquivo que nada
+  traz além do servidor continua em "Devolver campo". Atividade levada a campo por
   um Gerente anterior à 2.5.0 (pacote em `public.sap_local`) não se devolve por esta versão:
   finalize-a com a 2.4.2 antes de atualizar, ou cancele o campo e reinicie a atividade.
 - **Justificativa da resolução (desde a 2.4.2, cópia do SAP Operador 4.4.1):** o serviço recusa

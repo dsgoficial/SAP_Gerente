@@ -63,6 +63,17 @@ CODIGO_CAMPO_JA_DEVOLVIDO = 'campo_ja_devolvido'
 # 15). Nada foi feito; o gerente devolve o arquivo ou cancela o campo antes.
 CODIGO_EM_CAMPO = 'em_campo'
 
+# A ação que finaliza a atividade com o arquivo de campo que o servidor JÁ
+# recebeu, sem arquivo na mão (decisão do chefe de 2026-12-05): o devolvido se
+# perdeu ou foi alterado depois da devolução. Quem chama é
+# `sapHttp.finishFieldWithServerCopy`; a tela é `widgets/finalizarCampoServidor.py`.
+ACAO_FINALIZAR_COM_SERVIDOR = 'Finalizar com o que o servidor recebeu'
+# As recusas da rota dela (`campo.finalizarComServidor` do servidor, contrato
+# do versionamento, seção 15), além de `campo_pendente` e do conflito.
+CODIGO_ATIVIDADE_FINALIZADA = 'atividade_finalizada'
+CODIGO_NAO_FOI_A_CAMPO = 'nao_foi_a_campo'
+CODIGO_CAMPO_NAO_DEVOLVIDO = 'campo_nao_devolvido'
+
 # O que fazer no SAP Gerente, acrescentado à frase do servidor no 409
 # `em_campo` (a frase dele cita as rotas, e o gerente usa as ações do painel).
 DICA_EM_CAMPO = (
@@ -130,8 +141,9 @@ def mensagemErroCampo(erro):
             'O servidor já recebeu OUTRO arquivo de campo desta atividade, e o primeiro devolvido '
             'vale (campo_ja_devolvido): este arquivo não foi aceito, e nada foi finalizado. Para '
             'finalizar com o que o servidor já tem, use "Devolver campo" com o arquivo que foi '
-            'devolvido; o que só existe neste arquivo não entra.\n{0}'
-        ).format(servidor)
+            'devolvido, ou, se ele se perdeu ou foi alterado, "{1}"; o que só existe neste arquivo '
+            'não entra.\n{0}'
+        ).format(servidor, ACAO_FINALIZAR_COM_SERVIDOR)
     if codigo == CODIGO_EM_CAMPO:
         return mensagemEmCampo(servidor)
     return servidor

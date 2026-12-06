@@ -353,6 +353,13 @@ class Estado:
         # Cancelar campo (decisão do chefe de 2026-12-05, contrato seção 15):
         # as atividades cujo campo foi cancelado, com o motivo.
         self.campoCancelado = {}
+        # A devolução registrada no serviço (`field_returned` do `status`,
+        # `{at, versions, actor}`, `ops.rs`): gravada quando o arquivo de campo
+        # é aceito, e apagada por uma exportação nova (`iniciar_modo_local`).
+        self.devolucao = {}
+        # As atividades finalizadas pelo `finalizar_modo_local`, com o corpo:
+        # a segunda finalização é 400, como no servidor real.
+        self.finalizadas = {}
         # O reinício e a soltura pela zona de perigo de atividade em campo:
         # 409 `em_campo`, com a frase do servidor (`recusaEmCampo`).
         self.reiniciarEmCampo = False
@@ -453,6 +460,48 @@ def pacote(atividadeId, tipo, iniciada=False):
     return envelope(dados, 'Atividade retornada')
 
 
+# Quem executou o campo: o `EXECUTOR` da fumaça (UUID v4), que o gerente acha
+# na lista de usuários sem habilitação (`acompanhamento/usuarios_sem_perfil`).
+# O `finalizar_modo_local` recusa o executor que não existe (400).
+EXECUTOR_CAMPO = '00000000-0000-4000-8000-000000000001'
+USUARIOS_CONHECIDOS = {EXECUTOR_CAMPO}
+# O instante da devolução, no formato do serviço (`log::now_utc`, UTC com
+# microssegundos): 11:10 em Brasília.
+DEVOLVIDO_EM = '2026-12-05T14:10:00.000000Z'
+
+UUID_V4 = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', re.I)
+
+
+def _instanteIso(valor):
+    from datetime import datetime, timezone
+    if not (isinstance(valor, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})', valor)):
+        return None
+    try:
+        instante = datetime.fromisoformat(re.sub(r'(\.\d{6})\d+', r'\1', valor.replace('Z', '+00:00')))
+    except ValueError:
+        return None
+    return instante if instante.tzinfo else instante.replace(tzinfo=timezone.utc)
+
+
+def corpoDaFinalizacaoInvalido(corpo):
+    # O Joi `finalizaAtividadeModoLocal`, na mesma ordem das mensagens.
+    if not isinstance(corpo, dict):
+        return '"value" must be of type object'
+    if not (isinstance(corpo.get('atividade_id'), int) and not isinstance(corpo.get('atividade_id'), bool)):
+        return '"atividade_id" is required'
+    if not (isinstance(corpo.get('usuario_uuid'), str) and UUID_V4.fullmatch(corpo['usuario_uuid'])):
+        return '"usuario_uuid" must be a valid GUID'
+    inicio = _instanteIso(corpo.get('data_inicio'))
+    if inicio is None:
+        return '"data_inicio" must be in ISO 8601 date format'
+    fim = _instanteIso(corpo.get('data_fim'))
+    if fim is None:
+        return '"data_fim" must be in ISO 8601 date format'
+    if fim < inicio:
+        return 'A data de fim deve ser igual ou posterior à data de início'
+    return None
+
+
 def rotas(estado):
     def job(m, corpo):
         jobId = m.group(1)
@@ -483,6 +532,9 @@ def rotas(estado):
     def iniciarModoLocal(m, corpo):
         atividade = (corpo or {}).get('atividade_id')
         estado.iniciadas.add(atividade)
+        # Uma exportação nova é uma nova ida: a devolução anterior deixa de
+        # valer (`exported_after` do serviço).
+        estado.devolucao.pop(atividade, None)
         if atividade == 77:
             estado.emCampo.add(atividade)
         return 200, envelope(None, 'Atividade iniciada em modo local com sucesso')
@@ -535,6 +587,8 @@ def rotas(estado):
             relido['pending_versions'] = estado.pendentesServidor
         if 'generation' in relido:
             estado.geracaoClone[atividade] = relido['generation']
+        estado.devolucao[atividade] = {'at': DEVOLVIDO_EM, 'versions': relido['pending_versions'],
+                                       'actor': 'gerente'}
         return 200, envelope({'repo_id': relido['repo_id'], 'head': 5,
                               'pending_versions': relido['pending_versions']}, 'Arquivo de campo recebido')
 
@@ -557,6 +611,60 @@ def rotas(estado):
         return 200, envelope({'atividade_id': atividade, 'repositorio_id': 31,
                               'repo_id': 'atividade-{0}'.format(atividade),
                               'em_campo_desde': '2026-12-05T13:30:00.000Z'}, 'Campo da atividade cancelado')
+
+    def finalizarComServidor(m, corpo):
+        # `campo.finalizarComServidor` do servidor (decisão do chefe de
+        # 2026-12-05): Joi estrito `{usuario_uuid (UUID v4), motivo (3 a 1000)}`;
+        # 404 sem a atividade; 409 com código para quem não foi a campo, não
+        # devolveu ou já finalizou; a marca de campo que sobrou com o arquivo
+        # já recebido sai; executor inexistente 400; o conflito é o de sempre.
+        atividade = int(m.group(1))
+        motivo = corpo.get('motivo') if isinstance(corpo, dict) else None
+        if not (isinstance(corpo, dict) and set(corpo) == {'usuario_uuid', 'motivo'}):
+            return recusa(400, 'Confira os dados enviados: o corpo é {usuario_uuid, motivo}.')
+        if not (isinstance(corpo['usuario_uuid'], str) and UUID_V4.fullmatch(corpo['usuario_uuid'])):
+            return recusa(400, '"usuario_uuid" must be a valid GUID')
+        if not (isinstance(motivo, str) and 3 <= len(motivo.strip()) <= 1000):
+            return recusa(400, '"motivo" é obrigatório (de 3 a 1000 caracteres).')
+        nada = ' Nada foi finalizado.'
+        if atividade not in (77, 78, 79) and atividade not in estado.iniciadas:
+            return recusa(404, 'Atividade não encontrada.')
+        if atividade in estado.finalizadas:
+            return recusa(409, 'A atividade {0} já está finalizada.{1}'.format(atividade, nada), 'atividade_finalizada')
+        if atividade not in estado.iniciadas:
+            return recusa(409, 'A atividade {0} não tem clone vivo no versionamento: ela não foi levada a campo '
+                               '(iniciar_modo_local da base versionada).{1}'.format(atividade, nada), 'nao_foi_a_campo')
+        devolvido = estado.devolucao.get(atividade)
+        if not devolvido:
+            if atividade in estado.emCampo:
+                return recusa(409, 'A atividade {0} está em campo desde 2026-12-05T13:30:00.000Z e nenhum arquivo de '
+                                   'campo voltou ao servidor: devolva o arquivo, ou cancele o campo se ele se '
+                                   'perdeu.{1}'.format(atividade, nada), 'campo_pendente')
+            if atividade in estado.campoCancelado:
+                return recusa(409, 'A atividade {0} foi a campo, mas nenhum arquivo de campo desta ida voltou ao '
+                                   'servidor (o campo foi cancelado sem arquivo): não há o que o servidor tenha '
+                                   'recebido.{1}'.format(atividade, nada), 'campo_nao_devolvido')
+            return recusa(409, 'A atividade {0} não foi levada a campo: o clone dela nunca foi marcado em '
+                               'campo.{1}'.format(atividade, nada), 'nao_foi_a_campo')
+        if corpo['usuario_uuid'] not in USUARIOS_CONHECIDOS:
+            return recusa(400, 'Usuário da atividade não encontrado. Verifique o UUID')
+        if atividade == 77 and estado.conflitosFinalizar > 0:
+            estado.conflitosFinalizar -= 1
+            return recusa(
+                409,
+                'Há 1 conflito(s) entre o seu trabalho e o que já foi integrado: resolva-os pela '
+                'sessão sessao-1 e chame de novo.',
+                'conflito_versionamento',
+                {'sessao_id': 'sessao-1', 'repo_id': 'bloco-20', 'conflitos': 1}
+            )
+        # A marca de campo que sobrou com o arquivo já recebido sai aqui.
+        estado.emCampo.discard(atividade)
+        estado.finalizadas[atividade] = dict(corpo, motivo=motivo.strip(), sem_arquivo=True)
+        return 200, envelope({
+            'atividade_id': atividade, 'repositorio_id': 31, 'repo_id': 'atividade-{0}'.format(atividade),
+            'campo_devolvido': devolvido,
+            'versionamento': {'repositorio_id': 31, 'ja_integrado': False},
+        }, 'Atividade finalizada com o arquivo de campo que o servidor recebeu')
 
     def recusaEmCampo(acao, nada):
         # A frase de `ciclo_atividade.recusaEmCampo` do servidor.
@@ -595,7 +703,21 @@ def rotas(estado):
                              'Atividades do usuário soltas com sucesso')
 
     def finalizarModoLocal(m, corpo):
-        atividade = (corpo or {}).get('atividade_id')
+        # O Joi de `finalizaAtividadeModoLocal` (`gerencia_producao_schema.js`):
+        # `atividade_id` inteiro, `usuario_uuid` UUID v4, `data_inicio` e
+        # `data_fim` ISO 8601, o fim não antes do início. Depois, como o
+        # `finalizaAtividadeModoLocal` do controlador: o executor tem de
+        # existir (400), a finalizada não se finaliza de novo (400), e só
+        # então o versionamento (409 `campo_pendente`, 409 conflito).
+        erro = corpoDaFinalizacaoInvalido(corpo)
+        if erro:
+            return recusa(400, erro)
+        atividade = corpo['atividade_id']
+        if corpo['usuario_uuid'] not in USUARIOS_CONHECIDOS:
+            return recusa(400, 'Usuário da atividade não encontrado. Verifique o UUID')
+        if atividade in estado.finalizadas:
+            return recusa(400, 'Esta atividade já está finalizada ou foi descartada, e não se finaliza de '
+                               'novo. Para desfazer uma entrega, use "voltar atividade"')
         if atividade in estado.emCampo:
             return recusa(409, 'O arquivo de campo ainda não voltou.', 'campo_pendente')
         if atividade == 77 and estado.conflitosFinalizar > 0:
@@ -607,16 +729,19 @@ def rotas(estado):
                 'conflito_versionamento',
                 {'sessao_id': 'sessao-1', 'repo_id': 'bloco-20', 'conflitos': 1}
             )
+        estado.finalizadas[atividade] = corpo
         return 200, envelope(None, 'Atividade finalizada em modo local com sucesso')
 
     def statusRepo(m, corpo):
-        # `GET status` do clone pelo repasse (gerente): repo_id e geração.
+        # `GET status` do clone pelo repasse (gerente): repo_id, geração e a
+        # devolução do arquivo de campo (`field_returned`, ou nulo).
         achou = re.fullmatch(r'atividade-(\d+)', m.group(1))
         atividade = int(achou.group(1)) if achou else None
         if atividade not in estado.geracaoClone:
             return 404, {'error': 'Repositório sem clone de campo no servidor falso.'}
         return 200, {'repo_id': m.group(1), 'head': 'rev-1', 'generation': estado.geracaoClone[atividade],
-                     'pending_events': 0, 'dirty_identities': 0, 'closed': None}
+                     'pending_events': 0, 'dirty_identities': 0, 'closed': None,
+                     'field_returned': estado.devolucao.get(atividade)}
 
     def itensSessao(m, corpo):
         if estado.sessaoResolvida:
@@ -841,6 +966,7 @@ def rotas(estado):
         (G, r'/api/versionamento/atividade/(\d+)/campo', baixarCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo', subirCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo/cancelar', cancelarCampo),
+        (P, r'/api/versionamento/atividade/(\d+)/campo/finalizar_com_servidor', finalizarComServidor),
         # Conflitos para o Gerente (obra F3 e F4): antes das rotas genéricas
         # da sessão, porque a primeira que casa responde.
         (G, r'/api/versionamento/(bloco|lote)/(\d+)/conflitos', lambda m, c: (200, envelope(
@@ -921,6 +1047,11 @@ def rotas(estado):
         ]))),
         (G, r'/api/gerencia_producao/habilitacao_usuario', lambda m, c: (200, envelope([
             {'id': 1, 'usuario_uuid': 'u-1', 'usuario': 'Sd Operador', 'habilitacao_id': 1},
+        ]))),
+        # A forma de `acompanhamentoCtrl.usuariosSemPerfil` do servidor.
+        (G, r'/api/acompanhamento/usuarios_sem_perfil', lambda m, c: (200, envelope([
+            {'usuario_id': 2, 'usuario_uuid': EXECUTOR_CAMPO, 'usuario': 'Cb Executor de Campo',
+             'situacao': 'Usuário sem habilitação de bloco'},
         ]))),
         # Máquina de estado (servidor desde a 3.38.0): pausar devolve `dados`
         # nulo (o clone passa para a pausada); reiniciar e voltar devolvem o

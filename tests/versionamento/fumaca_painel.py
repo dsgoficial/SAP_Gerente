@@ -473,6 +473,8 @@ def _zerarCampo():
         ESTADO.emCampo.clear()
         ESTADO.campoRecebido.clear()
         ESTADO.campoCancelado.clear()
+        ESTADO.devolucao.clear()
+        ESTADO.finalizadas.clear()
         ESTADO.reiniciarEmCampo = False
         ESTADO.soltarEmCampo = False
         ESTADO.campoRecusa = None
@@ -1455,6 +1457,221 @@ def item9_reiniciar_e_soltar_em_campo_dizem_o_que_fazer():
         ESTADO.reiniciarEmCampo = False
         ESTADO.soltarEmCampo = False
     return erros[-1].replace('\n', ' | ')
+
+
+# "Finalizar com o que o servidor recebeu" (decisão do chefe de 2026-12-05):
+# o arquivo de campo devolvido se perdeu ou foi alterado depois da devolução, e
+# o servidor já tem o que voltou. A ação confere `field_returned` no `status`
+# do clone (primeira barreira, mensagem rápida), confirma dizendo que as
+# edições que não chegaram ao servidor se perdem, e chama a rota do servidor
+# `POST .../campo/finalizar_com_servidor` com `{usuario_uuid, motivo}`, que é a
+# autoridade: confere de novo, recusa com código e grava o evento com o motivo.
+
+ACAO_FINALIZAR_SERVIDOR = 'Finalizar com o que o servidor recebeu'
+ROTA_FINALIZAR = '/api/gerencia_producao/finalizar_modo_local'
+ROTA_FINALIZAR_SERVIDOR = '/api/versionamento/atividade/{0}/campo/finalizar_com_servidor'
+ROTA_STATUS_77 = '/api/versionamento/servico/repos/atividade-77/status'
+MOTIVO_FINALIZAR = 'arquivo devolvido perdido junto com o pendrive'
+
+
+def _finalizarComServidorNoPainel(atividade, executor=EXECUTOR, motivo=MOTIVO_FINALIZAR):
+    w = abrir(ACAO_FINALIZAR_SERVIDOR)
+    w.activityIdLe.setText(str(atividade))
+    if executor is not None:
+        indice = w.executorCb.findData(executor)
+        assert indice >= 0, 'o executor {0} não está na lista: {1}'.format(executor, itens(w.executorCb))
+        w.executorCb.setCurrentIndex(indice)
+    w.motivoTe.setPlainText(motivo)
+    inicio = len(MENSAGENS)
+    w.okBtn.click()
+    APP.processEvents()
+    QtWidgets.QApplication.restoreOverrideCursor()
+    w.close()
+    return MENSAGENS[inicio:]
+
+
+def _soListaDeUsuarios(desde):
+    # Abrir a tela lê a lista de usuários; a recusa no formulário não lê mais nada.
+    feitas = [(c['metodo'], c['caminho']) for c in chamadas(desde=desde)]
+    return feitas and all(c in (('GET', '/api/gerencia_producao/habilitacao_usuario'),
+                                ('GET', '/api/acompanhamento/usuarios_sem_perfil')) for c in feitas)
+
+
+@cenario
+def item9_finalizar_com_o_servidor_arquivo_alterado():
+    """Arquivo devolvido (finalização parada num conflito) e editado depois no QGIS: "Devolver campo" recusa e aponta a ação nova; "Finalizar com o que o servidor recebeu" lê field_returned, confirma dizendo o que se perde (hora em Brasília, versões, executor) e chama POST .../campo/finalizar_com_servidor SEM arquivo, com {usuario_uuid, motivo}, e nunca o finalizar_modo_local. Reprova o Gerente sem a ação."""
+    arquivo = _campoReal()
+    _devolverComConflito(arquivo)
+    versoes = ESTADO.devolucao[77]['versions']
+    _abrirNoQgis(arquivo, editar=True)
+    desde = len(ESTADO.chamadas)
+    vistas = _devolverCampo(arquivo)
+    assert not chamadas('PUT', ROTA_FINALIZAR, desde), 'finalizou com a edição nova perdida'
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'depois de devolvido' in erros[-1] and '"{0}"'.format(ACAO_FINALIZAR_SERVIDOR) in erros[-1], vistas
+    desde = len(ESTADO.chamadas)
+    vistas = _finalizarComServidorNoPainel(77, motivo='  ' + MOTIVO_FINALIZAR + '  ')
+    perguntas = [m['texto'] for m in vistas if m['tipo'] == 'question']
+    assert perguntas and 'SE PERDEM' in perguntas[0] and 'atividade 77' in perguntas[0], vistas
+    assert '05/12/2026 11:10' in perguntas[0] and '{0} versão(ões)'.format(versoes) in perguntas[0] \
+        and 'Cb Executor de Campo' in perguntas[0], perguntas[0]
+    rota = ROTA_FINALIZAR_SERVIDOR.format(77)
+    lista = chamadas(desde=desde)
+    status = _indice(lista, 'GET', ROTA_STATUS_77)
+    finalizar = _indice(lista, 'POST', rota)
+    assert status is not None and finalizar is not None and status < finalizar, \
+        'não conferiu a devolução antes de finalizar: {0}'.format([(c['metodo'], c['caminho']) for c in lista])
+    finais = chamadas('POST', rota, desde)
+    assert [c['status'] for c in finais] == [200], vistas
+    assert finais[0]['corpo'] == {'usuario_uuid': EXECUTOR, 'motivo': MOTIVO_FINALIZAR}, finais[0]['corpo']
+    assert finais[0]['autorizacao'], 'finalizou sem o token'
+    assert not chamadas('PUT', ROTA_FINALIZAR, desde), 'chamou o finalizar_modo_local em vez da rota própria'
+    assert not [c for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde) if c['caminho'] == '/api/versionamento/atividade/77/campo'], 'subiu o arquivo alterado'
+    assert ESTADO.finalizadas.get(77, {}).get('sem_arquivo') is True, ESTADO.finalizadas
+    infos = [m['texto'] for m in vistas if m['tipo'] == 'information']
+    assert infos and 'finalizada' in infos[-1] and '05/12/2026 11:10' in infos[-1] \
+        and '{0} versão(ões)'.format(versoes) in infos[-1], vistas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+    return infos[-1].replace('\n', ' | ')
+
+
+@cenario
+def item9_finalizar_com_o_servidor_arquivo_perdido_e_conflito():
+    """Arquivo devolvido e perdido (apagado da pasta), com conflito na finalização: com a tela de conflito fechada, diz a sessão e que nada foi finalizado; com a resolução aceita, finaliza de novo (409 e 200) pela rota própria, sem arquivo nenhum. Reprova o Gerente sem a ação."""
+    from SAP_Gerente.modules.versionamento import painel
+    arquivo = _campoReal()
+    _devolverComConflito(arquivo)
+    os.remove(arquivo)
+    rota = ROTA_FINALIZAR_SERVIDOR.format(77)
+    ESTADO.conflitosFinalizar = 1
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(painel.ConflictDialog, 'exec',
+                           lambda d: QtWidgets.QDialog.DialogCode.Rejected):
+        vistas = _finalizarComServidorNoPainel(77)
+    assert [c['status'] for c in chamadas('POST', rota, desde)] == [409], vistas
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'sessao-1' in erros[-1] and 'não foi finalizada' in erros[-1] \
+        and '"{0}" de novo'.format(ACAO_FINALIZAR_SERVIDOR) in erros[-1], vistas
+    assert 77 not in ESTADO.finalizadas
+    ESTADO.conflitosFinalizar = 1
+    visto = {}
+
+    def execFalso(dialogo):
+        visto['sessao'] = (dialogo.resolver.repo, dialogo.resolver.session)
+        return QtWidgets.QDialog.DialogCode.Accepted
+
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(painel.ConflictDialog, 'exec', execFalso):
+        vistas = _finalizarComServidorNoPainel(77)
+    assert [c['status'] for c in chamadas('POST', rota, desde)] == [409, 200], vistas
+    assert visto.get('sessao') == ('bloco-20', 'sessao-1'), visto
+    assert not [c for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde) if c['caminho'] == '/api/versionamento/atividade/77/campo'], 'subiu arquivo'
+    assert not chamadas('PUT', ROTA_FINALIZAR, desde), 'chamou o finalizar_modo_local'
+    assert ESTADO.finalizadas.get(77, {}).get('usuario_uuid') == EXECUTOR, ESTADO.finalizadas
+    assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+    return 'tela fechada: {0} | aceita: 409 e 200'.format(erros[-1].split('\n')[-1])
+
+
+@cenario
+def item9_finalizar_com_o_servidor_recusas():
+    """Finalizar com o que o servidor recebeu, primeira barreira no Gerente: sem executor e sem motivo (ou curto) não chamam o servidor; fora da base versionada e com o clone em campo sem arquivo devolvido recusam antes da rota; confirmação negada não finaliza; a marca de campo que sobrou com o arquivo já recebido não impede (o servidor a tira e finaliza). Reprova o Gerente sem a ação."""
+    vistos = []
+    _zerarCampo()
+    desde = len(ESTADO.chamadas)
+    vistas = _finalizarComServidorNoPainel(77, executor=None)
+    assert _soListaDeUsuarios(desde), 'sem executor: chamou o servidor além da lista de usuários'
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'Escolha quem executou o campo' in erros[-1] and 'Nada foi finalizado' in erros[-1], vistas
+    vistos.append('sem executor')
+    for motivo in ('', '   ', 'ab'):
+        desde = len(ESTADO.chamadas)
+        vistas = _finalizarComServidorNoPainel(77, motivo=motivo)
+        assert _soListaDeUsuarios(desde), 'motivo {0!r}: chamou o servidor além da lista de usuários'.format(motivo)
+        erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+        assert erros and 'motivo é obrigatório' in erros[-1] and 'Nada foi finalizado' in erros[-1], (motivo, vistas)
+    vistos.append('sem motivo')
+    desde = len(ESTADO.chamadas)
+    vistas = _finalizarComServidorNoPainel(78)
+    assert not chamadas('POST', ROTA_FINALIZAR_SERVIDOR.format(78), desde), 'finalizou atividade fora da base versionada'
+    assert not chamadas('GET', '/api/versionamento/servico/', desde), 'leu o serviço de atividade fora da base versionada'
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'não é uma base versionada' in erros[-1] and 'Nada foi finalizado' in erros[-1], vistas
+    vistos.append('tipo 2')
+    _prepararCampo()
+    # O clone existe no serviço, em campo, sem arquivo devolvido.
+    ESTADO.geracaoClone[77] = 1
+    rota = ROTA_FINALIZAR_SERVIDOR.format(77)
+    desde = len(ESTADO.chamadas)
+    vistas = _finalizarComServidorNoPainel(77)
+    assert [c['status'] for c in chamadas('GET', ROTA_STATUS_77, desde)] == [200], vistas
+    assert not chamadas('POST', rota, desde), 'chamou a rota sem arquivo devolvido'
+    assert not any(m['tipo'] == 'question' for m in vistas), 'pediu confirmação sem arquivo devolvido'
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert erros and 'não recebeu nenhum arquivo de campo' in erros[-1] and '"Devolver campo"' in erros[-1] \
+        and '"Cancelar campo"' in erros[-1] and 'Nada foi finalizado' in erros[-1], vistas
+    vistos.append(erros[-1])
+    arquivo = _prepararCampo()
+    ESTADO.campoPendenteSempre = True
+    try:
+        _devolverCampo(arquivo)
+        assert 77 in ESTADO.emCampo and ESTADO.devolucao.get(77), 'o cenário não deixou a devolução com a marca de campo'
+        desde = len(ESTADO.chamadas)
+        with mock.patch.object(QtWidgets.QMessageBox, 'question',
+                               staticmethod(lambda *a, **k: QtWidgets.QMessageBox.StandardButton.No)):
+            _finalizarComServidorNoPainel(77)
+        assert chamadas('GET', ROTA_STATUS_77, desde), 'não conferiu a devolução'
+        assert not chamadas('POST', rota, desde), 'finalizou com a confirmação negada'
+        vistos.append('confirmação negada')
+        desde = len(ESTADO.chamadas)
+        vistas = _finalizarComServidorNoPainel(77)
+        assert [c['status'] for c in chamadas('POST', rota, desde)] == [200], vistas
+        assert 77 not in ESTADO.emCampo and ESTADO.finalizadas.get(77, {}).get('sem_arquivo') is True, ESTADO.finalizadas
+        assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+        vistos.append('marca que sobrou: finalizada')
+    finally:
+        ESTADO.campoPendenteSempre = False
+    return ' | '.join(v.replace('\n', ' ') for v in vistos)
+
+
+@cenario
+def item9_finalizar_com_o_servidor_autoridade_e_do_servidor():
+    """Com a primeira barreira do Gerente contornada (a leitura do status dizendo que o arquivo voltou), quem recusa é a rota do servidor, com código: em campo sem arquivo (campo_pendente), campo cancelado sem arquivo (campo_nao_devolvido), não foi a campo (nao_foi_a_campo) e já finalizada (atividade_finalizada). O Gerente mostra a frase do servidor e o caminho pelo painel, e nada é finalizado. Reprova o Gerente sem a ação e o que finalizasse pelo finalizar_modo_local."""
+    falso = {'pacote': servidor_falso.pacote(77, 4, True), 'repo_id': 'atividade-77',
+             'at': servidor_falso.DEVOLVIDO_EM, 'versions': 2, 'actor': 'gerente'}
+    vistos = []
+
+    def tentar(atividade):
+        desde = len(ESTADO.chamadas)
+        with mock.patch.object(sap, 'fieldReturnOnServer', lambda *a, **k: falso):
+            vistas = _finalizarComServidorNoPainel(atividade)
+        assert not chamadas('PUT', ROTA_FINALIZAR, desde), 'chamou o finalizar_modo_local'
+        return [c['status'] for c in chamadas('POST', ROTA_FINALIZAR_SERVIDOR.format(atividade), desde)], vistas
+
+    _prepararCampo()
+    feitas, vistas = tentar(77)
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert feitas == [409] and erros and 'nenhum arquivo de campo voltou' in erros[-1] \
+        and 'Nada foi finalizado' in erros[-1] and '"Cancelar campo"' in erros[-1], (feitas, vistas)
+    vistos.append('campo_pendente')
+    _cancelarNoPainel(77, MOTIVO_CANCELAR)
+    assert ESTADO.campoCancelado.get(77), 'o cenário não cancelou o campo'
+    feitas, vistas = tentar(77)
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert feitas == [409] and erros and 'campo foi cancelado sem arquivo' in erros[-1] \
+        and 'Nada foi finalizado' in erros[-1] and 'reinicie a atividade' in erros[-1], (feitas, vistas)
+    vistos.append('campo_nao_devolvido')
+    feitas, vistas = tentar(79)
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert feitas == [409] and erros and 'não foi levada a campo' in erros[-1] \
+        and 'Confira o ID da atividade' in erros[-1], (feitas, vistas)
+    vistos.append('nao_foi_a_campo')
+    ESTADO.finalizadas[77] = {'usuario_uuid': EXECUTOR}
+    feitas, vistas = tentar(77)
+    erros = [m['texto'] for m in vistas if m['tipo'] == 'critical']
+    assert feitas == [409] and erros and 'já está finalizada' in erros[-1], (feitas, vistas)
+    vistos.append('atividade_finalizada')
+    assert not any(m['tipo'] == 'information' for m in vistas), vistas
+    return ' | '.join(vistos)
 
 
 @cenario

@@ -66,6 +66,7 @@ from SAP_Gerente.widgets.mergeUT import MergeUT
 from SAP_Gerente.widgets.prepararCampo import PrepararCampo
 from SAP_Gerente.widgets.devolverCampo import DevolverCampo
 from SAP_Gerente.widgets.cancelarCampo import CancelarCampo
+from SAP_Gerente.widgets.finalizarCampoServidor import FinalizarCampoServidor
 from SAP_Gerente.widgets.mChangeReport import MChangeReport
 from SAP_Gerente.widgets.resetPropertiesUT import ResetPropertiesUT
 from SAP_Gerente.widgets.setRepositoryPluginURL import SetRepositoryPluginURL
@@ -220,6 +221,10 @@ class DockDirector:
                 {
                     "name" : 'Cancelar campo',
                     "widget" : lambda: CancelarCampo(controller, qgis, sap)
+                },
+                {
+                    "name" : 'Finalizar com o que o servidor recebeu',
+                    "widget" : lambda: FinalizarCampoServidor(controller, qgis, sap)
                 },
             ]:
             dockSapBuilder.addProjectManagementWidget(functionWidget['name'], functionWidget['widget'])
