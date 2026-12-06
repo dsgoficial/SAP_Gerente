@@ -112,10 +112,10 @@ A fonte da verdade é o router e os schemas Joi do servidor SAP 3.0 (repositóri
   projeto QGIS de acompanhamento, importação e sincronização de usuários, varreduras de produto e lote.
   O campo da base versionada atravessou (seção seguinte).
 - **Sem FME desde a 2.3.0** (decisão do chefe, 2026-10-14: o FME e o gerenciador saíram do SAP 3.0).
-  Saíram as telas de servidor e de perfil de rotina, o módulo e as rotas. A cópia entre lotes manda
-  `copiar_fme: false` fixo, sem caixa na tela, porque o servidor 3.36.0 ainda exige a chave no Joi;
-  ela sai quando o servidor deixar de exigi-la (fase 4). Prova: cenário
-  `fme_fora_do_painel_e_da_copia_do_lote` da fumaça.
+  Saíram as telas de servidor e de perfil de rotina, o módulo e as rotas. A cópia entre lotes não
+  manda `copiar_fme` (até 2026-12-05 mandava `false` fixo, que o servidor aceitava por uma versão; o
+  servidor de agora recusa a chave). Prova: cenário `fme_fora_do_painel_e_da_copia_do_lote` da fumaça
+  e o `conferir_chamadas.py` contra os Joi do servidor.
 - **Toda produção é base versionada desde a 2.4.0** (decisão do chefe, 2026-10-15: os tipos 1 'Não
   controlado', 2 'PostGIS com controle de permissão' e 3 'PostGIS' de `dominio.tipo_dado_producao`
   deixam de existir, e o domínio será aposentado). Saíram "Redefinir Permissões", "Revogar Permissões"
@@ -125,8 +125,8 @@ A fonte da verdade é o router e os schemas Joi do servidor SAP 3.0 (repositóri
   conexões PostgreSQL do "Importar Camadas", o `modules/databases`, o `CopySetupToLocalMode` órfão e o
   `SapActivity` sem uso. "Bases versionadas", "Gerar Unidades de Trabalho" (simples e
   avançado) e "Importar Camadas" listam só a base versionada (`contrato.basesVersionadas`, porque o
-  servidor 3.37.0 ainda devolve as linhas antigas), e o cadastro manda `tipo_dado_producao_id: 4`
-  fixo, porque o servidor ainda exige a chave no Joi. "Preparar campo" exige a pasta do campo e
+  servidor 3.37.0 ainda devolve as linhas antigas), e o cadastro não manda o tipo: o servidor grava o
+  4 e recusa a chave `tipo_dado_producao_id` desde 2026-12-05 (até ali o Gerente a mandava fixa). "Preparar campo" exige a pasta do campo e
   recusa, antes de iniciar o modo local, atividade que não seja de base versionada. Desde a 2.5.0,
   reiniciar e voltar mostram o descarte do clone do versionamento (`dados.versionamento {ok,
   descartados, falhas, providencia}`, `ciclo_atividade.descartarDasAtividades` do servidor 3.38.0); a

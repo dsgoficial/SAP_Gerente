@@ -39,8 +39,10 @@ def emAndamento(item, chave='status_execucao_id'):
 # `configuracao_producao` guarda o `repo_id` da BASE, sem servidor, porta nem
 # credencial (contrato do versionamento, seção 4). Os tipos 1 a 3 (não
 # controlado e PostGIS) saíram do SAP Gerente na 2.4.0: o plugin não cria, não
-# edita, não lista nem opera dado deles, e manda o 4 fixo no cadastro, porque o
-# servidor ainda exige a chave `tipo_dado_producao_id` no Joi.
+# edita, não lista nem opera dado deles. O cadastro não manda o tipo: o servidor
+# grava o 4 e, desde 2026-12-05, recusa a chave `tipo_dado_producao_id` (o
+# Gerente a mandava fixa, e ela ficava aceita por uma versão). A constante serve
+# para ler a lista `GET /producao/dado_producao`, que continua trazendo o tipo.
 TIPO_DADO_BASE_VERSIONADA = 4
 
 # Pacote de campo da base versionada (contrato, seções 9.1, 9.2 e 9.4): no modo
@@ -190,8 +192,9 @@ def pacoteParaCampo(pacote, arquivo):
     # (contrato em `modules/versionamento/sapcampo.py`), SEM segredo: o arquivo
     # viaja. `user` e `password` saem por garantia (o `getActivityDataById`
     # deixou de pô-los no pacote na 2.5.0). Sem banco local desde a 2.5.0,
-    # não há `local_db`. O FME saiu do SAP 3.0 (2026-10-14), mas o servidor
-    # ainda manda a chave `fme` até a fase 4, e os insumos não vão a campo.
+    # não há `local_db`. O FME saiu do SAP 3.0 (2026-10-14), e o servidor deixou
+    # de mandar a chave `fme` em 2026-12-05; ela sai daqui também se vier de um
+    # servidor anterior. Os insumos não vão a campo.
     # A seção `versionamento` leva o nome do arquivo baixado e NÃO leva o
     # SHA-256, que mede o arquivo com esta tabela dentro e mora ao lado dele.
     copia = json.loads(json.dumps(pacote))

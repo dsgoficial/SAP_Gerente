@@ -82,10 +82,9 @@ class CopySetupLot(InputDialogV2):
             "copiar_finalizacao": self.completionRequirementCkb.isChecked(),
             "copiar_tema": self.themeCkb.isChecked(),
             "copiar_colunas_ocultas": self.hiddenColumnsCkb.isChecked(),
-            # O FME saiu do SAP 3.0 (2026-10-14). O servidor 3.36.0 ainda exige a
-            # chave na copia entre lotes; ela sai na fase 4, quando o servidor
-            # deixar de exigi-la.
-            "copiar_fme": False,
+            # Sem `copiar_fme`: o FME saiu do SAP 3.0 (2026-10-14), e o servidor
+            # recusa a chave desde 2026-12-05 (era aceita e ignorada por uma
+            # versao).
             "copiar_configuracao_qgis": self.qgisCb.isChecked(),
             "copiar_monitoramento": self.monitoringCb.isChecked(),
         }

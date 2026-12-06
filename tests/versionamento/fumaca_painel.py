@@ -265,7 +265,8 @@ def item2_bases_versionadas_so_repo():
     posts = chamadas('POST', '/api/producao/dado_producao', desde)
     assert posts, 'não gravou o dado de produção'
     corpo = posts[-1]['corpo']
-    assert corpo == {'dado_producao': [{'configuracao_producao': 'base-edgv-1', 'tipo_dado_producao_id': 4}]}, corpo
+    # Sem o tipo desde 2026-12-05: o servidor grava o 4 e recusa a chave.
+    assert corpo == {'dado_producao': [{'configuracao_producao': 'base-edgv-1'}]}, corpo
     assert not chamadas('GET', '/api/producao/tipo_dado_producao', desde), 'leu o domínio de tipos'
     return 'corpo {0}'.format(corpo)
 
@@ -1747,7 +1748,7 @@ def item10_criar_integracao_do_bloco():
 
 @cenario
 def bases_versionadas_so_lista_base_versionada():
-    """A ação "Bases versionadas" (era "Configurações de Conexão" até a 2.4.0, decisão do chefe de 2026-10-15) lista SÓ a base versionada (as linhas dos tipos 1 a 3 que o servidor 3.37.0 devolve ficam de fora) e a edição grava o repo_id com o tipo 4."""
+    """A ação "Bases versionadas" (era "Configurações de Conexão" até a 2.4.0, decisão do chefe de 2026-10-15) lista SÓ a base versionada (as linhas dos tipos 1 a 3 que o servidor 3.37.0 devolve ficam de fora) e a edição grava o repo_id sem a chave do tipo, que o servidor recusa desde 2026-12-05 (ele grava o 4)."""
     assert 'Configurações de Conexão' not in dock.widgets, 'o painel ainda tem a ação com o nome antigo'
     w = abrir('Bases versionadas')
     assert w.windowTitle() == 'Bases versionadas', 'título da lista: {0!r}'.format(w.windowTitle())
@@ -1766,7 +1767,7 @@ def bases_versionadas_so_lista_base_versionada():
     APP.processEvents()
     puts = chamadas('PUT', '/api/producao/dado_producao', desde)
     assert puts and puts[-1]['corpo'] == {'dado_producao': [
-        {'configuracao_producao': 'base-edgv-1', 'tipo_dado_producao_id': 4, 'id': 4}]}, puts
+        {'configuracao_producao': 'base-edgv-1', 'id': 4}]}, puts
     assert not textos('critical', inicio), textos('critical', inicio)
     w.close()
     return 'ação e título "{0}"; linhas {1}; editado: {2}'.format(w.windowTitle(), pares, puts[-1]['corpo'])
@@ -1774,7 +1775,7 @@ def bases_versionadas_so_lista_base_versionada():
 
 @cenario
 def fme_fora_do_painel_e_da_copia_do_lote():
-    """O FME saiu do SAP 3.0 (2026-10-14): nenhuma ação de FME no painel, e a cópia entre lotes manda `copiar_fme: false` fixo, sem caixa na tela (o servidor 3.36.0 ainda exige a chave)."""
+    """O FME saiu do SAP 3.0 (2026-10-14): nenhuma ação de FME no painel, nenhuma caixa de FME na cópia entre lotes, e o corpo da cópia sem `copiar_fme`, que o servidor recusa desde 2026-12-05 (até ali o Gerente mandava `false` fixo)."""
     acoesFme = [n for n in dock.widgets if 'fme' in n.lower()]
     assert acoesFme == [], 'ações de FME no painel: {0}'.format(acoesFme)
     w = abrir('Copiar Configurações do Lote')
@@ -1790,10 +1791,10 @@ def fme_fora_do_painel_e_da_copia_do_lote():
     posts = chamadas('POST', '/api/producao/configuracao/lote/copiar', desde)
     assert len(posts) == 1, posts
     corpo = posts[0]['corpo']
-    assert corpo.get('copiar_fme') is False, corpo
+    assert 'copiar_fme' not in corpo, corpo
     assert (corpo['lote_id_origem'], corpo['lote_id_destino']) == (11, 10), corpo
     w.close()
-    return 'painel sem FME; copiar_fme={0}'.format(corpo['copiar_fme'])
+    return 'painel sem FME; corpo da cópia sem copiar_fme ({0} chaves)'.format(len(corpo))
 
 
 @cenario
@@ -3157,8 +3158,8 @@ def tipos_1_a_3_fora_do_painel_e_das_rotas():
         if c['metodo'] in ('POST', 'PUT') and c['caminho'] == '/api/producao/dado_producao'
         for item in ((c['corpo'] or {}).get('dado_producao') or [])
     ]
-    assert gravados and all(i.get('tipo_dado_producao_id') == 4 for i in gravados), \
-        'dado de produção gravado com outro tipo: {0}'.format(gravados)
+    assert gravados and all('tipo_dado_producao_id' not in i for i in gravados), \
+        'dado de produção gravado com a chave do tipo: {0}'.format(gravados)
     referencias = []
     for pasta, _, arquivos in os.walk(PLUGIN):
         relativa = os.path.relpath(pasta, PLUGIN).replace(os.sep, '/')
