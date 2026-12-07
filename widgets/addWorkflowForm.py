@@ -21,7 +21,7 @@ class AddWorkflowForm(InputDialog):
     def getFileData(self):
         filePath = self.pathFileLe.text()
         data = ''
-        with open(filePath, 'r') as f:
+        with open(filePath, 'r', encoding='utf-8') as f:
             data = f.read()
         return data
 

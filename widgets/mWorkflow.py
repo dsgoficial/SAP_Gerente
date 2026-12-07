@@ -69,23 +69,31 @@ class MWorkflow(MDialog):
         filePath = QtWidgets.QFileDialog.getOpenFileName(self, 
                                                    'Carregar Arquivo',
                                                    '',
-                                                  '*.json')
+                                                  'Workflow DSGTools (*.workflow *.json);;Todos os arquivos (*)')
         if not filePath[0]:
             return
-        with open(filePath[0], 'r') as f:
-            data = f.read()
+        try:
+            with open(filePath[0], 'r', encoding='utf-8') as f:
+                data = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            self.showError('Erro', 'Não foi possível ler o arquivo: {}'.format(e))
+            return
         self.tableWidget.setItem(index.row(), 2, self.createNotEditableItem(data) )
         self.saveTable()
 
     def handleDownloadBtn(self, index):
         filePath = QtWidgets.QFileDialog.getSaveFileName(self, 
                                                    'Salvar Arquivo',
-                                                   "workflow",
-                                                  '*.json')
+                                                   "workflow.workflow",
+                                                  'Workflow DSGTools (*.workflow);;JSON (*.json)')
         if not filePath[0]:
             return
-        with open(filePath[0], 'w') as f:
-            f.write( self.tableWidget.model().index( index.row(), 2 ).data() )
+        try:
+            with open(filePath[0], 'w', encoding='utf-8') as f:
+                f.write( self.tableWidget.model().index( index.row(), 2 ).data() )
+        except OSError as e:
+            self.showError('Erro', 'Não foi possível salvar o arquivo: {}'.format(e))
+            return
         self.showInfo('Aviso', "Modelo salvo com sucesso!")
 
     def addRow(self, primaryKey, name, description, workflow):
