@@ -79,7 +79,7 @@ def _corpoIntegracaoLote(corpo, query):
     return None
 
 
-MODELOS_BANCO_EDICAO = ('edgv_topo_20', 'edgv_orto_30')
+MODELOS_BANCO_EDICAO = ('edgv_topo_20', 'edgv_topo_20_orto')
 
 
 def _corpoBancoEdicao(corpo, query):

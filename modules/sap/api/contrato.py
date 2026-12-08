@@ -563,8 +563,8 @@ def pluginsDoCliente(plugins, cliente):
 # Os códigos EPSG foram lidos do `proj.db` do QGIS 4.2.1 (03 DEZ 2026): não há
 # fórmula única, porque 23N e 24N (6210, 6211) e 26S (5396) fogem da série.
 MODELOS_BANCO_EDICAO = (
-    ('EDGV Topo 2.0', 'edgv_topo_20'),
-    ('EDGV Orto 3.0', 'edgv_orto_30'),
+    ('Carta Topográfica (EDGV Topo 2.0)', 'edgv_topo_20'),
+    ('Carta Ortoimagem (EDGV Topo 2.0, com o corte do produto)', 'edgv_topo_20_orto'),
 )
 SIRGAS_UTM = {
     ('N', 11): 31965, ('N', 12): 31966, ('N', 13): 31967, ('N', 14): 31968,

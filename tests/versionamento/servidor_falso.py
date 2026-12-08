@@ -73,18 +73,18 @@ PERDA = {
     'descartadas_por_filtro': {'cobter_massa_dagua_a': 3},
     'erros': 1,
     'amostra': [{'classe': 'infra_obstaculo_vertical_p', 'tipo': 'sem_mapeamento',
-                 'mensagem': 'classe sem par no Orto 3.0'}],
+                 'mensagem': 'classe sem par no mapa de corte'}],
 }
 
 # As origens de importação registradas (`GET /versionamento/origens_importacao`,
 # a forma de `be.listar`): a 7 e a 8 prontas, a 9 com perda ainda não aceita e
 # a 6 removida (o diálogo não a mostra).
 ORIGENS_IMPORTACAO = [
-    {'id': 9, 'nome': 'edicao_lote_10_orto', 'srid': 31982, 'modelo': 'edgv_orto_30', 'lote_id': 10,
+    {'id': 9, 'nome': 'edicao_lote_10_orto', 'srid': 31982, 'modelo': 'edgv_topo_20_orto', 'lote_id': 10,
      'mi': None, 'estado': 'com_perda', 'job_id': JOB_ORIGEM_9, 'criado_em': '2026-12-03T23:00:00Z',
      'data_fim': '2026-12-03T23:20:00Z', 'erro': None, 'com_perda': True, 'dado_producao_extracao_id': 4,
      'bases': None},
-    {'id': 8, 'nome': 'origem_sem_base', 'srid': 31983, 'modelo': 'edgv_orto_30', 'lote_id': 10,
+    {'id': 8, 'nome': 'origem_sem_base', 'srid': 31983, 'modelo': 'edgv_topo_20_orto', 'lote_id': 10,
      'mi': ['2966-1-NO'], 'estado': 'pronta', 'job_id': None, 'criado_em': '2026-12-03T22:30:00Z',
      'data_fim': '2026-12-03T22:40:00Z', 'erro': None, 'com_perda': False, 'dado_producao_extracao_id': 4,
      'bases': None},

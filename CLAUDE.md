@@ -301,7 +301,7 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   Brasília (`contrato.horaBrasilia`, UTC-3 fixo). Prova: cenários `f3_*` e
   `f4_presenca_no_bloco_como_camada_de_memoria`.
 - **Preparo da base de edição (2.5.0, decisão do chefe, 2026-12-03), no grupo das bases versionadas:**
-  "Criar Banco de Edição" (lote, MI do lote ou todos, modelo EDGV Topo 2.0 ou Orto 3.0, SRID SIRGAS
+  "Criar Banco de Edição" (lote, MI do lote ou todos, modelo Carta Topográfica ou Carta Ortoimagem, as duas em EDGV Topo 2.0, SRID SIRGAS
   2000 UTM sugerido pelo fuso do INOM e só na faixa que o servidor aceita, EPSG:31965 a 31985, com
   escolha obrigatória quando as folhas caem em mais de um fuso; base de extração "Automática" ou uma
   das bases versionadas, que vai em `dado_producao_id_extracao` e é obrigatória quando as UTs do lote
