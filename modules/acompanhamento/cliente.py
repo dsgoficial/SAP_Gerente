@@ -4,7 +4,7 @@
 As cinco perguntas são as de `server/src/camadas_acompanhamento/` do
 `controle_acervo` (o roteador e o schema Joi de lá são a fonte da verdade):
 
-    GET /api/camadas_acompanhamento[?em_andamento_projeto&em_andamento_lote&bloco]
+    GET /api/camadas_acompanhamento[?em_andamento_projeto&em_andamento_lote&lote]
     GET /api/camadas_acompanhamento/:nome
     GET /api/camadas_acompanhamento/:nome/feicoes?bbox=&apos=&limite=  ou  ?ids=
     GET /api/camadas_acompanhamento/:nome/delta?cursor=
@@ -151,14 +151,16 @@ def caminhoDa(nome, sufixo=''):
     return '/' + requests.utils.quote(str(nome), safe='') + sufixo
 
 
-def catalogo(servidor, emAndamentoProjeto=False, emAndamentoLote=False, blocoId=None):
+def catalogo(servidor, emAndamentoProjeto=False, emAndamentoLote=False, loteId=None):
+    # O terceiro filtro é o lote desde a 2.6.0 (`?lote=`, SAP 3.57.0; era
+    # `?bloco=`, e o bloco saiu do SAP 3.0).
     parametros = {}
     if emAndamentoProjeto:
         parametros['em_andamento_projeto'] = 'true'
     if emAndamentoLote:
         parametros['em_andamento_lote'] = 'true'
-    if blocoId:
-        parametros['bloco'] = str(int(blocoId))
+    if loteId:
+        parametros['lote'] = str(int(loteId))
     return pedir(servidor, '', parametros)
 
 

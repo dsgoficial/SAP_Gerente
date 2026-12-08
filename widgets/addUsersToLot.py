@@ -1,17 +1,25 @@
-import os, sys
+# -*- coding: utf-8 -*-
+# Habilita VÁRIAS pessoas num lote de uma vez (2.6.0; era o "Adicionar
+# Múltiplos" do bloco, `addUserBlockLot.py`). Grava por
+# `POST /gerencia_producao/habilitacao_lote {habilitacao_lote: [{usuario_uuid,
+# lote_id}, ...]}`; a pessoa já habilitada no lote faz o servidor recusar a
+# lista inteira (a dupla pessoa e lote é única), por isso ela sai da escolha.
+import os
 from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
 
-class AddUserBlockLot(InputDialogV2):
 
-    def __init__(self, blocks, controller, sap, parent):
-        super(AddUserBlockLot, self).__init__(
+class AddUsersToLot(InputDialogV2):
+
+    def __init__(self, lots, controller, sap, parent):
+        super(AddUsersToLot, self).__init__(
             controller=controller,
             parent=parent
         )
         self.sap = sap
-        self.blocks = blocks
-        self.loadBlocks(self.blocks)
+        self.lots = lots
+        self.enabled = self.sap.getUserLots() or []
+        self.loadLots(self.lots)
         self.loadUsers()
 
     def getUiPath(self):
@@ -19,18 +27,26 @@ class AddUserBlockLot(InputDialogV2):
             os.path.abspath(os.path.dirname(__file__)),
             '..',
             'uis',
-            'addUserBlockLot.ui'
+            'addUsersToLot.ui'
         )
 
-    def loadBlocks(self, data):
-        self.blocksCb.clear()
-        self.blocksCb.addItem('...', None)
+    def loadLots(self, data):
+        self.lotsCb.clear()
+        self.lotsCb.addItem('...', None)
         for d in data:
-            self.blocksCb.addItem(d['nome'], d['id'])
+            self.lotsCb.addItem(d['nome'], d['id'])
+
+    @QtCore.pyqtSlot(int)
+    def on_lotsCb_currentIndexChanged(self, idx):
+        self.loadUsers()
 
     def loadUsers(self):
         self.clearAllCheckBox()
+        lotId = self.lotsCb.itemData(self.lotsCb.currentIndex())
+        jaHabilitados = {d['usuario_uuid'] for d in self.enabled if d['lote_id'] == lotId}
         for d in reversed(self.sap.getActiveUsers()):
+            if d['uuid'] in jaHabilitados:
+                continue
             self.buildCheckBox(
                 d['rotulo'],
                 d['uuid']
@@ -38,6 +54,7 @@ class AddUserBlockLot(InputDialogV2):
 
     def clearAllCheckBox(self):
         for checkbox in self.getAllCheckBox():
+            self.verticalLayout.removeWidget(checkbox)
             checkbox.deleteLater()
 
     def getAllCheckBox(self):
@@ -60,34 +77,34 @@ class AddUserBlockLot(InputDialogV2):
     @QtCore.pyqtSlot(bool)
     def on_saveBtn_clicked(self):
         if not self.validInput():
-            self.showError('Aviso', 'Preencha todos os campos!')
+            self.showError('Aviso', 'Escolha o lote e ao menos uma pessoa!')
             return
         data = self.getData()
-        message = self.sap.createUserBlockProduction(
+        message = self.sap.createUserLotProduction(
             data
         )
         self.accept()
         message and self.showInfo('Aviso', message)
 
     def validInput(self):
-        return self.blocksCb.itemData(self.blocksCb.currentIndex()) and self.getUserIds()
+        return self.lotsCb.itemData(self.lotsCb.currentIndex()) and self.getUserIds()
 
     def getData(self):
-        blockId = self.blocksCb.itemData(
-            self.blocksCb.currentIndex()
+        lotId = self.lotsCb.itemData(
+            self.lotsCb.currentIndex()
         )
         return [
             {
                 'usuario_uuid': userId,
-                'bloco_id' : blockId
+                'lote_id' : lotId
             }
             for userId in self.getUserIds()
         ]
 
     def getUserIds(self):
-        stepsIds = []
+        userIds = []
         for checkbox in self.getAllCheckBox():
             if not checkbox.isChecked():
                continue
-            stepsIds.append(checkbox.objectName())
-        return stepsIds
+            userIds.append(checkbox.objectName())
+        return userIds

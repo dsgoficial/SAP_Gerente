@@ -10,7 +10,7 @@ banco, e passam a vir das rotas `/api/camadas_acompanhamento` (`cliente.py`).
 
 ENDEREÇO. A forma `key='valor'` do `QgsDataSourceUri`, com o esquema
 `acompanhamento` e a tabela = o NOME DA CAMADA (`lote_<L>_subfase_<S>`,
-`lote_<L>_linha_<P>`, `bloco`), a geometria `geom`, a chave `id`, o SRID 4674,
+`lote_<L>_linha_<P>`, `lote`), a geometria `geom`, a chave `id`, o SRID 4674,
 o filtro da camada em `sql` e o servidor do SAP no parâmetro `servidor`:
 
     key='id' srid=4674 table="acompanhamento"."lote_10_subfase_31" (geom) servidor='<servidor>/api'
@@ -907,7 +907,7 @@ class ProvedorAcompanhamento(QgsVectorDataProvider):
 
     def setSubsetString(self, subset, updateFeatureCount=True):
         """Filtro da camada: expressão do QGIS sobre os campos dela (o painel
-        filtra o bloco por `"id" = N` e a subfase por `"bloco" = '...'`),
+        filtra a camada única `lote` por `"id" = N` e por `lote_status`),
         avaliada sobre o cache. Recusado, mantendo o filtro atual, quando não
         se lê ou cita campo que a camada não tem."""
         texto = str(subset or '').strip()

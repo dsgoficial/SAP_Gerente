@@ -28,13 +28,9 @@ class GeneratesWorkUnit(InputDialogV2):
         self.deplaceLe.setValue(500)
         #self.onlySelectedCkb.setChecked('')
         self.setWindowTitle('Gerar Unidades de Trabalho Avançado')
-        self.loadCombo(
-            self.blocksCb, 
-            [ 
-                {'value': d['nome'], 'id': d['id']}
-                for d in self.sap.getBlocks()
-            ]
-        )
+        # SEM O COMBO DE BLOCO (2.6.0, o bloco saiu do SAP 3.0): a UT pendura no
+        # lote, que se escolhe em "Carregar Unidades de Trabalho" e vai no nível
+        # de cima do POST (`lote_id`); a camada gerada não leva lote nem bloco.
         self.loadCombo(
             self.databasesCb, 
             [ 
@@ -70,7 +66,6 @@ class GeneratesWorkUnit(InputDialogV2):
             'deplace' : self.deplaceLe.value(),
             'onlySelected' : self.onlySelectedCkb.isChecked(),
             'epsg': crsid,
-            'bloco_id': self.blocksCb.itemData(self.blocksCb.currentIndex()),
             'dado_producao_id': self.databasesCb.itemData(self.databasesCb.currentIndex())
         }
 
@@ -85,9 +80,7 @@ class GeneratesWorkUnit(InputDialogV2):
                 inputData['deplace'],
                 inputData['onlySelected'],
                 inputData['epsg'],
-                inputData['bloco_id'],
                 inputData['dado_producao_id']
-                
             )
             self.showInfo('Aviso', 'Unidades de trabalho geradas com sucesso!')
         except Exception as e:

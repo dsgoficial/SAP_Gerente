@@ -66,12 +66,12 @@ class StatusOperadores(QtWidgets.QDialog):
                 d.get('nome_usuario', 'N/A'),
                 d.get('status_usuario', 'N/A'),
                 d.get('nome_subfase', 'N/A'),
-                d.get('nome_lote', 'N/A'),
-                d.get('nome_bloco', 'N/A')
+                d.get('nome_lote', 'N/A')
             )
         self.tableWidget.resizeColumnsToContents()
 
-    def addRow(self, postoGrad, operador, status, subfase, lote, bloco):
+    def addRow(self, postoGrad, operador, status, subfase, lote):
+        # A coluna Bloco saiu (2.6.0, o bloco saiu do SAP 3.0): o lote já é a 4.
         idx = self.tableWidget.rowCount()
         self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItem(postoGrad))
@@ -88,7 +88,6 @@ class StatusOperadores(QtWidgets.QDialog):
 
         self.tableWidget.setItem(idx, 3, self.createNotEditableItem(subfase))
         self.tableWidget.setItem(idx, 4, self.createNotEditableItem(lote))
-        self.tableWidget.setItem(idx, 5, self.createNotEditableItem(bloco))
 
     def createNotEditableItem(self, value):
         item = QtWidgets.QTableWidgetItem('' if value is None else str(value))

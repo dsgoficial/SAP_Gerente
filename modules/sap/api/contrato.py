@@ -7,7 +7,7 @@
 import json
 import re
 
-# dominio.tipo_status_execucao do SAP 3.0 (lote, projeto, bloco). "Encerrado" é
+# dominio.tipo_status_execucao do SAP 3.0 (lote, projeto). "Encerrado" é
 # 3 e 4; pausado (5) NÃO é encerrado. O "Previsto / Em Execução" (code 1 de
 # dominio.status) do SAP 2.3.5 corresponde a tudo o que não está encerrado.
 STATUS_NAO_INICIADO = 1
@@ -391,7 +391,7 @@ def descarteFalhou(resposta):
 
 
 def jobIdDaResposta(resposta):
-    # `POST /api/versionamento/lote|bloco` responde 202 com o `job_id` (seção 5
+    # `POST /api/versionamento/lote/:id` responde 202 com o `job_id` (seção 5
     # do contrato). O envelope do SAP põe a carga em `dados`.
     if not resposta:
         return None
@@ -562,9 +562,14 @@ def pluginsDoCliente(plugins, cliente):
 # por lote. O fuso sai do INOM da folha (`SF-22-...`: hemisfério S, fuso 22).
 # Os códigos EPSG foram lidos do `proj.db` do QGIS 4.2.1 (03 DEZ 2026): não há
 # fórmula única, porque 23N e 24N (6210, 6211) e 26S (5396) fogem da série.
+# Os dois modelos são a EDGV Topo 2.0 desde 2026-12-07, quando a EDGV Orto 3.0
+# deixou de existir: `edgv_topo_20` é a Carta Topográfica, e `edgv_topo_20_orto`
+# é a Carta Ortoimagem, que nasce pelo mesmo criador e passa pelo mapa de corte
+# da carta ortoimagem. O servidor (MODELOS_EDICAO no schema Joi) recusa outro
+# valor e responde 400 ao modelo que não é o da linha de produção do lote.
 MODELOS_BANCO_EDICAO = (
-    ('Carta Topográfica (EDGV Topo 2.0)', 'edgv_topo_20'),
-    ('Carta Ortoimagem (EDGV Topo 2.0, com o corte do produto)', 'edgv_topo_20_orto'),
+    ('EDGV Topo 2.0 (Carta Topográfica)', 'edgv_topo_20'),
+    ('EDGV Topo 2.0, corte da Carta Ortoimagem', 'edgv_topo_20_orto'),
 )
 SIRGAS_UTM = {
     ('N', 11): 31965, ('N', 12): 31966, ('N', 13): 31967, ('N', 14): 31968,
@@ -756,8 +761,8 @@ def resumoPerda(perda):
 # --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) ----
 #
 # O Gerente não resolve o conflito do operador: vê, destrava e audita. As rotas
-# são do SAP (`GET /versionamento/bloco/:id/conflitos`, `lote/:id/conflitos`,
-# `.../exportar_conflitos?formato=`, `bloco/:id/presenca`,
+# são do SAP (`GET /versionamento/lote/:id/conflitos`,
+# `.../exportar_conflitos?formato=`, `lote/:id/presenca`,
 # `atividade/:id/sessao/decisoes`) e do repasse (itens e decisões da sessão,
 # decisões da feição). Datas chegam em ISO UTC e se mostram no horário de
 # Brasília. As formas abaixo aceitam as chaves em português do SAP e as do
@@ -900,8 +905,8 @@ def _somarPorRotulo(mapa):
 
 
 def resumoConflitos(dados, agora=None):
-    # `GET /versionamento/(bloco|lote)/:id/conflitos` (`conflitos.resumo` do
-    # servidor 3.56.0): `{bloco_id | lote_id, total_conflitos, por_tipo,
+    # `GET /versionamento/lote/:id/conflitos` (`conflitos.resumo` do
+    # servidor, por lote desde a 3.57.0): `{lote_id, total_conflitos, por_tipo,
     # por_operador, sessao_mais_velha_em, sessoes: [{sessao_id, repo_id,
     # atividade_id, operador_nome, operador_login, aberta_em, conflitos,
     # por_tipo, truncado}]}`. Na forma da tela: `total`, `por_tipo`

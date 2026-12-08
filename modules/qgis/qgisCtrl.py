@@ -176,7 +176,6 @@ class QgisCtrl(IQgisCtrl):
             deplace, 
             onlySelected,
             epsg,
-            blockId,
             productionDataId
         ):
         generateUTFunction = self.mapFunctionsFactory.getMapFunction('generateUT')
@@ -187,7 +186,6 @@ class QgisCtrl(IQgisCtrl):
             deplace,
             onlySelected,
             epsg,
-            blockId,
             productionDataId
         )
 
@@ -196,14 +194,12 @@ class QgisCtrl(IQgisCtrl):
             self, 
             layer,
             epsg,
-            blockId,
             productionDataId
         ):
         generateUTFunction = self.mapFunctionsFactory.getMapFunction('generateUTSimple')
         return generateUTFunction.run(
             layer,
             epsg,
-            blockId,
             productionDataId
         )
 

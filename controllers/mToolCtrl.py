@@ -143,7 +143,6 @@ class MToolCtrl(QObject):
         temporaryLayer = self.qgis.generateWorkUnitSimple(
             result['OUTPUT'], 
             data['epsg'], 
-            data['bloco_id'], 
             data['dado_producao_id']
         )
         deaggregator = self.processingFactoryDsgTools.createProcessing('Deaggregator')
@@ -157,15 +156,22 @@ class MToolCtrl(QObject):
     def updateSapStyles(self, data):
         self._executeCrud('MStyles', self.sapCtrl.updateStyles, self.sapCtrl.getStyles, data)
 
-    def loadLayersQgisProject(self, projectInProgress, block, lotInProgress):
+    def loadLayersQgisProject(self, projectInProgress, lot, lotInProgress):
         # SAP 3.0, 2.5.0 (decisão do chefe, 2026-12-03): as camadas vêm do
         # catálogo `GET /camadas_acompanhamento` e abrem pelo provedor
         # `sapacompanhamento` (só leitura, delta de 10 s), sem a credencial do
         # banco (`/banco_dados`) e sem camada `postgres`. O nome no servidor
-        # (`lote_<L>_linha_<P>`, `lote_<L>_subfase_<S>`, `bloco`) é o
+        # (`lote_<L>_linha_<P>`, `lote_<L>_subfase_<S>`, `lote`) é o
         # `uri().table()` da camada, como era o da view, e o rótulo na árvore
-        # continua o nome da subfase, da linha ou "bloco".
-        catalogo = self.sapCtrl.getCamadasAcompanhamento(projectInProgress, block, lotInProgress)
+        # continua o nome da subfase, da linha ou "lote".
+        #
+        # O LOTE NO LUGAR DO BLOCO (2.6.0, SAP 3.57.0): a camada única `lote`
+        # (tipo `lotes`, uma feição por lote do acervo com unidade de trabalho)
+        # substitui a `bloco`. Com um lote escolhido, o catálogo vem com
+        # `?lote=<id>` (só as camadas de linha e de subfase daquele lote, já
+        # recortadas no servidor) e a camada `lote` filtra a feição por
+        # `"id" = <id>`; a subfase não tem mais coluna de bloco a filtrar.
+        catalogo = self.sapCtrl.getCamadasAcompanhamento(projectInProgress, lot, lotInProgress)
         camadas = (catalogo or {}).get('camadas') or []
 
         if not camadas:
@@ -183,20 +189,20 @@ class MToolCtrl(QObject):
         }
 
         groupBase = self.qgis.addLayerGroup('Acompanhamento')
-        groupBlock = self.qgis.addLayerGroup('Bloco', groupBase)
-        groupLote = self.qgis.addLayerGroup('Lote', groupBase) if not block else ''
+        groupLotes = self.qgis.addLayerGroup('Lotes', groupBase)
+        groupLote = self.qgis.addLayerGroup('Lote', groupBase)
         groupSubfase = self.qgis.addLayerGroup('Subfase', groupBase)
 
         layout = {
-            'bloco': [],
+            'lotes': [],
             'lote': {},
             'subfase': {}
         }
 
         for camada in camadas:
             tipo = camada['tipo']
-            if tipo == 'bloco':
-                layout['bloco'].append((camada['nome'], 'bloco'))
+            if tipo == 'lotes':
+                layout['lotes'].append((camada['nome'], 'lote'))
                 continue
             projectName = camada['projeto']
             loteName = camada['lote']
@@ -223,22 +229,21 @@ class MToolCtrl(QObject):
                 falhas.append(str(e))
                 return None
 
-        for nome, rotulo in layout['bloco']:
-            blockMapLayer = carregar(nome, rotulo, groupBlock)
-            if blockMapLayer is None:
+        for nome, rotulo in layout['lotes']:
+            lotsMapLayer = carregar(nome, rotulo, groupLotes)
+            if lotsMapLayer is None:
                 continue
-            if block:
-                blockMapLayer.setSubsetString('"id" = {}'.format(int(block['id'])))
+            if lot:
+                lotsMapLayer.setSubsetString('"id" = {}'.format(int(lot['id'])))
             else:
-                # SAP 3.0: o status do bloco é dominio.tipo_status_execucao, e
-                # "em andamento" é não encerrado.
-                blockMapLayer.setSubsetString("bloco_status NOT IN ('Concluído', 'Concluído parcialmente')")
+                # O status do lote é dominio.tipo_status_execucao (o nome dele
+                # na coluna `lote_status`), e "em andamento" é não encerrado.
+                lotsMapLayer.setSubsetString("lote_status NOT IN ('Concluído', 'Concluído parcialmente')")
 
-        if not block:
-            for project in layout['lote']:
-                group = self.qgis.addLayerGroup(project, groupLote)
-                for nome, rotulo in layout['lote'][project]:
-                    carregar(nome, rotulo, group)
+        for project in layout['lote']:
+            group = self.qgis.addLayerGroup(project, groupLote)
+            for nome, rotulo in layout['lote'][project]:
+                carregar(nome, rotulo, group)
 
         for project in layout['subfase']:
             group = self.qgis.addLayerGroup(project, groupSubfase)
@@ -250,8 +255,6 @@ class MToolCtrl(QObject):
                     if subphaseMapLayer is None:
                         continue
                     iface.setActiveLayer(subphaseMapLayer)
-                    if block:
-                        subphaseMapLayer.setSubsetString('"bloco" = \'{}\''.format(str(block['nome']).replace("'", "''")))
 
         groupSubfase.removeChildrenGroupWithoutLayers()
         if falhas:
@@ -369,7 +372,6 @@ class MToolCtrl(QObject):
         fieldsType = {
             'disponivel' : bool,
             'dado_producao_id' : int,
-            'bloco_id' : int,
             'prioridade' : int,
             'dificuldade' : int,
             'tempo_estimado_minutos' : int
@@ -413,12 +415,6 @@ class MToolCtrl(QObject):
 
     def getSapLots(self):
         return self.sapCtrl.getLots()
-
-    def getSapBlocks(self):
-        return self.sapCtrl.getBlocks()
-
-    def alterSapBlock(self, workspacesIds, blockId):
-        self.sapCtrl.alterBlock(workspacesIds, blockId)
 
     def getSapAssociationStrategies(self):
         return self.sapCtrl.getAssociationStrategies()

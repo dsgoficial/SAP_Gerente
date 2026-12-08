@@ -63,7 +63,7 @@ def degradacoes(chamadas):
     datasets = achar(chamadas, 'GET', '/api/versionamento/servico/repos/')
     # Onda 2 (contrato 9.2).
     integracao = acharRe(chamadas, 'POST', r'/api/versionamento/lote/\d+/integracao')
-    integracaoBloco = acharRe(chamadas, 'POST', r'/api/versionamento/bloco/\d+/integracao')
+
     subir = acharRe(chamadas, 'POST', r'/api/versionamento/atividade/\d+/campo')
     baixar = acharRe(chamadas, 'GET', r'/api/versionamento/atividade/\d+/campo')
     finalizar = acharRe(chamadas, 'PUT', r'/api/gerencia_producao/finalizar_modo_local')
@@ -80,9 +80,17 @@ def degradacoes(chamadas):
     aceitarPerda = acharRe(chamadas, 'POST', r'/api/versionamento/origens_importacao/\d+/aceitar_perda')
     tarefaBanco = acharRe(chamadas, 'GET', r'/api/versionamento/banco_edicao/job/[^/]+')
     # Conflitos para o Gerente (obra F3 e F4, 2026-12-03).
-    conflitosBloco = acharRe(chamadas, 'GET', r'/api/versionamento/bloco/\d+/conflitos')
-    exportar = acharRe(chamadas, 'GET', r'/api/versionamento/(bloco|lote)/\d+/exportar_conflitos')
-    presenca = acharRe(chamadas, 'GET', r'/api/versionamento/bloco/\d+/presenca')
+    conflitosLote = acharRe(chamadas, 'GET', r'/api/versionamento/lote/\d+/conflitos')
+    exportar = acharRe(chamadas, 'GET', r'/api/versionamento/lote/\d+/exportar_conflitos')
+    presenca = acharRe(chamadas, 'GET', r'/api/versionamento/lote/\d+/presenca')
+    # O lote no lugar do bloco (SAP 3.57.0, decisão do chefe de 2026-12-07).
+    prioridades = acharRe(chamadas, 'GET', r'/api/producao/prioridade_lote')
+    gravarPrioridade = acharRe(chamadas, 'PUT', r'/api/producao/prioridade_lote')
+    apagarPrioridade = acharRe(chamadas, 'DELETE', r'/api/producao/prioridade_lote')
+    criarHabilitacao = acharRe(chamadas, 'POST', r'/api/gerencia_producao/habilitacao_lote')
+    editarHabilitacao = acharRe(chamadas, 'PUT', r'/api/gerencia_producao/habilitacao_lote')
+    apagarHabilitacao = acharRe(chamadas, 'DELETE', r'/api/gerencia_producao/habilitacao_lote')
+    insumosLote = acharRe(chamadas, 'POST', r'/api/producao/lote/insumos')
     decisoesAtividade = acharRe(chamadas, 'GET', r'/api/versionamento/atividade/\d+/sessao/decisoes')
     decisoesFeicao = acharRe(chamadas, 'GET',
                              r'/api/versionamento/servico/repos/[^/]+/features/[^/]+/[^/]+/decisions')
@@ -104,9 +112,10 @@ def degradacoes(chamadas):
         ('rota do repasse fora da lista', com(datasets, metodo='POST', caminho='/api/versionamento/servico/repos/x/drop')),
         ('integração do lote sem subfase_id', com(integracao, corpo={'dado_producao_id': 4})),
         ('integração do lote com subfase_id texto', com(integracao, corpo={'subfase_id': '32'})),
-        ('integração do bloco sem subfase_id', com(integracaoBloco, corpo={'dado_producao_id': 4})),
-        ('integração do bloco com chave a mais', com(integracaoBloco, corpo=dict(integracaoBloco['corpo'], lote_id=10))),
-        ('integração do bloco pela rota do lote', com(integracaoBloco, caminho='/api/versionamento/lote/20/integracao/bloco')),
+        ('integração do lote com chave a mais', com(integracao, corpo=dict(integracao['corpo'], bloco_id=20))),
+        # A rota do bloco saiu do servidor na 3.57.0: a 2.5.0 que a chamasse reprova.
+        ('integração pela rota do bloco, que saiu', com(integracao, caminho='/api/versionamento/bloco/20/integracao')),
+        ('clone pela rota do bloco, que saiu', com(lote, caminho='/api/versionamento/bloco/20', corpo=None)),
         ('campo devolvido como JSON', com(subir, corpo={'arquivo': 'atividade-77.gpkg'})),
         ('campo devolvido vazio', com(subir, corpo=None)),
         ('campo pela rota de arquivo do serviço', com(baixar, caminho='/api/versionamento/servico/repos/atividade-77/file')),
@@ -133,13 +142,18 @@ def degradacoes(chamadas):
         ('finalizar com o servidor com atividade texto', com(
             finalizarServidor, caminho='/api/versionamento/atividade/abc/campo/finalizar_com_servidor')),
         ('decisão de sessão por PUT', com(resolver, metodo='PUT')),
-        ('catálogo com filtro fora do Joi', com(catalogo, query='bloco=abc')),
+        ('catálogo com filtro fora do Joi', com(catalogo, query='lote=abc')),
+        ('catálogo com o filtro do bloco, que saiu', com(catalogo, query='bloco=20')),
         ('feições com limite acima de 5000', com(feicoes, query='limite=6000')),
         ('feições com bbox invertido', com(feicoes, query='bbox=10,10,0,0')),
         ('delta sem cursor', com(delta, query='')),
         ('camada de acompanhamento com nome fora do padrão', com(
             feicoes, caminho='/api/camadas_acompanhamento/lote_x_subfase_1/feicoes')),
         ('banco de edição com modelo fora da lista', com(bancoEdicao, corpo=dict(bancoEdicao['corpo'], modelo='edgv_topo_14'))),
+        # A EDGV Orto 3.0 deixou de existir (2026-12-07) e o campo `produto` era
+        # do desenho descartado: o Joi do servidor recusa os dois.
+        ('banco de edição com o modelo extinto da Orto 3.0', com(bancoEdicao, corpo=dict(bancoEdicao['corpo'], modelo='edgv_orto_30'))),
+        ('banco de edição com campo produto', com(bancoEdicao, corpo=dict(bancoEdicao['corpo'], produto='carta_ortoimagem'))),
         ('banco de edição sem srid', com(bancoEdicao, corpo={
             k: v for k, v in bancoEdicao['corpo'].items() if k != 'srid'})),
         ('banco de edição com mi texto', com(bancoEdicao, corpo=dict(bancoEdicao['corpo'], mi='2965-2-NE'))),
@@ -154,16 +168,51 @@ def degradacoes(chamadas):
         ('aceitar perda sem motivo', com(aceitarPerda, corpo={})),
         ('aceitar perda com motivo vazio', com(aceitarPerda, corpo={'motivo': '  '})),
         ('aceitar perda por PUT', com(aceitarPerda, metodo='PUT')),
-        ('conflitos num nível fora do contrato', com(conflitosBloco, caminho='/api/versionamento/atividade/90/conflitos')),
-        # Só o Joi real (`blocoParams`, `atividadeParams`) reprova estas duas:
+        ('conflitos num nível fora do contrato', com(conflitosLote, caminho='/api/versionamento/atividade/90/conflitos')),
+        ('conflitos pela rota do bloco, que saiu', com(conflitosLote, caminho='/api/versionamento/bloco/20/conflitos')),
+        # Só o Joi real (`loteParams`, `atividadeParams`) reprova estas duas:
         # provam que a conferência dos conflitos passa pelo Joi do servidor.
-        ('conflitos do bloco com id texto', com(conflitosBloco, caminho='/api/versionamento/bloco/abc/conflitos')),
+        ('conflitos do lote com id texto', com(conflitosLote, caminho='/api/versionamento/lote/abc/conflitos')),
         ('decisões da sessão com atividade texto', com(
             decisoesAtividade, caminho='/api/versionamento/atividade/abc/sessao/decisoes')),
         ('exportação dos conflitos sem formato', com(exportar, query='')),
         ('exportação dos conflitos em formato fora do contrato', com(exportar, query='formato=shp')),
         ('exportação dos conflitos com consulta a mais', com(exportar, query=exportar['query'] + '&tudo=1')),
-        ('presença no bloco por POST', com(presenca, metodo='POST')),
+        ('presença no lote por POST', com(presenca, metodo='POST')),
+        ('presença pela rota do bloco, que saiu', com(presenca, caminho='/api/versionamento/bloco/20/presenca')),
+        # O lote no lugar do bloco: cada eixo do Joi estrito das rotas novas,
+        # e as rotas do bloco que a 2.5.0 chamava.
+        ('prioridade dos lotes com status fora do Joi', com(prioridades, query='status=ativo')),
+        ('prioridade do lote como texto', com(gravarPrioridade, corpo={
+            'prioridades': [dict(gravarPrioridade['corpo']['prioridades'][0], prioridade='2')]})),
+        ('prioridade do lote fora de 32 bits', com(gravarPrioridade, corpo={
+            'prioridades': [dict(gravarPrioridade['corpo']['prioridades'][0], prioridade=2147483648)]})),
+        ('prioridade do lote com chave a mais', com(gravarPrioridade, corpo={
+            'prioridades': [dict(gravarPrioridade['corpo']['prioridades'][0], nome='Lote 11')]})),
+        ('prioridade com lista vazia', com(gravarPrioridade, corpo={'prioridades': []})),
+        ('prioridade do lote repetido', com(gravarPrioridade, corpo={
+            'prioridades': gravarPrioridade['corpo']['prioridades'] * 2})),
+        ('prioridade pela rota do bloco, que saiu', com(gravarPrioridade, caminho='/api/producao/bloco',
+                                                        corpo={'bloco': [{'id': 20, 'prioridade': 1}]})),
+        ('exclusão de prioridade sem lote', com(apagarPrioridade, corpo={'lote_ids': []})),
+        ('exclusão de prioridade com id texto', com(apagarPrioridade, corpo={'lote_ids': ['10']})),
+        ('habilitação com bloco_id no lugar do lote', com(criarHabilitacao, corpo={'habilitacao_lote': [{
+            'usuario_uuid': criarHabilitacao['corpo']['habilitacao_lote'][0]['usuario_uuid'], 'bloco_id': 20}]})),
+        ('habilitação com a mesma dupla duas vezes', com(criarHabilitacao, corpo={
+            'habilitacao_lote': criarHabilitacao['corpo']['habilitacao_lote'] * 2})),
+        ('habilitação com a chave antiga do corpo', com(criarHabilitacao, corpo={
+            'habilitacao_bloco': criarHabilitacao['corpo']['habilitacao_lote']})),
+        ('habilitação pela rota do bloco, que saiu', com(criarHabilitacao,
+                                                         caminho='/api/gerencia_producao/habilitacao_bloco')),
+        ('edição da habilitação sem id', com(editarHabilitacao, corpo={'habilitacao_lote': [{
+            k: v for k, v in editarHabilitacao['corpo']['habilitacao_lote'][0].items() if k != 'id'}]})),
+        ('exclusão da habilitação com a chave antiga', com(apagarHabilitacao, corpo={
+            'habilitacao_bloco_ids': apagarHabilitacao['corpo']['habilitacao_lote_ids']})),
+        ('insumos do lote sem lote_id', com(insumosLote, corpo={
+            k: v for k, v in insumosLote['corpo'].items() if k != 'lote_id'})),
+        ('insumos do lote com bloco_id', com(insumosLote, corpo=dict(
+            {k: v for k, v in insumosLote['corpo'].items() if k != 'lote_id'}, bloco_id=20))),
+        ('insumos pela rota do bloco, que saiu', com(insumosLote, caminho='/api/producao/bloco/insumos')),
         ('decisões da sessão da atividade por PUT', com(decisoesAtividade, metodo='PUT')),
         ('histórico da feição por DELETE no repasse', com(decisoesFeicao, metodo='DELETE')),
         ('histórico da sessão por POST no repasse', com(decisoesSessao, metodo='POST')),
@@ -205,6 +254,10 @@ DEGRADACOES_FONTE = [
         "            '{0}/versionamento/atividade/{1}/exportar_conflitos?formato=csv'.format(self.getServer(), 1),\n"
         '            stream=True\n'
         '        )\n'), 'atividade/1/exportar_conflitos'),
+    # O bloco saiu do SAP 3.0 (3.57.0): a URL do bloco que a 2.5.0 montava.
+    ('URL do bloco, que saiu do servidor', 'sap', (
+        '\n\n    def getBlocks(self):\n'
+        "        return self._apiGet('producao/bloco')\n"), 'producao/bloco'),
 ]
 
 

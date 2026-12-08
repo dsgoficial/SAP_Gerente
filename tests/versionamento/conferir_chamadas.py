@@ -30,15 +30,10 @@ def _corpoLote(corpo, query):
     return None
 
 
-def _corpoBloco(corpo, query):
-    if corpo not in (None, {}):
-        return 'o contrato não define corpo para o bloco, veio %r' % (corpo,)
-    return None
-
-
 def _queryRepositorios(corpo, query):
+    # Só o lote filtra desde a 3.57.0 (o `bloco_id` saiu com o bloco).
     chaves = {par.split('=')[0] for par in (query or '').split('&') if par}
-    if not chaves <= {'lote_id', 'bloco_id'}:
+    if not chaves <= {'lote_id'}:
         return 'query fora do contrato: %s' % sorted(chaves)
     return None
 
@@ -79,6 +74,8 @@ def _corpoIntegracaoLote(corpo, query):
     return None
 
 
+# MODELOS_EDICAO do `versionamento_schema.js` (servidor 40594a1): as duas cartas
+# na EDGV Topo 2.0, a ortoimagem com o mapa de corte.
 MODELOS_BANCO_EDICAO = ('edgv_topo_20', 'edgv_topo_20_orto')
 
 
@@ -154,9 +151,7 @@ CONTRATO = [
     ('GET', r'/api/versionamento/atividade/\d+/campo', _semCorpo, None),
     ('POST', r'/api/versionamento/atividade/\d+/campo', _corpoBinario, None),
     ('POST', r'/api/versionamento/lote/\d+/integracao', _corpoIntegracaoLote, None),
-    ('POST', r'/api/versionamento/bloco/\d+/integracao', _corpoIntegracaoLote, None),
     ('POST', r'/api/versionamento/lote/\d+', _corpoLote, None),
-    ('POST', r'/api/versionamento/bloco/\d+', _corpoBloco, None),
     ('GET', r'/api/versionamento/repositorios', _queryRepositorios, None),
     ('POST', r'/api/versionamento/repositorio/\d+/descartar', _corpoDescartar, None),
     # Repasse: lista do gerente = as do operador em qualquer repositório
@@ -180,7 +175,7 @@ CONTRATO = [
 # mesmo que o Joi do servidor aceite outro.
 SEMPRE = [
     ('POST', r'/api/versionamento/atividade/\d+/campo', _corpoBinario),
-    ('GET', r'/api/versionamento/(bloco|lote)/\d+/exportar_conflitos', _queryExportar),
+    ('GET', r'/api/versionamento/lote/\d+/exportar_conflitos', _queryExportar),
 ]
 
 
@@ -364,7 +359,8 @@ def main():
     for grupo, metodo, padrao in ([('onda 2',) + r for r in ONDA2] + [('preparo',) + r for r in PREPARO]
                                   + [('conflitos',) + r for r in CONFLITOS]
                                   + [('campo sem arquivo',) + r for r in CAMPO_SEM_ARQUIVO]
-                                  + [('merge com perda',) + r for r in MERGE_COM_PERDA]):
+                                  + [('merge com perda',) + r for r in MERGE_COM_PERDA]
+                                  + [('lote no lugar do bloco',) + r for r in LOTE_NO_LUGAR_DO_BLOCO]):
         vistas_ = [c for c in conferidas if c['metodo'] == metodo and re.fullmatch(padrao, c['caminho'])]
         if not vistas_:
             situacao = 'nenhuma chamada na fumaça'
@@ -382,7 +378,6 @@ ONDA2 = [
     ('GET', r'/api/versionamento/atividade/\d+/campo'),
     ('POST', r'/api/versionamento/atividade/\d+/campo'),
     ('POST', r'/api/versionamento/lote/\d+/integracao'),
-    ('POST', r'/api/versionamento/bloco/\d+/integracao'),
     ('PUT', r'/api/gerencia_producao/finalizar_modo_local'),
     ('GET', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/items'),
     ('POST', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/resolve'),
@@ -405,11 +400,9 @@ PREPARO = [
 # repasse (`OPERADOR_GET` e `GERENTE_GET` de `repasse.js`), sem aviso: a recusa
 # 403 é defeito de verdade, porque a tela não teria de onde ler.
 CONFLITOS = [
-    ('GET', r'/api/versionamento/bloco/\d+/conflitos'),
     ('GET', r'/api/versionamento/lote/\d+/conflitos'),
-    ('GET', r'/api/versionamento/bloco/\d+/exportar_conflitos'),
     ('GET', r'/api/versionamento/lote/\d+/exportar_conflitos'),
-    ('GET', r'/api/versionamento/bloco/\d+/presenca'),
+    ('GET', r'/api/versionamento/lote/\d+/presenca'),
     ('GET', r'/api/versionamento/atividade/\d+/sessao/decisoes'),
     ('GET', r'/api/versionamento/servico/repos/[^/]+/sessions/[^/]+/decisions'),
     ('GET', r'/api/versionamento/servico/repos/[^/]+/features/[^/]+/[^/]+/decisions'),
@@ -435,6 +428,24 @@ CAMPO_SEM_ARQUIVO = [
 # rota no servidor apontado, a chamada sai SEM ROTA e reprova.
 MERGE_COM_PERDA = [
     ('POST', r'/api/versionamento/atividade/\d+/concluir_merge_com_perda'),
+]
+
+# O bloco saiu do SAP 3.0 (3.57.0, decisão do chefe de 2026-12-07): a
+# prioridade do lote na fila, a habilitação por lote, os insumos por lote e o
+# catálogo das camadas de acompanhamento com `?lote=`. Conferidas no roteador e
+# no Joi reais (estritos: a prioridade é inteiro `strict`, a dupla pessoa e lote
+# é única no corpo). Sem a rota no servidor apontado (um servidor anterior à
+# 3.57.0), a chamada sai SEM ROTA e reprova.
+LOTE_NO_LUGAR_DO_BLOCO = [
+    ('GET', r'/api/producao/prioridade_lote'),
+    ('PUT', r'/api/producao/prioridade_lote'),
+    ('DELETE', r'/api/producao/prioridade_lote'),
+    ('GET', r'/api/gerencia_producao/habilitacao_lote'),
+    ('POST', r'/api/gerencia_producao/habilitacao_lote'),
+    ('PUT', r'/api/gerencia_producao/habilitacao_lote'),
+    ('DELETE', r'/api/gerencia_producao/habilitacao_lote'),
+    ('POST', r'/api/producao/lote/insumos'),
+    ('GET', r'/api/camadas_acompanhamento'),
 ]
 
 

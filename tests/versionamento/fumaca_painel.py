@@ -397,33 +397,22 @@ def item4_versionar_lote_com_progresso_sem_travar():
 
 
 @cenario
-def item4_versionar_bloco():
-    """Versionar Bloco: POST /api/versionamento/bloco/:id e acompanhamento."""
-    w = abrir('Versionar Bloco')
-    w.blocosCb.setCurrentIndex(w.blocosCb.findData(20))
-    desde = len(ESTADO.chamadas)
-    w.okBtn.click()
-    posts = chamadas('POST', '/api/versionamento/bloco/', desde)
-    assert posts and posts[-1]['caminho'] == '/api/versionamento/bloco/20', posts
-    _esperarTarefa(w, 'job-bloco-20')
-    w.close()
-    return 'corpo {0}'.format(posts[-1]['corpo'])
-
-
-@cenario
 def item4_acompanhar_e_descartar():
-    """Acompanhar Versionamento: lista, acompanha a tarefa e descarta com motivo."""
+    """Acompanhar Versionamento: lista (o clone do lote e o da atividade, filho dele; sem a coluna Bloco desde a 2.6.0), acompanha a tarefa e descarta com motivo."""
     w = abrir('Acompanhar Versionamento')
     assert w.tabela.rowCount() == 2, 'linhas: {0}'.format(w.tabela.rowCount())
-    estados = [w.tabela.item(i, 6).text() for i in range(2)]
+    cabecalhos = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())]
+    assert 'Bloco' not in cabecalhos, cabecalhos
+    colEstado, colTarefa = cabecalhos.index('Estado'), cabecalhos.index('Tarefa')
+    estados = [w.tabela.item(i, colEstado).text() for i in range(2)]
     assert estados == ['vivo', 'vivo'], estados
-    assert 'running: Copiando feições (20)' == w.tabela.item(0, 7).text(), w.tabela.item(0, 7).text()
-    assert 'job-bloco-20' == w.tabela.item(1, 7).text(), w.tabela.item(1, 7).text()
-    ESTADO.leiturasJob.pop('job-bloco-20', None)
+    assert 'running: Copiando feições (20)' == w.tabela.item(0, colTarefa).text(), w.tabela.item(0, colTarefa).text()
+    assert 'job-atividade-90' == w.tabela.item(1, colTarefa).text(), w.tabela.item(1, colTarefa).text()
+    ESTADO.leiturasJob.pop('job-atividade-90', None)
     w.tabela.selectRow(1)
     desde = len(ESTADO.chamadas)
     w.acompanharBtn.click()
-    _esperarTarefa(w, 'job-bloco-20')
+    _esperarTarefa(w, 'job-atividade-90')
     w.tabela.selectRow(1)
     desde = len(ESTADO.chamadas)
     w.descartarBtn.click()
@@ -891,13 +880,13 @@ def item7_finalizar_tipo4_conflito_abre_resolucao():
         vistas = _devolverCampo(arquivo)
     finais = chamadas('PUT', '/api/gerencia_producao/finalizar_modo_local', desde)
     assert [c['status'] for c in finais] == [409, 200], [c['status'] for c in finais]
-    assert visto.get('sessao') == ('bloco-20', 'sessao-1'), visto
+    assert visto.get('sessao') == ('lote-10', 'sessao-1'), visto
     assert visto.get('linhas') == 1, 'a resolução não leu os itens da sessão: {0}'.format(visto)
     # Com a atividade do pacote, os itens, o revisado e a posição na fila vão
     # pelas rotas da atividade no SAP (3.56.0), que aceitam o gerente; o
     # repasse só lê, e o PUT nele levava 403 no servidor real (2026-12-05).
     itens_ = chamadas('GET', '/api/versionamento/atividade/77/sessao/itens', desde)
-    resolve = chamadas('POST', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-1/resolve', desde)
+    resolve = chamadas('POST', '/api/versionamento/servico/repos/lote-10/sessions/sessao-1/resolve', desde)
     assert itens_ and all(c['autorizacao'] for c in itens_), 'itens da sessão sem token pelo SAP'
     putsNoRepasse = [c for c in ESTADO.chamadas[desde:]
                      if c['metodo'] == 'PUT' and '/api/versionamento/servico/' in c['caminho']]
@@ -905,7 +894,7 @@ def item7_finalizar_tipo4_conflito_abre_resolucao():
         [c['caminho'] for c in putsNoRepasse])
     assert chamadas('PUT', '/api/versionamento/atividade/77/sessao/cursor', desde),         'a posição na fila não foi gravada pela rota da atividade'
     assert resolve, 'a decisão não foi gravada pelo repasse'
-    # Sessão de merge (`mode` push, no bloco): "o meu" é a origem, o trabalho de campo.
+    # Sessão de merge (`mode` push, no lote): "o meu" é a origem, o trabalho de campo.
     assert (resolve[-1]['corpo'].get('result') or {}).get('properties') == {'nome': 'C'}, resolve[-1]['corpo']
     assert len(chamadas('POST', '/api/versionamento/atividade/77/campo', desde)) == 1, 'subiu o campo duas vezes'
     assert not any(m['tipo'] == 'critical' for m in vistas), vistas
@@ -946,12 +935,12 @@ def item7_finalizar_tipo4_conflito_fechado_e_reenvio():
 # falso recusa a justificativa em branco como o serviço real (409). Um cenário
 # por eixo.
 
-RESOLVE = '/api/versionamento/servico/repos/bloco-20/sessions/sessao-1/resolve'
+RESOLVE = '/api/versionamento/servico/repos/lote-10/sessions/sessao-1/resolve'
 
 
 def _telaDeConflito(depreciado=False):
     # A tela de conflito do módulo comum sobre a sessão do 409 do finalizar
-    # (merge no bloco-20, "o meu" é o trabalho de campo), com o cliente do
+    # (merge no lote-10, "o meu" é o trabalho de campo), com o cliente do
     # serviço e as rotas da atividade (77) montados como o
     # `devolverCampo.resolverConflito` monta.
     from SAP_Gerente.modules.versionamento import client as clienteVersionamento
@@ -961,7 +950,7 @@ def _telaDeConflito(depreciado=False):
         ESTADO.itemDepreciado = depreciado
     cliente = clienteVersionamento.Client(clienteVersionamento.service_base(sap.getServer()), token=sap.getToken)
     dialogo = painel.ConflictDialog(None, painel.SessionResolver(
-        cliente, 'bloco-20', 'sessao-1', sap=sap.rotasDaSessao(77)))
+        cliente, 'lote-10', 'sessao-1', sap=sap.rotasDaSessao(77)))
     dialogo.table.selectRow(0)
     APP.processEvents()
     return painel, dialogo
@@ -1007,7 +996,7 @@ def _decisao(desde):
 
 @cenario
 def item7_resolucao_manter_a_minha_em_branco_recusada():
-    """"Manter a minha" pelo botão (`resolveMine`), com a justificativa em branco, descarta a edição do outro lado (o nome B do bloco): recusada na tela com o motivo (`conflitos.nucleo.DISCARD_REASON_REQUIRED`) e nada vai ao serviço (decisão do chefe de 2026-12-03). Reprova a tela anterior, que gravava "Manter o meu (sem justificativa)"."""
+    """"Manter a minha" pelo botão (`resolveMine`), com a justificativa em branco, descarta a edição do outro lado (o nome B do lote): recusada na tela com o motivo (`conflitos.nucleo.DISCARD_REASON_REQUIRED`) e nada vai ao serviço (decisão do chefe de 2026-12-03). Reprova a tela anterior, que gravava "Manter o meu (sem justificativa)"."""
     painel, dialogo = _telaDeConflito()
     assert dialogo.mine.objectName() == 'resolveMine' and dialogo.mine.text() == 'Manter a minha', \
         (dialogo.mine.objectName(), dialogo.mine.text())
@@ -1038,7 +1027,7 @@ def item7_resolucao_manter_a_minha_com_justificativa():
 
 @cenario
 def item7_resolucao_manter_a_outra_sem_justificativa():
-    """"Manter a outra" pelo botão (`resolveTheirs`), com a justificativa em branco: não descarta a edição do outro lado, então grava com o nome da decisão (`painel.UNJUSTIFIED['theirs']`) e o lado do bloco."""
+    """"Manter a outra" pelo botão (`resolveTheirs`), com a justificativa em branco: não descarta a edição do outro lado, então grava com o nome da decisão (`painel.UNJUSTIFIED['theirs']`) e o lado do lote."""
     painel, dialogo = _telaDeConflito()
     assert dialogo.theirs.objectName() == 'resolveTheirs' and dialogo.theirs.text() == 'Manter a outra', \
         (dialogo.theirs.objectName(), dialogo.theirs.text())
@@ -1067,12 +1056,12 @@ def item7_resolucao_justificativa_so_espacos():
 
 @cenario
 def item7_resolucao_justificativa_digitada_vai_aparada():
-    """Justificativa digitada vai sem os espaços das pontas: "Manter a outra" com "  o bloco vale  " grava "o bloco vale"."""
+    """Justificativa digitada vai sem os espaços das pontas: "Manter a outra" com "  o lote vale  " grava "o lote vale"."""
     painel, dialogo = _telaDeConflito()
     desde = len(ESTADO.chamadas)
-    dialogo.guard(lambda: dialogo.decide('theirs', reason='  o bloco vale  ', ask=False))
+    dialogo.guard(lambda: dialogo.decide('theirs', reason='  o lote vale  ', ask=False))
     corpo = _decisao(desde)
-    assert corpo['reason'] == 'o bloco vale', corpo
+    assert corpo['reason'] == 'o lote vale', corpo
     dialogo.close()
     return 'reason {0!r}'.format(corpo['reason'])
 
@@ -1349,7 +1338,7 @@ def _repositorioDeCampo(caminho, repo='atividade-77'):
           BEGIN UPDATE dsg_seq SET last = last + 1 WHERE k = 1; END;
     ''')
     conexao.executemany('INSERT INTO dsg_meta VALUES (?, ?)', [
-        ('family', 'dsg-versioning'), ('repo_id', repo), ('parent_id', 'bloco-20')])
+        ('family', 'dsg-versioning'), ('repo_id', repo), ('parent_id', 'lote-10')])
     conexao.execute("INSERT INTO f_teste (dsg_id, nome) VALUES ('f-1', 'do servidor')")
     conexao.execute("INSERT INTO dsg_revisions VALUES (1, 'rev-1', 1, 1)")
     conexao.execute("INSERT INTO f_teste (dsg_id, nome) VALUES ('f-2', 'de campo')")
@@ -1715,7 +1704,7 @@ def item9_finalizar_com_o_servidor_arquivo_perdido_e_conflito():
     with mock.patch.object(painel.ConflictDialog, 'exec', execFalso):
         vistas = _finalizarComServidorNoPainel(77)
     assert [c['status'] for c in chamadas('POST', rota, desde)] == [409, 200], vistas
-    assert visto.get('sessao') == ('bloco-20', 'sessao-1'), visto
+    assert visto.get('sessao') == ('lote-10', 'sessao-1'), visto
     assert not [c for c in chamadas('POST', '/api/versionamento/atividade/77/campo', desde) if c['caminho'] == '/api/versionamento/atividade/77/campo'], 'subiu arquivo'
     assert not chamadas('PUT', ROTA_FINALIZAR, desde), 'chamou o finalizar_modo_local'
     assert ESTADO.finalizadas.get(77, {}).get('usuario_uuid') == EXECUTOR, ESTADO.finalizadas
@@ -2000,31 +1989,6 @@ def item10_criar_integracao_do_lote():
     assert posts[0]['corpo'] == {'subfase_id': 32}, posts[0]['corpo']
     assert posts[1]['corpo'] == {'subfase_id': 32, 'dado_producao_id': 4}, posts[1]['corpo']
     assert any('atividade 901' in t for t in textos('information', inicio)), textos(None, inicio)
-    w.close()
-    return 'corpos {0} e {1}'.format(posts[0]['corpo'], posts[1]['corpo'])
-
-
-@cenario
-def item10_criar_integracao_do_bloco():
-    """Criar Integração do Bloco: POST /api/versionamento/bloco/:id/integracao com subfase_id (do lote do bloco) e dado_producao_id opcional."""
-    w = abrir('Criar Integração do Bloco')
-    w.blocosCb.setCurrentIndex(w.blocosCb.findData(20))
-    APP.processEvents()
-    subfases = [d for _, d in itens(w.subfasesCb)]
-    assert subfases == [None, 31, 32], 'subfases do lote do bloco 20: {0}'.format(subfases)
-    w.subfasesCb.setCurrentIndex(w.subfasesCb.findData(32))
-    desde = len(ESTADO.chamadas)
-    inicio = len(MENSAGENS)
-    w.okBtn.click()
-    APP.processEvents()
-    w.basesCb.setCurrentIndex(w.basesCb.findData(4))
-    w.okBtn.click()
-    APP.processEvents()
-    posts = [p for p in chamadas('POST', '/api/versionamento/bloco/', desde)]
-    assert [p['caminho'] for p in posts] == ['/api/versionamento/bloco/20/integracao'] * 2, posts
-    assert posts[0]['corpo'] == {'subfase_id': 32}, posts[0]['corpo']
-    assert posts[1]['corpo'] == {'subfase_id': 32, 'dado_producao_id': 4}, posts[1]['corpo']
-    assert any('atividade 902' in t for t in textos('information', inicio)), textos(None, inicio)
     w.close()
     return 'corpos {0} e {1}'.format(posts[0]['corpo'], posts[1]['corpo'])
 
@@ -2348,14 +2312,14 @@ def item4_acompanhar_mostra_sessao_integracao_e_filtra_pendencia():
         colSessao, colIntegracao = cabecalhos.index('Sessão de conflito'), cabecalhos.index('Integração na base')
         linhas = {w.tabela.item(i, 2).text(): (w.tabela.item(i, colSessao).text(), w.tabela.item(i, colIntegracao).text())
                   for i in range(w.tabela.rowCount())}
-        assert linhas['bloco-20'][0] == 'sessao-bloco-1', linhas
+        assert linhas['atividade-90'][0] == servidor_falso.SESSAO_DA_ATIVIDADE, linhas
         assert 'conflito' in linhas['lote-10'][1] and 'sessao-int-2' in linhas['lote-10'][1], linhas
-        assert set(linhas) == {'lote-10', 'bloco-20', 'atividade-90'}, linhas
+        assert set(linhas) == {'lote-10', 'atividade-90', 'atividade-91'}, linhas
         w.pendenciaCkb.setChecked(True)
         APP.processEvents()
         visiveis = sorted(w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount()))
-        assert visiveis == ['bloco-20', 'lote-10'], 'com o filtro: {0}'.format(visiveis)
-        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('bloco-20'))
+        assert visiveis == ['atividade-90', 'lote-10'], 'com o filtro: {0}'.format(visiveis)
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('atividade-90'))
         desde = len(ESTADO.chamadas)
         w.descartar()
         descartes = chamadas('POST', '/api/versionamento/repositorio/', desde)
@@ -2363,12 +2327,12 @@ def item4_acompanhar_mostra_sessao_integracao_e_filtra_pendencia():
         w.close()
     finally:
         cenario_falso(repositoriosComPendencia=False)
-    return 'sessão {0}; integração "{1}"; filtro {2}'.format(linhas['bloco-20'][0], linhas['lote-10'][1], visiveis)
+    return 'sessão {0}; integração "{1}"; filtro {2}'.format(linhas['atividade-90'][0], linhas['lote-10'][1], visiveis)
 
 
 @cenario
 def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
-    """"Criar Banco de Edição" (grupo das bases versionadas), contra as formas do servidor 3.56.0: lista os MI do lote (sem repetir a folha de duas versões); oferece só o SRID que o servidor aceita (EPSG:31965 a 31985) e o sugere pelo fuso do INOM (22S: EPSG:31982), exigindo a escolha quando as folhas caem em dois fusos (22S e 23S); recusa o nome fora do padrão do banco; oferece a base de extração (as bases versionadas de `GET /producao/dado_producao`, mais "Automática"), e o lote com duas bases mostra a recusa 400 do servidor até a escolha, que vai em `dado_producao_id_extracao`; acompanha `GET /banco_edicao/job/:id` (id UUID) com o progresso PERCENTUAL até 100%, mostra as contagens por classe e, quando a origem termina `com_perda`, avisa como erro com o relatório por classe. Reprova a 2.5.0 sem esta função (a ação não existe no painel) e a primeira versão dela (SRID 6210 e 5396 no combo, sem a base de extração, `feito` lido como contagem e a perda calada)."""
+    """"Criar Banco de Edição" (grupo das bases versionadas), contra as formas do servidor 3.56.0: lista os MI do lote (sem repetir a folha de duas versões); oferece só o SRID que o servidor aceita (EPSG:31965 a 31985) e o sugere pelo fuso do INOM (22S: EPSG:31982), exigindo a escolha quando as folhas caem em dois fusos (22S e 23S); oferece no combo Modelo só os dois modelos da EDGV Topo 2.0 que o servidor aceita (`edgv_topo_20`, Carta Topográfica, e `edgv_topo_20_orto`, corte da Carta Ortoimagem), sem a Orto 3.0 e sem campo `produto` no corpo; recusa o nome fora do padrão do banco; oferece a base de extração (as bases versionadas de `GET /producao/dado_producao`, mais "Automática"), e o lote com duas bases mostra a recusa 400 do servidor até a escolha, que vai em `dado_producao_id_extracao`; acompanha `GET /banco_edicao/job/:id` (id UUID) com o progresso PERCENTUAL até 100%, mostra as contagens por classe e, quando a origem termina `com_perda`, avisa como erro com o relatório por classe. Reprova a 2.5.0 sem esta função (a ação não existe no painel) e a primeira versão dela (SRID 6210 e 5396 no combo, sem a base de extração, `feito` lido como contagem e a perda calada)."""
     if moduloVersionamento is not None:
         moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.3
     cenario_falso(loteDuasBases=True, segundaBase=True, criacoesBancoEdicao=0, leiturasBancoEdicao={})
@@ -2398,6 +2362,12 @@ def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
         APP.processEvents()
         assert w.sridCb.itemData(w.sridCb.currentIndex()) == 31982, 'SRID sugerido: {0!r} ({1})'.format(
             w.sridCb.itemData(w.sridCb.currentIndex()), w.sugestaoLb.text())
+        # Os dois modelos da Topo 2.0 (MODELOS_EDICAO do servidor), sem a Orto
+        # 3.0 e sem o combo de produto do desenho descartado.
+        modelos = [w.modeloCb.itemData(i) for i in range(w.modeloCb.count())]
+        assert modelos == ['edgv_topo_20', 'edgv_topo_20_orto'], 'modelos oferecidos: {0}'.format(modelos)
+        rotulos = [w.modeloCb.itemText(i) for i in range(w.modeloCb.count())]
+        assert not any('Orto 3.0' in r for r in rotulos) and not hasattr(w, 'produtoCb'), rotulos
         w.modeloCb.setCurrentIndex(w.modeloCb.findData('edgv_topo_20'))
         # Nome fora do padrão do banco: recusado antes do servidor.
         w.nomeLe.setText('Edição Lote 10')
@@ -2431,15 +2401,19 @@ def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
         contagens = [[w.contagensTb.item(i, c).text() for c in range(4)] for i in range(w.contagensTb.rowCount())]
         assert ['elemnat_curva_nivel_l', 'elemnat_curva_nivel_l', '900', '900'] in contagens, contagens
         assert ['cobter_area_construida_a', 'cobter_area_construida_a', '120', '118'] in contagens, contagens
-        # Todos os MI do lote com o SRID escolhido à mão (`mi` nulo); a origem
-        # termina com perda, e o aviso traz o relatório por classe.
+        # Todos os MI do lote com o SRID escolhido à mão (`mi` nulo), no modelo
+        # da Carta Ortoimagem (o registro da fumaça leva os DOIS modelos ao Joi
+        # real pelo conferir_chamadas); a origem termina com perda, e o aviso
+        # traz o relatório por classe.
         w.todosCkb.setChecked(True)
         w.sridCb.setCurrentIndex(w.sridCb.findData(31983))
+        w.modeloCb.setCurrentIndex(w.modeloCb.findData('edgv_topo_20_orto'))
         inicio = len(MENSAGENS)
         desde = len(ESTADO.chamadas)
         w.okBtn.click()
         corpo = chamadas('POST', '/api/versionamento/banco_edicao', desde)[-1]['corpo']
         assert corpo['mi'] is None and corpo['srid'] == 31983, corpo
+        assert corpo['modelo'] == 'edgv_topo_20_orto' and 'produto' not in corpo, corpo
         assert esperar(lambda: any('COM PERDA' in t for t in textos('critical', inicio)), 20), \
             'a perda não foi avisada: {0}'.format(textos(None, inicio))
         aviso = [t for t in textos('critical', inicio) if 'COM PERDA' in t][-1]
@@ -2526,7 +2500,7 @@ def item6_importar_banco_como_base_e_excluir_origem():
 
 @cenario
 def item7_codigo_morto_fora():
-    """O código morto saiu: os 18 widgets sem referência, as telas .ui sem uso, os mapas de ferramenta sem uso, os stubs do grupo de regras no `sapHttp.py`, os métodos do controlador que pediam widget que a fábrica não conhece, e a revogação que o servidor não manda desde a 3.38.0; e toda tela .ui pedida pelo nome existe com a caixa exata (o `addAliasProfileLot.ui` pedido em minúsculas não abre fora do Windows). O `subphasesSelector` FICA: é widget promovido do `associateBlockInputs.ui`. Reprova a 2.5.0 sem esta limpeza."""
+    """O código morto saiu: os 18 widgets sem referência, as telas .ui sem uso, os mapas de ferramenta sem uso, os stubs do grupo de regras no `sapHttp.py`, os métodos do controlador que pediam widget que a fábrica não conhece, e a revogação que o servidor não manda desde a 3.38.0; e toda tela .ui pedida pelo nome existe com a caixa exata (o `addAliasProfileLot.ui` pedido em minúsculas não abre fora do Windows). O `subphasesSelector` FICA: é widget promovido do `associateLotInputs.ui` (o de insumos do lote, desde a 2.6.0). Reprova a 2.5.0 sem esta limpeza."""
     import re as _re
     mortos = ['addRuleForm', 'mLastCompletedActivities', 'mRunningActivities', 'openMMenu', 'openMMenuProfile',
               'openMModelProfiles', 'openMModels', 'openMRules', 'openMRuleProfiles', 'openMStyleGroups',
@@ -2634,17 +2608,17 @@ def piso_do_sap_fg_no_gerenciador_com_confirmacao():
     vistos = []
     rota = '/api/gerencia_producao/plugins'
 
-    # 1. O piso na versão aberta (a 2.5.0 deste Gerente): grava sem pergunta.
+    # 1. O piso na versão aberta (a 2.6.0 deste Gerente): grava sem pergunta.
     inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
     w.handleEditBtn(w.tableWidget.model().index(0, 2))
-    w.addForm.versionLe.setText('2.5.0')
+    w.addForm.versionLe.setText('2.6.0')
     w.addForm.okBtn.click()
     APP.processEvents()
     assert not textos('question', inicio), textos('question', inicio)
     puts = chamadas('PUT', rota, desde)
     assert puts and puts[-1]['corpo'] == {'plugins': [
-        {'id': 4, 'nome': 'SAP_Gerente', 'versao_minima': '2.5.0', 'cliente': 'sap_fg'}]}, puts
-    vistos.append('2.5.0 sem pergunta')
+        {'id': 4, 'nome': 'SAP_Gerente', 'versao_minima': '2.6.0', 'cliente': 'sap_fg'}]}, puts
+    vistos.append('2.6.0 sem pergunta')
 
     # 2. Acima da versão aberta, confirmação NEGADA: nada vai ao servidor.
     inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
@@ -2656,7 +2630,7 @@ def piso_do_sap_fg_no_gerenciador_com_confirmacao():
     assert not chamadas('PUT', rota, desde), 'gravou com a confirmação negada'
     perguntas = textos('question', inicio)
     assert perguntas, 'gravou o piso acima da versão aberta sem perguntar'
-    for trecho in ('SAP_Gerente 9.0.0', 'versão aberta nesta máquina é a 2.5.0', 'se trancar fora do QGIS', TELA_WEB):
+    for trecho in ('SAP_Gerente 9.0.0', 'versão aberta nesta máquina é a 2.6.0', 'se trancar fora do QGIS', TELA_WEB):
         assert trecho in perguntas[-1], (trecho, perguntas[-1])
     vistos.append('9.0.0 negado')
 
@@ -2703,7 +2677,7 @@ def piso_do_sap_fg_no_gerenciador_com_confirmacao():
         ESTADO.plugins = [p for p in ESTADO.plugins if p['nome'] != 'PluginDoOperador']
         for p in ESTADO.plugins:
             if p['id'] == 4:
-                p['versao_minima'] = '2.5.0'
+                p['versao_minima'] = '2.6.0'
     return '; '.join(vistos)
 
 
@@ -2779,6 +2753,232 @@ def item6_remover_feicoes_nao_depende_de_postgres():
     return 'sem dependência de provedor'
 
 
+# --- O bloco sai do SAP 3.0 (2.6.0, SAP 3.57.0, decisão do chefe, 2026-12-07) --
+#
+# Tudo o que pendurava no bloco pendura no lote. Os três diálogos novos falam as
+# rotas do lote contra o servidor falso, que recusa o corpo como o Joi estrito
+# do servidor (chave a mais, tipo errado ou lista vazia dá 400). Cada cenário
+# reprova a 2.5.0: as ações não existem no painel e as rotas do bloco saíram.
+
+ACOES_DO_BLOCO = ['Criar Bloco', 'Alterar Bloco de Unidade de Trabalho', 'Versionar Bloco',
+                  'Criar Integração do Bloco', 'Associar Insumos ao Bloco', 'Associar Usuários à Blocos']
+ACOES_DO_LOTE = ['Prioridade dos Lotes', 'Associar Usuários a Lotes', 'Associar Insumos ao Lote']
+
+
+def _dadosDaTabela(tabela, colunas):
+    return [[tabela.model().index(i, c).data() for c in colunas] for i in range(tabela.rowCount())]
+
+
+def _linhaPorId(tabela, coluna, valor):
+    for i in range(tabela.rowCount()):
+        if str(tabela.model().index(i, coluna).data()) == str(valor):
+            return i
+    raise AssertionError('{0} não está na coluna {1}: {2}'.format(valor, coluna, _dadosDaTabela(tabela, [coluna])))
+
+
+@cenario
+def g0_bloco_fora_do_painel_e_das_telas():
+    """O bloco saiu do painel: nenhuma das seis ações do bloco, as três do lote presentes; "Gerar Unidades de Trabalho" (simples e avançado) sem o combo de blocos, "Carregar Unidades de Trabalho" sem o campo `bloco_id`, "Gerenciar Fila Prioritária" e "Status dos Operadores" sem a coluna Bloco; e nenhuma chamada da fumaça inteira a rota de bloco nem a `habilitacao_bloco`. Reprova a 2.5.0, que tem as ações, o combo, o campo e as colunas."""
+    sobram = [n for n in ACOES_DO_BLOCO if n in dock.widgets]
+    assert not sobram, 'ações do bloco no painel: {0}'.format(sobram)
+    faltam = [n for n in ACOES_DO_LOTE if n not in dock.widgets]
+    assert not faltam, 'ações do lote fora do painel: {0}'.format(faltam)
+    for nome in ('Gerar Unidades de Trabalho', 'Gerar Unidades de Trabalho Avançado'):
+        w = abrir(nome)
+        assert not hasattr(w, 'blocksCb'), '{0} ainda tem o combo de blocos'.format(nome)
+        w.close()
+    w = abrir('Carregar Unidades de Trabalho')
+    assert not hasattr(w, 'blockIdFieldCb'), 'Carregar Unidades de Trabalho ainda mapeia o bloco_id'
+    w.close()
+    for nome in ('Gerenciar Fila Prioritária', 'Status dos Operadores'):
+        w = abrir(nome)
+        cabecalhos = [w.tableWidget.horizontalHeaderItem(i).text() for i in range(w.tableWidget.columnCount())]
+        assert 'Bloco' not in cabecalhos and 'Lote' in cabecalhos, '{0}: {1}'.format(nome, cabecalhos)
+        w.close()
+    with ESTADO.lock:
+        doBloco = sorted({c['caminho'] for c in ESTADO.chamadas
+                          if '/bloco' in c['caminho'] or 'habilitacao_bloco' in c['caminho']})
+    assert not doBloco, 'chamadas a rotas do bloco: {0}'.format(doBloco)
+    return 'sem as {0} ações do bloco; com as {1} do lote'.format(len(ACOES_DO_BLOCO), len(ACOES_DO_LOTE))
+
+
+@cenario
+def g1_prioridade_dos_lotes():
+    """"Prioridade dos Lotes" (no lugar de "Criar Bloco"): lista `GET /producao/prioridade_lote?status=execucao` na ordem da fila (o lote 10 com prioridade 1, o 11 "sem prioridade (fim da fila)", o 12 concluído fora), e "Exibir lotes encerrados" pede a lista sem filtro; editar o lote sem prioridade recusa na tela o texto e o número fora de 32 bits sem ir ao servidor e grava `PUT {prioridades: [{lote_id: 11, prioridade: 2}]}` com a prioridade INTEIRA; excluir devolve o lote ao fim da fila por `DELETE {lote_ids: [10]}`, e no lote já sem prioridade só avisa. Reprova a 2.5.0 (a ação não existe) e um formulário que mandasse a prioridade como texto, que o validador estrito do servidor recusa."""
+    rota = '/api/producao/prioridade_lote'
+    with ESTADO.lock:
+        ESTADO.prioridadesLote = {10: 1, 12: 3}
+    desde = len(ESTADO.chamadas)
+    w = abrir('Prioridade dos Lotes')
+    leituras = chamadas('GET', rota, desde)
+    assert leituras and leituras[-1]['query'] == 'status=execucao', leituras
+    linhas = _dadosDaTabela(w.tableWidget, [0, 2, 4, 5])
+    assert linhas == [[10, 'Lote 10', 1, 'Em execução'], [11, 'Lote 11', 'sem prioridade (fim da fila)', 'Pausado']], linhas
+    desde = len(ESTADO.chamadas)
+    w.showFinishedCheckBox.setChecked(True)
+    APP.processEvents()
+    leituras = chamadas('GET', rota, desde)
+    assert leituras and leituras[-1]['query'] == '', leituras
+    assert [l[0] for l in _dadosDaTabela(w.tableWidget, [0])] == [10, 12, 11], _dadosDaTabela(w.tableWidget, [0])
+    w.showFinishedCheckBox.setChecked(False)
+    APP.processEvents()
+
+    # Editar o lote 11, que não tem linha: o combo fica preso no lote da linha.
+    w.handleEditBtn(w.tableWidget.model().index(_linhaPorId(w.tableWidget, 0, 11), 1))
+    form = w.lotPriorityFormDlg
+    assert form.lotsCb.itemData(form.lotsCb.currentIndex()) == 11 and not form.lotsCb.isEnabled(), itens(form.lotsCb)
+    assert form.priorityLe.text() == '', form.priorityLe.text()
+    for recusado in ('dois', '2147483648', ''):
+        inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+        form.priorityLe.setText(recusado)
+        form.okBtn.click()
+        APP.processEvents()
+        assert not chamadas('PUT', rota, desde), 'gravou a prioridade {0!r}'.format(recusado)
+        assert textos('critical', inicio), 'aceitou a prioridade {0!r} sem aviso'.format(recusado)
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    form.priorityLe.setText(' 2 ')
+    form.okBtn.click()
+    APP.processEvents()
+    puts = chamadas('PUT', rota, desde)
+    assert puts and puts[-1]['status'] == 200, puts
+    assert puts[-1]['corpo'] == {'prioridades': [{'lote_id': 11, 'prioridade': 2}]}, puts[-1]['corpo']
+    assert isinstance(puts[-1]['corpo']['prioridades'][0]['prioridade'], int)
+    assert 'Prioridades dos lotes gravadas com sucesso' in textos('information', inicio), textos(None, inicio)
+    assert _dadosDaTabela(w.tableWidget, [0, 4]) == [[10, 1], [11, 2]], _dadosDaTabela(w.tableWidget, [0, 4])
+
+    # "Adicionar": o combo traz os lotes do acervo (`GET /gerencia_producao/lotes`).
+    w.on_addFormBtn_clicked()
+    novo = w.lotPriorityFormDlg
+    assert novo.lotsCb.isEnabled() and novo.lotsCb.findData(10) > 0, itens(novo.lotsCb)
+    novo.close()
+
+    # Excluir o lote 10: volta ao fim da fila. A confirmação responde sim
+    # direto: a comparação do `QuestionMessageBox` com o número cru do botão
+    # não é o que este cenário mede.
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(w, 'showQuestion', lambda *a: True):
+        w.handleDeleteBtn(w.tableWidget.model().index(_linhaPorId(w.tableWidget, 0, 10), 1))
+    APP.processEvents()
+    apagados = chamadas('DELETE', rota, desde)
+    assert apagados and apagados[-1]['corpo'] == {'lote_ids': [10]} and apagados[-1]['status'] == 200, apagados
+    linha10 = _dadosDaTabela(w.tableWidget, [0, 4])
+    assert [11, 2] == linha10[0] and [10, 'sem prioridade (fim da fila)'] == linha10[1], linha10
+
+    # O lote já sem prioridade só avisa.
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w.handleDeleteBtn(w.tableWidget.model().index(_linhaPorId(w.tableWidget, 0, 10), 1))
+    APP.processEvents()
+    assert not chamadas('DELETE', rota, desde), 'apagou a prioridade que não existe'
+    assert any('fim da fila' in t for t in textos('information', inicio)), textos(None, inicio)
+    w.close()
+    with ESTADO.lock:
+        ESTADO.prioridadesLote = {10: 1, 12: 3}
+    return 'PUT {0}; DELETE {1}'.format(puts[-1]['corpo'], apagados[-1]['corpo'])
+
+
+@cenario
+def g2_associar_usuarios_a_lotes():
+    """"Associar Usuários a Lotes" (no lugar de "Associar Usuários à Blocos"): a pessoa vê os lotes dela com a prioridade (`GET /gerencia_producao/habilitacao_lote`, o nome e a prioridade do lote na própria linha); "Adicionar Múltiplos" não oferece quem já está habilitado no lote e grava `POST {habilitacao_lote: [{usuario_uuid, lote_id}]}`; editar grava `PUT` com o `id`; excluir, `DELETE {habilitacao_lote_ids}`. Reprova a 2.5.0 (fala `habilitacao_bloco`, com `bloco_id`) e uma tela que oferecesse a pessoa já habilitada, que o servidor recusa pela dupla única."""
+    rota = '/api/gerencia_producao/habilitacao_lote'
+    executor = servidor_falso.EXECUTOR_CAMPO
+    operador = servidor_falso.OPERADOR_HABILITADO
+    with ESTADO.lock:
+        ESTADO.habilitacoesLote = [{'id': 1, 'usuario_uuid': operador, 'lote_id': 10}]
+        ESTADO.seqHabilitacaoLote = 1
+        ESTADO.prioridadesLote = {10: 1, 12: 3}
+    w = abrir('Associar Usuários a Lotes')
+    w.userCb.setCurrentIndex(w.userCb.findData(operador))
+    APP.processEvents()
+    assert _dadosDaTabela(w.tableWidget, [0, 1, 2, 3]) == [['1', '10', 'Lote 10', '1']], \
+        _dadosDaTabela(w.tableWidget, [0, 1, 2, 3])
+
+    # Adicionar Múltiplos no lote 10: o operador já está nele e não aparece.
+    w.on_addMultiBtn_clicked()
+    multi = w.addUsersToLot
+    multi.lotsCb.setCurrentIndex(multi.lotsCb.findData(10))
+    APP.processEvents()
+    oferecidos = sorted(c.objectName() for c in multi.getAllCheckBox())
+    assert oferecidos == [executor], 'oferecidos no lote 10: {0}'.format(oferecidos)
+    multi.getAllCheckBox()[0].setChecked(True)
+    desde = len(ESTADO.chamadas)
+    multi.saveBtn.click()
+    APP.processEvents()
+    posts = chamadas('POST', rota, desde)
+    assert posts and posts[-1]['status'] == 201, posts
+    assert posts[-1]['corpo'] == {'habilitacao_lote': [{'usuario_uuid': executor, 'lote_id': 10}]}, posts[-1]['corpo']
+
+    # Editar a habilitação do operador: PUT com o id.
+    desde = len(ESTADO.chamadas)
+    w.handleEditBtn(w.tableWidget.model().index(0, 4))
+    edicao = w.addUserLot
+    assert edicao.lotsCb.itemData(edicao.lotsCb.currentIndex()) == 10, itens(edicao.lotsCb)
+    assert edicao.priorityLb.text() == '<b>1</b>', edicao.priorityLb.text()
+    edicao.saveBtn.click()
+    APP.processEvents()
+    puts = chamadas('PUT', rota, desde)
+    assert puts and puts[-1]['status'] == 200, puts
+    assert puts[-1]['corpo'] == {'habilitacao_lote': [{'id': 1, 'usuario_uuid': operador, 'lote_id': 10}]}, \
+        puts[-1]['corpo']
+
+    # Adicionar para o operador: o lote 10, onde ele já está, sai da escolha.
+    w.on_addBtn_clicked()
+    assert w.addUserLot.lotsCb.findData(10) < 0, itens(w.addUserLot.lotsCb)
+    w.addUserLot.close()
+
+    # Excluir a habilitação do executor.
+    w.userCb.setCurrentIndex(w.userCb.findData(executor))
+    APP.processEvents()
+    linhas = _dadosDaTabela(w.tableWidget, [0, 1])
+    assert len(linhas) == 1 and linhas[0][1] == '10', linhas
+    desde = len(ESTADO.chamadas)
+    with mock.patch.object(w, 'showQuestion', lambda *a: True):
+        w.handleDeleteBtn(w.tableWidget.model().index(0, 4))
+    APP.processEvents()
+    apagados = chamadas('DELETE', rota, desde)
+    assert apagados and apagados[-1]['corpo'] == {'habilitacao_lote_ids': [int(linhas[0][0])]}, apagados
+    assert w.tableWidget.rowCount() == 0, _dadosDaTabela(w.tableWidget, [0, 1])
+    w.close()
+    with ESTADO.lock:
+        ESTADO.habilitacoesLote = [{'id': 1, 'usuario_uuid': operador, 'lote_id': 10}]
+        ESTADO.seqHabilitacaoLote = 1
+    return 'POST {0}; PUT {1}; DELETE {2}'.format(posts[-1]['corpo'], puts[-1]['corpo'], apagados[-1]['corpo'])
+
+
+@cenario
+def g3_associar_insumos_ao_lote():
+    """"Associar Insumos ao Lote" (no lugar de "Associar Insumos ao Bloco"): o combo é de LOTE e o pedido é `POST /producao/lote/insumos {lote_id, subfase_ids, grupo_insumo_id, estrategia_id, caminho_padrao}`, com as subfases do lote marcadas no seletor; sem o lote, recusa na tela sem ir ao servidor. Reprova a 2.5.0 (`POST /producao/bloco/insumos` com `bloco_id`, que o servidor 3.57.0 não tem)."""
+    rota = '/api/producao/lote/insumos'
+    with ESTADO.lock:
+        ESTADO.insumosLote = []
+    w = abrir('Associar Insumos ao Lote')
+    assert not hasattr(w, 'blocksCb'), 'o diálogo ainda tem o combo de bloco'
+    assert w.lotsCb.findData(10) > 0, itens(w.lotsCb)
+    w.inputGroupsCb.setCurrentIndex(w.inputGroupsCb.findData(3))
+    w.associationStrategyCb.setCurrentIndex(w.associationStrategyCb.findData(1))
+    w.subphasesSelector.loadSteps(10)
+    APP.processEvents()
+    caixas = {c.objectName(): c for c in w.subphasesSelector.getAllCheckBox()}
+    assert sorted(caixas) == ['31', '32'], sorted(caixas)
+    caixas['31'].setChecked(True)
+    w.defaultPathLe.setText('insumos/lote_10')
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w.okBtn.click()
+    APP.processEvents()
+    assert not chamadas('POST', rota, desde), 'associou sem o lote'
+    assert textos('critical', inicio), 'sem aviso do lote faltando'
+    w.lotsCb.setCurrentIndex(w.lotsCb.findData(10))
+    inicio, desde = len(MENSAGENS), len(ESTADO.chamadas)
+    w.okBtn.click()
+    APP.processEvents()
+    posts = chamadas('POST', rota, desde)
+    assert posts and posts[-1]['status'] == 201, posts
+    assert posts[-1]['corpo'] == {'lote_id': 10, 'subfase_ids': [31], 'grupo_insumo_id': 3, 'estrategia_id': 1,
+                                  'caminho_padrao': 'insumos/lote_10'}, posts[-1]['corpo']
+    assert 'Insumos associados com sucesso' in textos('information', inicio), textos(None, inicio)
+    w.close()
+    return 'POST {0}'.format(posts[-1]['corpo'])
+
+
 # --- Camadas de acompanhamento pelo provedor `sapacompanhamento` (2.5.0) ------
 #
 # Decisão do chefe, 2026-12-03: as camadas de acompanhamento vêm das rotas
@@ -2791,7 +2991,7 @@ from qgis.core import (  # noqa: E402
 )
 from qgis.PyQt.QtCore import QMetaType  # noqa: E402
 
-NOMES_ACOMPANHAMENTO = ['bloco', 'lote_10_linha_1', 'lote_10_subfase_31', 'lote_10_subfase_32']
+NOMES_ACOMPANHAMENTO = ['lote', 'lote_10_linha_1', 'lote_10_subfase_31', 'lote_10_subfase_32']
 ROTA_ACOMPANHAMENTO = '/api/camadas_acompanhamento'
 
 
@@ -2855,11 +3055,42 @@ def acompanhamento_carregar_pelo_provedor_sem_postgres():
     filtros = set(catalogos[0]['query'].split('&'))
     assert {'em_andamento_projeto=true', 'em_andamento_lote=true'} <= filtros, catalogos[0]['query']
     assert not textos('critical', inicio), textos('critical', inicio)
-    # O bloco em andamento: o filtro do painel vale sobre o provedor.
-    bloco = porNome['bloco']
-    assert bloco.subsetString().startswith('bloco_status NOT IN'), bloco.subsetString()
-    assert sorted(f['id'] for f in bloco.getFeatures()) == [20], 'o filtro do bloco não valeu'
+    # Pela CHAVE do parâmetro: o texto 'lote=' casa também com o
+    # `em_andamento_lote=true`, que é o filtro certo.
+    assert not any(f.split('=', 1)[0] == 'lote' for f in filtros), 'filtrou o lote sem escolha: {0}'.format(catalogos[0]['query'])
+    # A camada de lotes (2.6.0, era a de blocos), no grupo "Lotes": sem lote
+    # escolhido, o filtro do painel (lote não concluído) vale sobre o provedor.
+    lote = porNome['lote']
+    assert lote.subsetString().startswith('lote_status NOT IN'), lote.subsetString()
+    assert sorted(f['id'] for f in lote.getFeatures()) == [10], 'o filtro do lote não valeu'
+    grupo = QgsProject.instance().layerTreeRoot().findLayer(lote.id()).parent()
+    assert grupo.name() == 'Lotes', grupo.name()
     return 'camadas: {0}; catálogo ?{1}'.format(sorted(porNome), catalogos[0]['query'])
+
+
+@cenario
+def acompanhamento_filtro_por_lote():
+    """"Carregar Camadas de Acompanhamento" com um lote escolhido no combo "Lote:" (2.6.0, era o combo de bloco): o catálogo vem com `?lote=<id>`, a camada `lote` filtra a feição pelo `"id"` do lote e as camadas de linha e de subfase do lote abrem todas (o servidor já as recorta; não há coluna de bloco a filtrar). Reprova a 2.5.0, que pedia `?bloco=` (400 no servidor 3.57.0), filtrava a subfase por `"bloco"` e escondia as camadas de linha com bloco escolhido."""
+    _limparProjeto()
+    w = abrir('Carregar Camadas de Acompanhamento')
+    assert not hasattr(w, 'blockCb'), 'o painel ainda tem o combo de bloco'
+    assert w.lotCb.itemText(0) == 'Todos os lotes' and w.lotCb.itemData(0) is None, itens(w.lotCb)
+    idx = next(i for i in range(w.lotCb.count()) if (w.lotCb.itemData(i) or {}).get('id') == 10)
+    w.lotCb.setCurrentIndex(idx)
+    desde = len(ESTADO.chamadas)
+    w.runFunction()
+    APP.processEvents()
+    porNome = {c.dataProvider().uri().table(): c for c in QgsProject.instance().mapLayers().values()}
+    catalogos = [c for c in chamadas('GET', desde=desde) if c['caminho'] == ROTA_ACOMPANHAMENTO]
+    assert len(catalogos) == 1 and 'lote=10' in catalogos[0]['query'].split('&'), catalogos
+    assert sorted(porNome) == NOMES_ACOMPANHAMENTO, sorted(porNome)
+    lote = porNome['lote']
+    assert lote.subsetString().replace(' ', '') == '"id"=10', lote.subsetString()
+    assert sorted(f['id'] for f in lote.getFeatures()) == [10], 'o filtro do lote não valeu'
+    semFiltro = [n for n, c in porNome.items() if n != 'lote' and c.subsetString()]
+    assert not semFiltro, 'camada de linha ou de subfase filtrada: {0}'.format(
+        {n: porNome[n].subsetString() for n in semFiltro})
+    return 'catálogo ?{0}; lote filtrado por {1}'.format(catalogos[0]['query'], lote.subsetString())
 
 
 @cenario
@@ -2869,22 +3100,23 @@ def acompanhamento_nome_da_camada_preservado():
     rotulos = {n: c.name() for n, c in porNome.items()}
     assert rotulos == {
         'lote_10_subfase_31': 'Edição da base', 'lote_10_subfase_32': 'Integração na base',
-        'lote_10_linha_1': 'Lote 10 - Carta topográfica', 'bloco': 'bloco'}, rotulos
+        'lote_10_linha_1': 'Lote 10 - Carta topográfica', 'lote': 'lote'}, rotulos
     esquemas = {c.dataProvider().uri().schema() for c in porNome.values()}
     assert esquemas == {'acompanhamento'}, esquemas
     sub = porNome['lote_10_subfase_31']
-    bloco = porNome['bloco']
+    lote = porNome['lote']
     sub.selectByIds([1, 2])
     qgis.utils.iface.activeLayer = lambda: sub
     try:
-        valores = controller.getValuesFromLayer('alterBlock', 'workUnit', raiseOnError=True)
+        # "Alterar Bloco" saiu na 2.6.0; a mesma extração de ids pela UT.
+        valores = controller.getValuesFromLayer('deleteWorkUnits', 'workUnit', raiseOnError=True)
     finally:
         del qgis.utils.iface.activeLayer
     assert sorted(valores.split(',')) == ['1', '2'], 'ids da seleção: {0!r}'.format(valores)
 
     class Arvore:
         def selectedLayers(self):
-            return [sub, bloco]
+            return [sub, lote]
 
         def selectAll(self):
             pass
@@ -2899,7 +3131,7 @@ def acompanhamento_nome_da_camada_preservado():
         achadas = CreateNewMapView().getLayersByName(['lote_10_subfase_31'])
     finally:
         del qgis.utils.iface.layerTreeView
-    assert telas == 'lote_10_subfase_31,bloco', telas
+    assert telas == 'lote_10_subfase_31,lote', telas
     assert achadas == [sub], achadas
     from SAP_Gerente.modules.qgis.api.qgisApi import QgisApi
     assert QgisApi().findVectorLayer('acompanhamento', 'lote_10_subfase_31') == [sub]
@@ -2928,11 +3160,16 @@ def acompanhamento_extensao_na_abertura_e_contagem():
                      'disponivel': QMetaType.Type.Bool, 's_1_execucao_situacao': QMetaType.Type.QString}, tipos
     assert not {'dado_producao', 'configuracao_producao'} & set(campos.names()), campos.names()
     um = next(f for f in feicoes if f['id'] == 1)
-    assert um['disponivel'] is True and um['lote_id'] == 10 and um['bloco'] == 'Bloco 20', um.attributes()
+    assert um['disponivel'] is True and um['lote_id'] == 10, um.attributes()
+    assert 'bloco' not in campos.names(), 'a subfase ainda tem a coluna bloco: {0}'.format(campos.names())
     assert camada.wkbType() == Qgis.WkbType.Polygon and camada.crs().authid() == 'EPSG:4674'
     assert um.id() == 1, 'o fid não é o id: {0}'.format(um.id())
-    bloco = _abrirCamada('bloco')
-    assert bloco.wkbType() == Qgis.WkbType.MultiPolygon, bloco.wkbType()
+    lote = _abrirCamada('lote')
+    assert lote.wkbType() == Qgis.WkbType.MultiPolygon, lote.wkbType()
+    # O lote sem linha em `producao.prioridade_lote` vem com a prioridade nula.
+    from qgis.core import NULL
+    semPrioridade = next(f for f in lote.getFeatures() if f['id'] == 11)
+    assert semPrioridade['prioridade'] is None or semPrioridade['prioridade'] == NULL, semPrioridade['prioridade']
     return 'extensão {0}; 12 feições; tipos {1}'.format(lida, sorted(tipos))
 
 
@@ -3009,19 +3246,19 @@ def acompanhamento_recarregar_quando_o_esquema_muda():
 
 @cenario
 def acompanhamento_estilo_do_servidor():
-    """O QML de `/:nome/estilo` é aplicado na carga (regras do servidor); a camada de bloco, de estilo `null`, abre com o estilo padrão e sem erro. Reprova um carregamento que não peça o estilo."""
+    """O QML de `/:nome/estilo` é aplicado na carga (regras do servidor); a camada de lotes, de estilo `null`, abre com o estilo padrão e sem erro. Reprova um carregamento que não peça o estilo."""
     _limparProjeto()
     desde = len(ESTADO.chamadas)
     inicio = len(MENSAGENS)
     sub = qgisCtrl.loadAcompanhamentoLayer(sap.getServer(), 'lote_10_subfase_31', 'Edição da base')
-    bloco = qgisCtrl.loadAcompanhamentoLayer(sap.getServer(), 'bloco', 'bloco')
+    lote = qgisCtrl.loadAcompanhamentoLayer(sap.getServer(), 'lote', 'lote')
     assert sub.renderer().type() == 'RuleRenderer', sub.renderer().type()
     rotulos = [r.label() for r in sub.renderer().rootRule().children()]
     import servidor_falso_acompanhamento
     assert servidor_falso_acompanhamento.ROTULO_DA_REGRA in rotulos, rotulos
-    assert bloco.renderer().type() != 'RuleRenderer', bloco.renderer().type()
+    assert lote.renderer().type() != 'RuleRenderer', lote.renderer().type()
     estilos = [c['caminho'] for c in chamadas('GET', desde=desde) if c['caminho'].endswith('/estilo')]
-    assert sorted(estilos) == [ROTA_ACOMPANHAMENTO + '/bloco/estilo',
+    assert sorted(estilos) == [ROTA_ACOMPANHAMENTO + '/lote/estilo',
                                ROTA_ACOMPANHAMENTO + '/lote_10_subfase_31/estilo'], estilos
     assert not textos('critical', inicio), textos('critical', inicio)
     return 'regras {0}'.format(rotulos)
@@ -3250,10 +3487,9 @@ ACOES_DOS_TIPOS_1_A_3 = ('Redefinir Permissões', 'Revogar Permissões', 'Revoga
 # do Versionamento" não existe no painel e "Acompanhar Versionamento" não tem
 # os botões da sessão.
 
-def _conflitos(nivel='bloco', alvo=20):
+def _conflitos(alvo=10):
+    # O painel é só por lote desde a 2.6.0 (o bloco saiu do SAP 3.0).
     w = abrir('Conflitos do Versionamento')
-    w.nivelCb.setCurrentIndex(w.nivelCb.findData(nivel))
-    APP.processEvents()
     w.alvoCb.setCurrentIndex(w.alvoCb.findData(alvo))
     APP.processEvents()
     return w
@@ -3276,11 +3512,15 @@ def _escritasDoVersionamento(desde):
 
 
 @cenario
-def f3_conflitos_por_bloco_e_lote_ordenados_pela_idade():
-    """"Conflitos do Versionamento", contra a forma de `conflitos.resumo` do servidor 3.56.0: por bloco (`GET /versionamento/bloco/:id/conflitos`) e por lote (`lote/:id/conflitos`), a contagem por tipo com o rótulo em português dos tipos REAIS do serviço (`concurrent_update`, `concurrent_insert`, `delete_update`), por operador (com o LOGIN quando o SAP não conhece a pessoa e `operador_nome` vem nulo) e as sessões abertas da MAIS VELHA para a mais nova (o servidor falso manda a nova primeiro), com a parada há mais de 2 dias destacada em cor e marcada "(parada)", a nova sem destaque e a sessão `truncado` marcada "(lista truncada)" também no resumo; "Presença no bloco" só no nível bloco. Reprova a 2.5.0 sem esta obra (a ação não existe no painel), a primeira versão desta tela (rótulos inventados, `both_changed`, que deixavam a chave crua, e operador vazio com o nome nulo) e uma tela que mostrasse as sessões na ordem do servidor ou sem o destaque."""
+def f3_conflitos_por_lote_ordenados_pela_idade():
+    """"Conflitos do Versionamento", contra a forma de `conflitos.resumo` do servidor 3.56.0: por lote (`GET /versionamento/lote/:id/conflitos`, o único nível desde a 2.6.0, sem a escolha de nível), a contagem por tipo com o rótulo em português dos tipos REAIS do serviço (`concurrent_update`, `concurrent_insert`, `delete_update`), por operador (com o LOGIN quando o SAP não conhece a pessoa e `operador_nome` vem nulo) e as sessões abertas da MAIS VELHA para a mais nova (o servidor falso manda a nova primeiro), com a parada há mais de 2 dias destacada em cor e marcada "(parada)", a nova sem destaque e a sessão `truncado` marcada "(lista truncada)" também no resumo; "Presença no lote" ligada. Reprova a 2.5.0 sem esta obra (a ação não existe no painel), a primeira versão desta tela (rótulos inventados, `both_changed`, que deixavam a chave crua, e operador vazio com o nome nulo) e uma tela que mostrasse as sessões na ordem do servidor ou sem o destaque."""
     desde = len(ESTADO.chamadas)
-    w = _conflitos('bloco', 20)
-    assert chamadas('GET', '/api/versionamento/bloco/20/conflitos', desde), 'não leu os conflitos do bloco 20'
+    w = _conflitos(10)
+    assert not hasattr(w, 'nivelCb'), 'o painel ainda tem a escolha de nível'
+    assert w.nivel() == 'lote', w.nivel()
+    assert chamadas('GET', '/api/versionamento/lote/10/conflitos', desde), 'não leu os conflitos do lote 10'
+    assert not [c for c in chamadas('GET', '/api/versionamento/', desde) if '/bloco/' in c['caminho']], \
+        'pediu rota de bloco'
     tipos = {linha[0]: linha[1] for linha in _tabelaTexto(w.tiposTb, 2)}
     assert tipos == {'edição concorrente do mesmo campo': '3', 'inclusão concorrente': '1',
                      'exclusão contra edição': '1'}, tipos
@@ -3304,13 +3544,7 @@ def f3_conflitos_por_bloco_e_lote_ordenados_pela_idade():
         w.resumoLb.text()
     import re as _re
     assert _re.fullmatch(r'\d{2}/\d{2}/\d{4} \d{2}:\d{2}', w.sessoesTb.item(0, 4).text()), w.sessoesTb.item(0, 4).text()
-    assert w.presencaBtn.isEnabled(), 'presença desligada no nível bloco'
-    desde = len(ESTADO.chamadas)
-    w.nivelCb.setCurrentIndex(w.nivelCb.findData('lote'))
-    APP.processEvents()
-    assert w.alvoCb.itemData(w.alvoCb.currentIndex()) == 10, itens(w.alvoCb)
-    assert chamadas('GET', '/api/versionamento/lote/10/conflitos', desde), 'não leu os conflitos do lote 10'
-    assert not w.presencaBtn.isEnabled(), 'presença ligada no nível lote'
+    assert w.presencaBtn.isEnabled() and w.presencaBtn.text() == 'Presença no lote', w.presencaBtn.text()
     assert not _escritasDoVersionamento(desde), 'o painel escreveu: {0}'.format(_escritasDoVersionamento(desde))
     w.close()
     return 'sessões {0}; destaque {1}'.format(sessoes, fundos)
@@ -3319,7 +3553,7 @@ def f3_conflitos_por_bloco_e_lote_ordenados_pela_idade():
 @cenario
 def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
     """"Abrir sessão só para ver": localiza a sessão no repositório onde ela mora (`GET .../sessions/:sid`), lista os itens (`GET .../items`, com o `nome` que o repasse põe ao lado de cada login) com o tipo do conflito em português (o `kind`), e, no item, os campos em Original, as duas edições com o AUTOR (o login quando o `nome` vem nulo) e a DATA em Brasília (01/12/2026 13:05 UTC sai 10:05) e o Resultado "(a decidir)", mais a revisão com a nota; sem nenhum botão de decisão nem campo de justificativa, e sem NENHUMA escrita no versionamento; o histórico da feição sai de `GET .../features/:classe/:dsg_id/decisions`. Quando a cópia da tela de conflito do Operador aceitar `somenteLeitura`, é ela que abre, com o sinal ligado. Reprova a 2.5.0 sem esta obra e uma tela que mostrasse "ours/theirs", a chave crua do tipo, a hora em UTC ou botões de decisão."""
-    w = _conflitos('bloco', 20)
+    w = _conflitos(10)
     w.sessoesTb.selectRow(_linhaDaSessao(w, servidor_falso.SESSAO_VELHA))
     desde = len(ESTADO.chamadas)
     # O visualizador deste arquivo é o caminho de quando a cópia da tela do
@@ -3330,9 +3564,9 @@ def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
         w.verSessao()
     v = w.ultimoDialogo
     assert isinstance(v, moduloVersionamento.SessaoSomenteLeitura), type(v)
-    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-velha-1', desde), \
+    assert chamadas('GET', '/api/versionamento/servico/repos/lote-10/sessions/sessao-velha-1', desde), \
         'não localizou a sessão'
-    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-velha-1/items', desde), \
+    assert chamadas('GET', '/api/versionamento/servico/repos/lote-10/sessions/sessao-velha-1/items', desde), \
         'não leu os itens da sessão'
     assert v.itensTb.rowCount() == 2, v.itensTb.rowCount()
     situacoes = [v.itensTb.item(i, 2).text() for i in range(2)]
@@ -3351,7 +3585,7 @@ def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
         cabecalho
     assert cabecalho[3] == 'Edição de Sgt Fulano em 02/12/2026 15:30 (origem)', cabecalho
     campos = {linha[0]: linha[1:] for linha in _tabelaTexto(v.camposTb, 5)}
-    assert campos.get('nome') == ['Original', 'Do bloco', 'Do operador', '(a decidir)'], campos
+    assert campos.get('nome') == ['Original', 'Do lote', 'Do operador', '(a decidir)'], campos
     detalhes = v.detalhesTe.toPlainText()
     assert 'Revisado por Sgt Fulano em 02/12/2026 16:00: Conferir com a imagem de 2025' in detalhes, detalhes
     v.itensTb.selectRow(1)
@@ -3364,14 +3598,14 @@ def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
     APP.processEvents()
     assert v.itensTb.rowCount() == 3, 'sem o filtro: {0} itens'.format(v.itensTb.rowCount())
     assert any('conflicts=false' in c['query'] for c in chamadas(
-        'GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-velha-1/items', desde))
+        'GET', '/api/versionamento/servico/repos/lote-10/sessions/sessao-velha-1/items', desde))
     linhaF11 = [v.itensTb.item(i, 0).text() for i in range(v.itensTb.rowCount())].index('f-11')
     v.itensTb.selectRow(linhaF11)
     with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
         v.historicoFeicaoBtn.click()
     h = v.ultimoDialogo
     assert isinstance(h, moduloVersionamento.HistoricoDecisoes), type(h)
-    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/features/{0}/f-11/decisions'.format(
+    assert chamadas('GET', '/api/versionamento/servico/repos/lote-10/features/{0}/f-11/decisions'.format(
         servidor_falso.CLASSE_CONFLITO), desde), 'não leu o histórico da feição'
     assert h.tabela.rowCount() == 1 and h.tabela.item(0, 1).text() == 'f-11', _tabelaTexto(h.tabela, 8)
     assert not _escritasDoVersionamento(desde), 'a tela só para ver escreveu: {0}'.format(
@@ -3392,7 +3626,7 @@ def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
             return 0
     with mock.patch.object(painel, 'ConflictDialog', TelaComSinal):
         w.verSessao()
-    assert TelaComSinal.visto == ('bloco-20', servidor_falso.SESSAO_VELHA, True), TelaComSinal.visto
+    assert TelaComSinal.visto == ('lote-10', servidor_falso.SESSAO_VELHA, True), TelaComSinal.visto
     assert TelaComSinal.iface is qgis.utils.iface, 'a tela do Operador abriu sem o iface (sem mapa)'
     w.close()
     return 'cabeçalho {0}; tela do Operador com o sinal: {1}'.format(cabecalho[2:4], TelaComSinal.visto)
@@ -3401,7 +3635,7 @@ def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
 @cenario
 def f3_historico_de_decisoes_da_sessao_com_nome_hora_de_brasilia_e_renumeracao():
     """"Histórico de decisões" de uma sessão, contra a forma `{decisions, truncated}` do serviço (`decision_brief`): a da atividade pelo SAP (`GET /versionamento/atividade/:id/sessao/decisoes`, com o NOME), a da integração pelo repasse (`GET .../sessions/:sid/decisions`, com o login quando o `nome` vem nulo); quem, quando em Brasília (20:15 UTC sai 17:15), a escolha pelo `result_kind` em português, a justificativa, a renumeração de "ficar com as duas" (`renumbered {from, to}`) e o tipo do conflito; no detalhe, a revisão que publicou (ou "Ainda não publicada"); a lista `truncated` avisa. Reprova a 2.5.0 sem esta obra, a primeira versão desta tela (lia `class`/`dsg_id`, que o serviço não manda, e calava `truncated`) e uma tela que mostrasse a hora em UTC ou calasse a renumeração."""
-    w = _conflitos('bloco', 20)
+    w = _conflitos(10)
     w.sessoesTb.selectRow(_linhaDaSessao(w, servidor_falso.SESSAO_VELHA))
     desde = len(ESTADO.chamadas)
     with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
@@ -3410,7 +3644,7 @@ def f3_historico_de_decisoes_da_sessao_com_nome_hora_de_brasilia_e_renumeracao()
     h = w.ultimoDialogo
     linhas = _tabelaTexto(h.tabela, 8)
     assert linhas[0] == [servidor_falso.CLASSE_CONFLITO, 'f-10', 'Sgt Fulano', '02/12/2026 17:15',
-                         'Manter a edição da origem', 'A edição do bloco é a da imagem nova', '',
+                         'Manter a edição da origem', 'A edição do lote é a da imagem nova', '',
                          'edição concorrente do mesmo campo'], linhas[0]
     assert linhas[1][3] == '02/12/2026 18:00' and linhas[1][4] == 'Ficar com as duas', linhas[1]
     assert linhas[1][6] == 'f-13 -> ' + servidor_falso.UUID_RENUMERADA, linhas[1]
@@ -3442,7 +3676,7 @@ def f3_historico_de_decisoes_da_sessao_com_nome_hora_de_brasilia_e_renumeracao()
     try:
         desdeMapa = len(ESTADO.chamadas)
         h.verNoMapaBtn.click()
-        assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/datasets', desdeMapa), \
+        assert chamadas('GET', '/api/versionamento/servico/repos/lote-10/datasets', desdeMapa), \
             'não leu o SRID da classe'
         assert len(h.bandas) == 4, 'bandas: {0}'.format(len(h.bandas))
         centro = h.bandas[0].asGeometry().centroid().asPoint()
@@ -3461,7 +3695,7 @@ def f3_historico_de_decisoes_da_sessao_com_nome_hora_de_brasilia_e_renumeracao()
     desde = len(ESTADO.chamadas)
     with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
         w.historico()
-    assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-nova-2/decisions', desde), \
+    assert chamadas('GET', '/api/versionamento/servico/repos/lote-10/sessions/sessao-nova-2/decisions', desde), \
         'não leu a sessão sem atividade pelo repasse'
     h2 = w.ultimoDialogo
     assert h2.tabela.item(0, 2).text() == 'sgt.fulano', _tabelaTexto(h2.tabela, 8)
@@ -3472,19 +3706,16 @@ def f3_historico_de_decisoes_da_sessao_com_nome_hora_de_brasilia_e_renumeracao()
 
 @cenario
 def f3_exportar_conflitos_em_geojson_e_csv():
-    """"Exportar conflitos": `GET /versionamento/(bloco|lote)/:id/exportar_conflitos?formato=geojson|csv` gravado no arquivo que o gerente escolheu (com a extensão do formato), byte a byte igual ao que o servidor mandou e sem sobrar `.part`; cancelar a escolha não chama o servidor. Reprova a 2.5.0 sem esta obra e uma exportação que gravasse o envelope, outro formato ou outro nível."""
-    w = _conflitos('bloco', 20)
+    """"Exportar conflitos": `GET /versionamento/lote/:id/exportar_conflitos?formato=geojson|csv` gravado no arquivo que o gerente escolheu (com a extensão do formato), byte a byte igual ao que o servidor mandou e sem sobrar `.part`; cancelar a escolha não chama o servidor. Reprova a 2.5.0 sem esta obra e uma exportação que gravasse o envelope, outro formato ou outro nível."""
+    w = _conflitos(10)
     pasta = tempfile.mkdtemp(prefix='fumaca_exportar_')
     base = os.path.join(pasta, 'reuniao')
     desde = len(ESTADO.chamadas)
     with mock.patch.object(QtWidgets.QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: ('', ''))):
         w.exportar()
-    assert not chamadas('GET', '/api/versionamento/bloco/20/exportar_conflitos', desde), 'exportou sem destino'
+    assert not chamadas('GET', '/api/versionamento/lote/10/exportar_conflitos', desde), 'exportou sem destino'
     gravados = []
-    for nivel, alvo in (('bloco', 20), ('lote', 10)):
-        if nivel == 'lote':
-            w.nivelCb.setCurrentIndex(w.nivelCb.findData('lote'))
-            APP.processEvents()
+    for nivel, alvo in (('lote', 10),):
         for formato in ('geojson', 'csv'):
             w.formatoCb.setCurrentIndex(w.formatoCb.findData(formato))
             destino = '{0}_{1}'.format(base, nivel)
@@ -3506,14 +3737,14 @@ def f3_exportar_conflitos_em_geojson_e_csv():
 
 
 @cenario
-def f4_presenca_no_bloco_como_camada_de_memoria():
-    """"Presença no bloco", contra a forma de `conflitos.presenca` do servidor 3.56.0: `GET /versionamento/bloco/:id/presenca` vira UMA camada de memória em EPSG:4326, "Presença no bloco <nome>", com as UTs (polígono e multipolígono), o nome do operador no rótulo (o login quando o nome vem nulo), `operador_login`, `repo_id` e o último salvamento em Brasília (18:30 UTC sai 15:30); `nao_lidos` do topo aparece na tela; pedir de novo substitui a camada. Reprova a 2.5.0 sem esta obra, a primeira versão desta camada (sem login nem `repo_id`, operador vazio com o nome nulo, `nao_lidos` calado) e uma camada que duplicasse a cada pedido ou mostrasse a hora em UTC."""
+def f4_presenca_no_lote_como_camada_de_memoria():
+    """"Presença no lote", contra a forma de `conflitos.presenca` do servidor 3.57.0 (era por bloco até a 3.56.0): `GET /versionamento/lote/:id/presenca` vira UMA camada de memória em EPSG:4326, "Presença no lote <nome>", com as UTs (polígono e multipolígono), o nome do operador no rótulo (o login quando o nome vem nulo), `operador_login`, `repo_id` e o último salvamento em Brasília (18:30 UTC sai 15:30); `nao_lidos` do topo aparece na tela; pedir de novo substitui a camada. Reprova a 2.5.0 sem esta obra, a primeira versão desta camada (sem login nem `repo_id`, operador vazio com o nome nulo, `nao_lidos` calado) e uma camada que duplicasse a cada pedido ou mostrasse a hora em UTC."""
     from qgis.core import QgsProject
-    w = _conflitos('bloco', 20)
+    w = _conflitos(10)
     desde = len(ESTADO.chamadas)
     w.presenca()
-    assert chamadas('GET', '/api/versionamento/bloco/20/presenca', desde), 'não leu a presença'
-    nome = 'Presença no bloco Bloco 20'
+    assert chamadas('GET', '/api/versionamento/lote/10/presenca', desde), 'não leu a presença'
+    nome = 'Presença no lote Lote 10'
     camadas = QgsProject.instance().mapLayersByName(nome)
     assert len(camadas) == 1, 'camadas: {0}'.format(len(camadas))
     camada = camadas[0]
@@ -3537,7 +3768,7 @@ def f4_presenca_no_bloco_como_camada_de_memoria():
 
 @cenario
 def f3_acompanhar_abre_sessao_historico_e_painel_de_conflitos():
-    """"Acompanhar Versionamento" ganha "Abrir sessão só para ver" e "Histórico de decisões" na linha com sessão (a do bloco, que mora no próprio repositório ou no pai: procurada nos dois) e "Conflitos por bloco ou lote", que abre o painel no nível do filtro; a linha sem sessão avisa e não chama o serviço. Reprova a 2.5.0 sem esta obra (os botões não existem)."""
+    """"Acompanhar Versionamento" ganha "Abrir sessão só para ver" e "Histórico de decisões" na linha com sessão (a do merge da atividade 90, gravada na linha dela e que MORA no pai, o lote: o serviço não a acha no clone e ela é procurada no pai) e "Conflitos por lote", que abre o painel no lote do filtro; a linha sem sessão avisa e não chama o serviço. Reprova a 2.5.0 sem esta obra (os botões não existem) e uma procura que parasse no clone."""
     cenario_falso(repositoriosComPendencia=True)
     try:
         w = abrir('Acompanhar Versionamento')
@@ -3548,21 +3779,26 @@ def f3_acompanhar_abre_sessao_historico_e_painel_de_conflitos():
         w.verSessaoBtn.click()
         assert any('não tem sessão' in t for t in textos(None, inicio)), textos(None, inicio)
         assert not chamadas('GET', '/api/versionamento/servico/', desde), 'chamou o serviço sem sessão'
-        w.tabela.selectRow(repos.index('bloco-20'))
+        w.tabela.selectRow(repos.index('atividade-90'))
         desde = len(ESTADO.chamadas)
+        sessao = servidor_falso.SESSAO_DA_ATIVIDADE
         # O visualizador deste arquivo, como no cenário da sessão só para ver.
         with mock.patch.object(moduloVersionamento, '_flagSomenteLeitura', lambda classe: None), \
                 mock.patch.object(moduloVersionamento.SessaoSomenteLeitura, 'exec', lambda self: 0):
             w.verSessaoBtn.click()
         v = w.ultimoDialogo
         assert isinstance(v, moduloVersionamento.SessaoSomenteLeitura), type(v)
-        assert (v.repoId, v.sessaoId) == ('bloco-20', 'sessao-bloco-1'), (v.repoId, v.sessaoId)
-        assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-bloco-1/items', desde)
+        assert (v.repoId, v.sessaoId) == ('lote-10', sessao), (v.repoId, v.sessaoId)
+        assert chamadas('GET', '/api/versionamento/servico/repos/atividade-90/sessions/' + sessao, desde), \
+            'não procurou a sessão no clone da atividade antes do pai'
+        assert chamadas('GET', '/api/versionamento/servico/repos/lote-10/sessions/{0}/items'.format(sessao), desde)
         desde = len(ESTADO.chamadas)
         with mock.patch.object(moduloVersionamento.HistoricoDecisoes, 'exec', lambda self: 0):
             w.historicoBtn.click()
-        assert chamadas('GET', '/api/versionamento/servico/repos/bloco-20/sessions/sessao-bloco-1/decisions', desde), \
-            'não leu o histórico da sessão do bloco'
+        # A sessão da atividade: o histórico vem pela rota do SAP, que diz
+        # onde ela mora (`repo_id` do lote).
+        assert chamadas('GET', '/api/versionamento/atividade/90/sessao/decisoes', desde), \
+            'não leu o histórico da sessão da atividade'
         assert isinstance(w.ultimoDialogo, moduloVersionamento.HistoricoDecisoes), type(w.ultimoDialogo)
         w.lotesCb.setCurrentIndex(w.lotesCb.findData(10))
         APP.processEvents()

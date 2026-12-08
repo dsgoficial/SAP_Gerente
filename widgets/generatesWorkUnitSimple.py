@@ -23,15 +23,9 @@ class GeneratesWorkUnitSimple(InputDialogV2):
         self.epsgLayout.addWidget(self.comboBoxProjection)
         self.overlapLe.setText('0.0')
         self.setWindowTitle('Gerar Unidades de Trabalho')
-        self.loadCombo(
-            self.blocksCb,
-            [ {'value': '', 'id': ''}]
-            +
-            [
-                {'value': d['nome'], 'id': d['id']}
-                for d in sorted(self.sap.getBlocks(), key=lambda b: b['nome'])
-            ]
-        )
+        # SEM O COMBO DE BLOCO (2.6.0, o bloco saiu do SAP 3.0): a UT pendura no
+        # lote, que se escolhe em "Carregar Unidades de Trabalho" e vai no nível
+        # de cima do POST (`lote_id`); a camada gerada não leva lote nem bloco.
         self.loadCombo(
             self.databasesCb,
             [ {'value': '', 'id': ''}]
@@ -82,7 +76,6 @@ class GeneratesWorkUnitSimple(InputDialogV2):
             'layer': layer,
             'overlap' : float(self.overlapLe.text()),
             'epsg': crsid,
-            'bloco_id': self.blocksCb.itemData(self.blocksCb.currentIndex()),
             'dado_producao_id': self.databasesCb.itemData(self.databasesCb.currentIndex()),
             'param': self.splitFactorsCb.itemData(self.splitFactorsCb.currentIndex()),
             'onlySelected': self.onlySelectedCkb.isChecked()

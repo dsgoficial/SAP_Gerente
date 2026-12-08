@@ -30,10 +30,15 @@ class CreateInputs(DockWidget):
         pass
 
     def validInput(self):
-        return (
+        # Pedia um `getBlockId()` que este diálogo nunca teve (o "Carregar
+        # Metadados de Insumos" quebrava ao clicar); o que o envio precisa é a
+        # camada, o tipo e o grupo do insumo (2.6.0).
+        return bool(
             self.comboBoxPolygonLayer.currentLayer()
             and
-            self.getBlockId()
+            self.getInputTypeCode()
+            and
+            self.getInputGroupId()
         )
 
     def updateAssociatedFields(self, currentIndex):

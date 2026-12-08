@@ -61,12 +61,12 @@
      <item>
       <widget class="QLabel" name="label">
        <property name="text">
-        <string>Bloco:</string>
+        <string>Lote:</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="blocksCb"/>
+      <widget class="QComboBox" name="lotsCb"/>
      </item>
     </layout>
    </item>

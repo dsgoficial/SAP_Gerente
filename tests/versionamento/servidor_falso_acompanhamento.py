@@ -5,7 +5,9 @@
 # `controle_acervo` (o roteador, o schema Joi e o controlador de lá são a fonte
 # da verdade): catálogo com esquema e extensão, feições em GeoJSON paginadas
 # pelo id (`proximo`), cursor só na primeira página sem `ids`, delta com
-# `alterados`/`removidos` ou `recarregar`, e QML (null na camada de bloco).
+# `alterados`/`removidos` ou `recarregar`, e QML (null na camada de lotes). O
+# bloco saiu na 3.57.0: a camada única `bloco` virou a `lote` (tipo `lotes`),
+# a coluna `bloco` da subfase saiu e o filtro do catálogo é `?lote=`.
 #
 # O CURSOR daqui é `<nome>:<versão>` e o servidor guarda cada versão da camada
 # inteira: o delta compara a versão do cursor com a atual, como o servidor real
@@ -50,7 +52,7 @@ ROTULO_DA_REGRA = 'Execução em andamento (falso)'
 
 CAMPOS_SUBFASE = [
     ('id', 'integer'), ('lote_id', 'bigint'), ('subfase_id', 'integer'), ('disponivel', 'boolean'),
-    ('restrito_pre', 'boolean'), ('restrito_exec', 'boolean'), ('bloco', 'character varying(255)'),
+    ('restrito_pre', 'boolean'), ('restrito_exec', 'boolean'),
     ('nome', 'character varying(255)'), ('dificuldade', 'integer'), ('tempo_estimado_minutos', 'integer'),
     ('tipo_dado_producao', 'character varying(255)'), ('prioridade', 'integer'),
     ('geom', 'geometry(Polygon,4674)'),
@@ -62,12 +64,13 @@ CAMPOS_LINHA = [
     ('subtipo_produto', 'character varying(255)'), ('geom', 'geometry(Polygon,4674)'),
     ('f_1_edicao_data_inicio', 'text'), ('f_1_edicao_data_fim', 'text'),
 ]
-CAMPOS_BLOCO = [
-    ('id', 'integer'), ('nome', 'character varying(255)'), ('prioridade', 'integer'),
-    ('lote', 'character varying(255)'), ('projeto_status', 'character varying(50)'),
-    ('lote_status', 'character varying(50)'), ('bloco_status', 'character varying(50)'),
-    ('geom', 'geometry'), ('habilitacao_de_teste_operadores', 'bigint'),
-    ('habilitacao_de_teste_atividades', 'bigint'),
+# A família `lote` de `familias.js` (3.57.0): a prioridade nula no lote sem
+# linha em `producao.prioridade_lote`, e as contagens por habilitação.
+CAMPOS_LOTE = [
+    ('id', 'bigint'), ('nome', 'character varying(255)'), ('pit', 'character varying(255)'),
+    ('prioridade', 'integer'), ('habilitados', 'bigint'), ('projeto_status', 'character varying(50)'),
+    ('lote_status', 'character varying(50)'), ('geom', 'geometry'),
+    ('habilitacao_de_teste_operadores', 'bigint'), ('habilitacao_de_teste_atividades', 'bigint'),
 ]
 
 
@@ -106,7 +109,7 @@ def _etapa(n, prefixo='s_1_execucao', situacao='Em execução'):
 def _ut(n, loteId, subfaseId, coluna, linha):
     propriedades = {
         'id': n, 'lote_id': loteId, 'subfase_id': subfaseId, 'disponivel': True,
-        'restrito_pre': False, 'restrito_exec': False, 'bloco': 'Bloco 20' if n % 2 else 'Bloco 21',
+        'restrito_pre': False, 'restrito_exec': False,
         'nome': 'UT {0}'.format(n), 'dificuldade': 1, 'tempo_estimado_minutos': 60,
         'tipo_dado_producao': 'Base versionada', 'prioridade': n,
     }
@@ -187,14 +190,17 @@ class EstadoAcompanhamento:
                     'f_1_edicao_data_inicio': '2026-11-30 08:00:00', 'f_1_edicao_data_fim': None}}
                 for n in (1, 2)],
             dict(meta10, linha_producao_id=1), QML_SUBFASE)
-        self.camadas['bloco'] = Camada(
-            'bloco', 'bloco', CAMPOS_BLOCO, {'coluna': 'geom', 'tipo': 'MultiPolygon', 'srid': 4674}, [
-                {'type': 'Feature', 'id': b, 'geometry': quadrado(b - 20, 10, multi=True), 'properties': {
-                    'id': b, 'nome': 'Bloco {0}'.format(b), 'prioridade': 1, 'lote': 'Lote 10',
-                    'projeto_status': 'Em execução', 'lote_status': 'Em execução',
-                    'bloco_status': 'Em execução' if b == 20 else 'Concluído',
+        # O lote 10 em execução, com prioridade, e o 11 concluído, sem linha na
+        # prioridade (nula): o filtro do painel deixa só o 10.
+        self.camadas['lote'] = Camada(
+            'lote', 'lotes', CAMPOS_LOTE, {'coluna': 'geom', 'tipo': 'MultiPolygon', 'srid': 4674}, [
+                {'type': 'Feature', 'id': l, 'geometry': quadrado(l - 10, 10, multi=True), 'properties': {
+                    'id': l, 'nome': 'Lote {0}'.format(l), 'pit': '2026',
+                    'prioridade': 1 if l == 10 else None, 'habilitados': 2 if l == 10 else 0,
+                    'projeto_status': 'Em execução',
+                    'lote_status': 'Em execução' if l == 10 else 'Concluído',
                     'habilitacao_de_teste_operadores': 2, 'habilitacao_de_teste_atividades': 5}}
-                for b in (20, 21)],
+                for l in (10, 11)],
             {}, None)
 
     # --- O que a fumaça muda no "servidor" -------------------------------------
@@ -262,7 +268,7 @@ def rotas(estado):
         return bool(valor)
 
     def camadaOu404(nome):
-        if not re.fullmatch(r'bloco|lote_\d+_subfase_\d+|lote_\d+_linha_\d+', nome):
+        if not re.fullmatch(r'lote|lote_\d+_subfase_\d+|lote_\d+_linha_\d+', nome):
             return None, _recusa(400, 'Nome de camada de acompanhamento inválido.')
         camada = acomp.camadas.get(nome)
         if camada is None:
@@ -273,9 +279,16 @@ def rotas(estado):
         if not autorizado():
             return _recusa(401, 'Token inválido')
         q = _query(estado.pedido.query)
-        if set(q) - {'em_andamento_projeto', 'em_andamento_lote', 'bloco'}:
+        if set(q) - {'em_andamento_projeto', 'em_andamento_lote', 'lote'}:
             return _recusa(400, 'Query inválida')
-        return 200, _envelope({'srid': 4674, 'camadas': [c.descritor() for c in acomp.camadas.values()]})
+        loteId = q.get('lote')
+        if loteId is not None and not re.fullmatch(r'[1-9]\d*', loteId):
+            return _recusa(400, '"lote" must be a number')
+        # `?lote=`: só as camadas de subfase e de linha daquele lote, e a
+        # camada única `lote`, que é de todos (`listarCamadas`).
+        return 200, _envelope({'srid': 4674, 'camadas': [
+            c.descritor() for c in acomp.camadas.values()
+            if loteId is None or c.tipo == 'lotes' or c.meta.get('lote_id') == loteId]})
 
     def descritor(m, corpo):
         if not autorizado():

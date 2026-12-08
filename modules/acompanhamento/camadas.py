@@ -2,8 +2,8 @@
 """Abrir uma camada de acompanhamento e aplicar o estilo que o SAP serve.
 
 Sem conexão ao banco não há `layer_styles`: o QML vem de
-`GET /camadas_acompanhamento/:nome/estilo` (`null` na camada de bloco, que
-nunca teve estilo).
+`GET /camadas_acompanhamento/:nome/estilo` (`null` na camada única `lote`, que
+substituiu a de bloco na 2.6.0 e, como ela, nunca teve estilo).
 """
 from qgis.PyQt import QtXml
 from qgis.core import QgsVectorLayer

@@ -581,18 +581,20 @@ class SapHttp:
     def deleteRules(self, ids):
         return self._apiDelete('producao/regras', 'regras_ids', ids)
 
-    def getCamadasAcompanhamento(self, projectInProgress, block, lotInProgress):
+    def getCamadasAcompanhamento(self, projectInProgress, lot, lotInProgress):
         # O catálogo do provedor `sapacompanhamento` (SAP 3.0, 2.5.0): a mesma
         # lista que `/gerencia_producao/view_acompanhamento` dava, com o esquema
-        # e a extensão de cada camada, e SEM credencial de banco. Os três
-        # filtros têm o mesmo significado de lá.
+        # e a extensão de cada camada, e SEM credencial de banco. O terceiro
+        # filtro é o LOTE desde a 2.6.0 (`?lote=`, SAP 3.57.0; era `?bloco=`):
+        # só as camadas de linha e de subfase daquele lote, e a camada única
+        # `lote` (tipo `lotes`) de todos, que quem chama filtra pelo `id`.
         params = []
         if projectInProgress:
             params.append('em_andamento_projeto=true')
         if lotInProgress:
             params.append('em_andamento_lote=true')
-        if block:
-            params.append('bloco={0}'.format(int(block['id'])))
+        if lot:
+            params.append('lote={0}'.format(int(lot['id'])))
         query_string = '?' + '&'.join(params) if params else ''
         response = self.httpGet(
             url="{0}/camadas_acompanhamento{1}".format(self.getServer(), query_string)
@@ -641,18 +643,6 @@ class SapHttp:
 
     def getAllLots(self):
         return self._apiGet('gerencia_producao/lotes')
-
-    def alterBlock(self, workspacesIds, lotId):
-        response = self.httpPutJson(
-            url="{0}/producao/unidade_trabalho/bloco".format(self.getServer()),
-            postData={
-                'unidade_trabalho_ids': workspacesIds,
-                'bloco_id': lotId
-            }    
-        )
-        if response:
-            return response.json()['message']
-        return None
 
     def getPhases(self):
         return self._apiGet('producao/fases')
@@ -910,23 +900,38 @@ class SapHttp:
     def deleteUserProfileProduction(self, data):
         return self._apiDelete('gerencia_producao/habilitacao_usuario', 'habilitacao_usuario_ids', data)
 
-    def getUserBlocks(self):
-        return self._apiGet('gerencia_producao/habilitacao_bloco')
+    # A HABILITAÇÃO POR LOTE (2.6.0, SAP 3.57.0; era a `habilitacao_bloco`):
+    # quem pode receber trabalho de qual lote na fila. A linha do GET traz
+    # `{id, usuario_uuid, lote_id, usuario, lote, pit, prioridade}`; o POST
+    # leva `[{usuario_uuid, lote_id}]`, o PUT `[{id, usuario_uuid, lote_id}]`
+    # (a dupla pessoa e lote é única) e o DELETE os ids.
+    def getUserLots(self):
+        return self._apiGet('gerencia_producao/habilitacao_lote')
 
-    def createUserBlockProduction(self, data):
-        return self._apiCreate('gerencia_producao/habilitacao_bloco', 'habilitacao_bloco', data)
+    def createUserLotProduction(self, data):
+        return self._apiCreate('gerencia_producao/habilitacao_lote', 'habilitacao_lote', data)
 
-    def updateUserBlockProduction(self, data):
-        return self._apiUpdate('gerencia_producao/habilitacao_bloco', 'habilitacao_bloco', data)
+    def updateUserLotProduction(self, data):
+        return self._apiUpdate('gerencia_producao/habilitacao_lote', 'habilitacao_lote', data)
 
-    def deleteUserBlockProduction(self, data):
-        return self._apiDelete('gerencia_producao/habilitacao_bloco', 'habilitacao_bloco_ids', data)
+    def deleteUserLotProduction(self, data):
+        return self._apiDelete('gerencia_producao/habilitacao_lote', 'habilitacao_lote_ids', data)
 
-    def getBlocks(self):
-        return self._apiGet('producao/bloco?status=execucao')
+    # A PRIORIDADE DO LOTE NA FILA (2.6.0, SAP 3.57.0; era a do bloco): a
+    # primeira chave da distribuição, menor sai primeiro. O GET lista os lotes
+    # com produção (`{lote_id, lote, pit, status_execucao_id, status_execucao,
+    # prioridade, ...}`, `prioridade` nula no lote sem linha, que vai para o
+    # fim da fila), com `status=execucao` só os não encerrados; o PUT grava
+    # `[{lote_id, prioridade}]` (cria a linha que falta) e o DELETE devolve os
+    # lotes ao fim da fila.
+    def getPrioridadeLotes(self, emExecucao=True):
+        return self._apiGet('producao/prioridade_lote{0}'.format('?status=execucao' if emExecucao else ''))
 
-    def getAllBlocks(self):
-        return self._apiGet('producao/bloco')
+    def updatePrioridadeLotes(self, data):
+        return self._apiUpdate('producao/prioridade_lote', 'prioridades', data)
+
+    def deletePrioridadeLotes(self, loteIds):
+        return self._apiDelete('producao/prioridade_lote', 'lote_ids', loteIds)
 
     def createMenus(self, data):
         return self._apiCreate('producao/menus', 'menus', data)
@@ -982,15 +987,6 @@ class SapHttp:
     # Projeto e lote do ACERVO: POST e PUT recebem UM objeto por vez (e não
     # uma lista sob uma chave), por isso o laço. A rota cobra perfil no módulo
     # Acervo (operador para criar e editar, gerente para apagar).
-    def createBlocks(self, data):
-        return self._apiCreate('producao/bloco', 'blocos', data)
-
-    def deleteBlocks(self, data):
-        return self._apiDelete('producao/bloco', 'bloco_ids', data)
-
-    def updateBlocks(self, data):
-        return self._apiUpdate('producao/bloco', 'blocos', data)
-
     def createProductionData(self, data):
         return self._apiCreate('producao/dado_producao', 'dado_producao', data)
 
@@ -1000,9 +996,12 @@ class SapHttp:
     def updateProductionData(self, data):
         return self._apiUpdate('producao/dado_producao', 'dado_producao', data)
 
-    def createBlockInputs(self, data):
+    def createLotInputs(self, data):
+        # `POST /producao/lote/insumos {lote_id, subfase_ids, grupo_insumo_id,
+        # estrategia_id, caminho_padrao}` (2.6.0, SAP 3.57.0; era a de bloco):
+        # associa o grupo de insumo às UTs do lote nas subfases escolhidas.
         response = self.httpPostJson(
-            url="{0}/producao/bloco/insumos".format(self.getServer()),
+            url="{0}/producao/lote/insumos".format(self.getServer()),
             postData=data
         )
         if response:
@@ -1435,6 +1434,13 @@ class SapHttp:
         nome = os.path.basename(path or '')
         if not (path and os.path.isfile(path)):
             raise Exception('Escolha o arquivo de campo (GeoPackage) a devolver. Nada foi enviado.')
+        porGravar = self._camadasComEdicaoPorGravar(path)
+        if porGravar:
+            raise ErroVersionamento(
+                'O arquivo de campo {0} está aberto no QGIS com edição ainda não gravada (camada {1}). Salve '
+                'ou descarte a edição, feche as camadas desse arquivo e use "Devolver campo" de novo. Nada foi '
+                'enviado ao servidor.'.format(nome, ', '.join(porGravar))
+            )
         # O que o QGIS editou e não passou pelo checkpoint está no `-wal`: sem
         # consolidar, nem a `sap_campo` lida nem o arquivo que sobe levam essas
         # edições.
@@ -1705,6 +1711,31 @@ class SapHttp:
             )
 
     @staticmethod
+    def _camadasComEdicaoPorGravar(caminho):
+        # As camadas do projeto aberto que leem este GeoPackage e têm edição
+        # ainda no buffer do QGIS (`isModified`): o que está lá não foi gravado
+        # no arquivo, e subir o arquivo deixaria essa edição de fora sem aviso.
+        # Decisão do chefe de 2026-12-07 (campanha e2e do SAP 3.0): o Devolver
+        # recusa e manda salvar ou descartar antes.
+        try:
+            from qgis.core import QgsProject, QgsProviderRegistry
+        except ImportError:
+            return []
+        alvo = os.path.normcase(os.path.abspath(caminho))
+        nomes = []
+        for layer in QgsProject.instance().mapLayers().values():
+            try:
+                if not (hasattr(layer, 'isModified') and layer.isModified()):
+                    continue
+                partes = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source())
+                origem = partes.get('path') or layer.source().split('|')[0]
+                if origem and os.path.normcase(os.path.abspath(origem)) == alvo:
+                    nomes.append(layer.name())
+            except Exception:
+                continue
+        return sorted(nomes)
+
+    @staticmethod
     def _consolidarWal(caminho, nome):
         # O GeoPackage editado pelo QGIS fica em modo WAL: o que não passou pelo
         # checkpoint mora em `<arquivo>-wal`, e só o arquivo principal sobe.
@@ -1734,8 +1765,8 @@ class SapHttp:
     def _sha256(caminho):
         h = hashlib.sha256()
         with open(caminho, 'rb') as f:
-            for bloco in iter(lambda: f.read(1024 * 1024), b''):
-                h.update(bloco)
+            for pedaco in iter(lambda: f.read(1024 * 1024), b''):
+                h.update(pedaco)
         return h.hexdigest()
 
     # --- Campo da base versionada (contrato, seção 9.2) -----------------------
@@ -1813,10 +1844,10 @@ class SapHttp:
             h = hashlib.sha256()
             try:
                 with open(parcial, 'wb') as f:
-                    for bloco in response.iter_content(chunk_size=1024 * 1024):
-                        if bloco:
-                            f.write(bloco)
-                            h.update(bloco)
+                    for pedaco in response.iter_content(chunk_size=1024 * 1024):
+                        if pedaco:
+                            f.write(pedaco)
+                            h.update(pedaco)
                 os.replace(parcial, destino)
             except Exception:
                 if os.path.exists(parcial):
@@ -2299,7 +2330,7 @@ class SapHttp:
 
     # --- Versionamento (contrato do versionamento no SAP 3.0, seção 5) ---------
     #
-    # O QGIS fala só com o SAP. O ciclo (lote, bloco, descarte) é rota do SAP; o
+    # O QGIS fala só com o SAP. O ciclo (lote, integração, descarte) é rota do SAP; o
     # que é do serviço passa pelo repasse `/api/versionamento/servico/*`, que
     # devolve a resposta do serviço como veio (sem o envelope do SAP).
 
@@ -2308,12 +2339,6 @@ class SapHttp:
         return self._apiPostEnvelope(
             'versionamento/lote/{0}'.format(int(loteId)),
             {'dado_producao_id': int(dadoProducaoId)}
-        )
-
-    def versionarBloco(self, blocoId):
-        return self._apiPostEnvelope(
-            'versionamento/bloco/{0}'.format(int(blocoId)),
-            {}
         )
 
     def criarIntegracaoLote(self, loteId, subfaseId, dadoProducaoId=None):
@@ -2329,24 +2354,10 @@ class SapHttp:
             corpo
         )
 
-    def criarIntegracaoBloco(self, blocoId, subfaseId, dadoProducaoId=None):
-        # `POST /api/versionamento/bloco/:bloco_id/integracao` (contrato,
-        # seção 5): a atividade de integração do bloco no lote, numa UT com a
-        # geometria do bloco. `dado_producao_id` só vai quando escolhido.
-        corpo = {'subfase_id': int(subfaseId)}
-        if dadoProducaoId:
-            corpo['dado_producao_id'] = int(dadoProducaoId)
-        return self._apiPostEnvelope(
-            'versionamento/bloco/{0}/integracao'.format(int(blocoId)),
-            corpo
-        )
-
-    def getRepositoriosVersionamento(self, loteId=None, blocoId=None):
+    def getRepositoriosVersionamento(self, loteId=None):
         params = []
         if loteId:
             params.append('lote_id={0}'.format(int(loteId)))
-        if blocoId:
-            params.append('bloco_id={0}'.format(int(blocoId)))
         query = '?' + '&'.join(params) if params else ''
         return self._apiGet('versionamento/repositorios{0}'.format(query))
 
@@ -2450,6 +2461,9 @@ class SapHttp:
         # 202 `{job_id, origem_id}`. `mi` nulo é "todos os MI do lote". Sem
         # `dado_producao_id_extracao` vale a única base versionada das UTs do
         # lote; com duas ou nenhuma o servidor responde 400 pedindo a escolha.
+        # `modelo` é `edgv_topo_20` (Carta Topográfica) ou `edgv_topo_20_orto`
+        # (Carta Ortoimagem, com o mapa de corte), e tem de ser o da linha de
+        # produção do lote.
         corpo = {
             'lote_id': int(loteId),
             'mi': [str(m) for m in mis] if mis is not None else None,
@@ -2501,31 +2515,29 @@ class SapHttp:
 
     # --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) -
     #
-    # Ver, destravar e auditar: o painel de conflitos por bloco e por lote, a
-    # sessão aberta só para ver, o histórico de decisões, a exportação e a
-    # presença no bloco. Leituras SEM caixa: quem chama mostra o motivo.
-
-    def getConflitosBloco(self, blocoId):
-        # Contagem por tipo, por operador e idade da sessão mais velha, com a
-        # lista das sessões abertas.
-        return self._apiGetSemCaixa('versionamento/bloco/{0}/conflitos'.format(int(blocoId))) or {}
+    # Ver, destravar e auditar: o painel de conflitos por lote, a sessão aberta
+    # só para ver, o histórico de decisões, a exportação e a presença no lote
+    # (até a 2.5.0, painel e presença eram também por bloco, que saiu do SAP
+    # 3.0 na 3.57.0). Leituras SEM caixa: quem chama mostra o motivo.
 
     def getConflitosLote(self, loteId):
+        # Contagem por tipo, por operador e idade da sessão mais velha, com a
+        # lista das sessões abertas.
         return self._apiGetSemCaixa('versionamento/lote/{0}/conflitos'.format(int(loteId))) or {}
 
     def getConflitosNivel(self, nivel, alvoId):
-        if nivel == 'bloco':
-            return self.getConflitosBloco(alvoId)
         if nivel == 'lote':
             return self.getConflitosLote(alvoId)
         raise Exception('Nível de conflitos desconhecido: {0}'.format(nivel))
 
-    def getPresencaBloco(self, blocoId):
-        # GeoJSON em EPSG:4326 das UTs do bloco com clone vivo e salvamento
-        # ainda não integrado (ut_id, operador, atividade_id, n_salvamentos,
-        # ultimo_salvamento), no envelope do SAP ou cru.
+    def getPresencaLote(self, loteId):
+        # `GET /versionamento/lote/:id/presenca` (SAP 3.57.0): GeoJSON em
+        # EPSG:4326 das UTs do lote com clone vivo e salvamento ainda não
+        # integrado (ut_id, atividade_id, repo_id, operador, operador_login,
+        # n_salvamentos, ultimo_salvamento) e `nao_lidos`, no envelope do SAP
+        # ou cru.
         return self._corpoDoServico(self._getSemCaixa(
-            '{0}/versionamento/bloco/{1}/presenca'.format(self.getServer(), int(blocoId))
+            '{0}/versionamento/lote/{1}/presenca'.format(self.getServer(), int(loteId))
         ))
 
     @staticmethod
@@ -2634,19 +2646,12 @@ class SapHttp:
         }
 
     def exportarConflitos(self, nivel, alvoId, formato, destino):
-        # `GET /versionamento/(bloco|lote)/:id/exportar_conflitos?formato=`
-        # para o arquivo `destino`, por um `.part` renomeado só completo.
-        # Devolve o número de bytes gravados.
+        # `GET /versionamento/lote/:id/exportar_conflitos?formato=` para o
+        # arquivo `destino`, por um `.part` renomeado só completo. Devolve o
+        # número de bytes gravados.
         if formato not in FORMATOS_EXPORTACAO_CONFLITOS:
             raise Exception('Formato de exportação desconhecido: {0}'.format(formato))
-        if nivel == 'bloco':
-            response = self._requestSemCaixa(
-                'get',
-                '{0}/versionamento/bloco/{1}/exportar_conflitos?formato={2}'.format(
-                    self.getServer(), int(alvoId), formato),
-                stream=True
-            )
-        elif nivel == 'lote':
+        if nivel == 'lote':
             response = self._requestSemCaixa(
                 'get',
                 '{0}/versionamento/lote/{1}/exportar_conflitos?formato={2}'.format(

@@ -39,12 +39,12 @@
         </sizepolicy>
        </property>
        <property name="text">
-        <string>Bloco:</string>
+        <string>Lote:</string>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="blockCb"/>
+      <widget class="QComboBox" name="lotCb"/>
      </item>
     </layout>
    </item>

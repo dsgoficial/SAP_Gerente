@@ -95,8 +95,21 @@ A fonte da verdade é o router e os schemas Joi do servidor SAP 3.0 (repositóri
   a chave calado, então corpo que reenvia a linha lida do GET (com `id` e nomes de exibição) quebra
   aqui. Monte o item só com os campos do schema de criação.
 - Prefixos: `/api/producao/*` (era `/api/projeto/*`) e `/api/gerencia_producao/*` (era `/api/gerencia/*`).
-  `perfil_producao*` e `perfil_bloco_operador` viraram `habilitacao`, `habilitacao_etapa`,
-  `habilitacao_usuario` e `habilitacao_bloco`.
+  `perfil_producao*` e o perfil de operador por bloco do SAP 2.3.5 viraram `habilitacao`,
+  `habilitacao_etapa`, `habilitacao_usuario` e, desde a 2.6.0 (SAP 3.57.0), `habilitacao_lote`.
+- **O bloco saiu do SAP 3.0 na 2.6.0 (SAP 3.57.0, decisão do chefe, 2026-12-07):** tudo o que pendurava
+  no bloco pendura no lote, e a produção tem dois níveis, o lote (entrega e integração) e a UT/atividade.
+  Saíram "Criar Bloco", "Alterar Bloco de Unidade de Trabalho", "Versionar Bloco", "Criar Integração do
+  Bloco" e o combo de bloco de gerar e carregar UT (a UT pendura no lote escolhido em "Carregar Unidades
+  de Trabalho", `lote_id` no nível de cima do POST). Nasceram "Prioridade dos Lotes"
+  (`GET/PUT/DELETE /producao/prioridade_lote`, `{prioridades: [{lote_id, prioridade}]}` e
+  `{lote_ids}`; o lote sem linha vai para o fim da fila), "Associar Usuários a Lotes"
+  (`/gerencia_producao/habilitacao_lote`, `{habilitacao_lote: [{[id,] usuario_uuid, lote_id}]}` e
+  `{habilitacao_lote_ids}`) e "Associar Insumos ao Lote" (`POST /producao/lote/insumos {lote_id,
+  subfase_ids, grupo_insumo_id, estrategia_id, caminho_padrao}`). A fila prioritária e o status dos
+  operadores perderam a coluna Bloco (o lote já estava lá). O servidor recusa no login o Gerente abaixo
+  da 2.6.0. Provas: `g0_bloco_fora_do_painel_e_das_telas`, `g1_prioridade_dos_lotes`,
+  `g2_associar_usuarios_a_lotes`, `g3_associar_insumos_ao_lote` e `acompanhamento_filtro_por_lote`.
 - Pessoa é `usuario_uuid` (e `uuid` em `/api/usuarios`, que é só do administrador). A lista de usuários
   do gerente que não é administrador é montada em `sapHttp._usuariosDoGerente`. Telas exibem `rotulo`.
 - Projeto e lote são do ACERVO (`/api/projetos/projeto`, `/api/projetos/lote`, perfil no módulo
@@ -153,10 +166,13 @@ de `GET /gerencia_producao/banco_dados` e a lista de `/view_acompanhamento`.
   do registro). Depois do login, `revalidarCamadas()` reabre as camadas do projeto que abriram sem sessão.
 - **Endereço:** forma do `QgsDataSourceUri`, `key='id' srid=4674 table="acompanhamento"."<nome>" (geom)
   servidor='<SAP>/api'`, com o filtro no `sql`. Assim `uri().schema()` é `acompanhamento` e
-  `uri().table()` é o nome no servidor (`lote_<L>_subfase_<S>`, `lote_<L>_linha_<P>`, `bloco`), como era
+  `uri().table()` é o nome no servidor (`lote_<L>_subfase_<S>`, `lote_<L>_linha_<P>`, `lote`), como era
   o da view: `isActiveLayer`, `findVectorLayer`, `getScreenLayers`, `getLayersByName` e o
   `functionsSettings` acham a camada como antes. O rótulo na árvore segue o nome da subfase, "lote -
-  linha" ou "bloco". O token NUNCA vai no endereço nem no projeto salvo: vai como `Bearer`, só ao
+  linha" ou "lote". A camada única `lote` (tipo `lotes` no catálogo, uma feição por lote com UT;
+  desde a 2.6.0, era a `bloco`) fica no grupo "Lotes": com um lote escolhido em "Carregar Camadas de
+  Acompanhamento" o catálogo vem com `?lote=<id>` e a camada filtra `"id" = <id>`; sem ele, filtra
+  `lote_status` fora de 'Concluído' e 'Concluído parcialmente'. O token NUNCA vai no endereço nem no projeto salvo: vai como `Bearer`, só ao
   servidor da sessão.
 - **Provedor:** campos pelo `format_type` do descritor, geometria pelo esquema, fid é o `id`. Cache
   SQLite com R*Tree por camada; região lida pelo `bbox` página a página (`proximo`), camada inteira
@@ -190,10 +206,10 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
 `/api/versionamento/servico/*`. Código em `widgets/versionamento.py`, `sapHttp.py` (fim do arquivo) e
 `contrato.py`.
 
-- **Ciclo do gerente:** Versionar Lote, Versionar Bloco e Acompanhar Versionamento (tarefa longa em
-  QgsTask, descarte com motivo); Criar Integração do Bloco (`POST /bloco/:id/integracao`, merge do
-  bloco no lote) e Criar Integração do Lote (`POST /lote/:id/integracao`, merge do lote na base), as
-  duas com `{subfase_id, dado_producao_id?}`. Releases e funções da base ficam no SAP web e no CLI.
+- **Ciclo do gerente:** Versionar Lote e Acompanhar Versionamento (tarefa longa em QgsTask, descarte
+  com motivo) e Criar Integração do Lote (`POST /lote/:id/integracao {subfase_id, dado_producao_id?}`,
+  merge do lote na base). O clone da atividade é filho do clone do lote; "Versionar Bloco" e "Criar
+  Integração do Bloco" saíram na 2.6.0 com o bloco. Releases e funções da base ficam no SAP web e no CLI.
 - **Campo do tipo 4 sem banco local (desde a 2.5.0, decisão do chefe, 2026-12-03):** o GeoPackage de
   campo é o PRÓPRIO clone da atividade no serviço, em arquivo, e leva o pacote DENTRO, na tabela
   `sap_campo`. O contrato da tabela está num lugar só, `modules/versionamento/sapcampo.py` (cópia do
@@ -277,8 +293,8 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   "Integração na base" (na linha do lote, a mais nova de `GET /versionamento/integracoes_base`, a
   trilha do portão), e o filtro "Só com pendência". Prova: `item4_acompanhar_mostra_sessao_integracao_e_filtra_pendencia`.
 - **Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03):** o Gerente vê, destrava e
-  audita, e não resolve. "Conflitos do Versionamento" (também pelo botão "Conflitos por bloco ou lote"
-  de "Acompanhar Versionamento") lê `GET /versionamento/(bloco|lote)/:id/conflitos` e mostra a contagem
+  audita, e não resolve. "Conflitos do Versionamento" (também pelo botão "Conflitos por lote" de
+  "Acompanhar Versionamento") lê `GET /versionamento/lote/:id/conflitos` e mostra a contagem
   por tipo, por operador e as sessões abertas da mais velha para a mais nova, com a parada há mais de
   `contrato.IDADE_ALERTA_DIAS` (2) destacada. "Abrir sessão só para ver" procura a sessão no
   repositório e no pai e abre a tela de conflito do Operador com o sinal só leitura, se a cópia de
@@ -287,7 +303,7 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   decisões": a sessão da atividade por `GET /versionamento/atividade/:id/sessao/decisoes`, a outra e a
   feição pelo repasse (`sessions/:sid/decisions`, `features/:classe/:dsg_id/decisions`). "Exportar
   conflitos" grava `GET .../exportar_conflitos?formato=geojson|csv` onde o gerente escolhe, e "Presença
-  no bloco" vira camada de memória de `GET /versionamento/bloco/:id/presenca` (com `nao_lidos` na
+  no lote" vira camada de memória de `GET /versionamento/lote/:id/presenca` (com `nao_lidos` na
   tela). As formas são as do servidor 3.56.0 (`server/src/versionamento/conflitos.js` do
   `controle_acervo`): o tipo de conflito é o `kind` do serviço (ou o `reason` até o primeiro ':'), com
   rótulo em português em `contrato.TIPOS_CONFLITO` e a chave crua só para tipo novo; o nome que o SAP
@@ -299,9 +315,10 @@ com o SAP: o ciclo é rota do SAP (`/api/versionamento/*`) e o serviço é alcan
   para ver" abre a `ConflictDialog` do Operador com `somenteLeitura=True` e o `iface` quando a cópia em
   `modules/versionamento/` a tiver (detecção pela assinatura), senão o visualizador próprio. Datas em
   Brasília (`contrato.horaBrasilia`, UTC-3 fixo). Prova: cenários `f3_*` e
-  `f4_presenca_no_bloco_como_camada_de_memoria`.
+  `f4_presenca_no_lote_como_camada_de_memoria`.
 - **Preparo da base de edição (2.5.0, decisão do chefe, 2026-12-03), no grupo das bases versionadas:**
-  "Criar Banco de Edição" (lote, MI do lote ou todos, modelo Carta Topográfica ou Carta Ortoimagem, as duas em EDGV Topo 2.0, SRID SIRGAS
+  "Criar Banco de Edição" (lote, MI do lote ou todos, modelo `edgv_topo_20` da Carta Topográfica ou
+  `edgv_topo_20_orto`, a EDGV Topo 2.0 com o corte da Carta Ortoimagem, desde 2026-12-07, SRID SIRGAS
   2000 UTM sugerido pelo fuso do INOM e só na faixa que o servidor aceita, EPSG:31965 a 31985, com
   escolha obrigatória quando as folhas caem em mais de um fuso; base de extração "Automática" ou uma
   das bases versionadas, que vai em `dado_producao_id_extracao` e é obrigatória quando as UTs do lote
@@ -346,7 +363,8 @@ em uso, pede confirmação explícita (`contrato.avisoPisoDoGerente` e `contrato
 - O plugin leva a campo (modo local, sem rede no campo) só a base versionada, pelo GeoPackage com a `sap_campo`
 - `widgetFactory.py` cria só quatro dialogs desde a 2.5.0 (o resto é instanciado no `dockDirector.py`):
   na 2.5.0 saíram 18 widgets, 15 telas `.ui`, dois mapTools e os métodos e stubs sem chamador. O
-  `subphasesSelector` fica: é widget promovido do `associateBlockInputs.ui`. Prova: `item7_codigo_morto_fora`.
+  `subphasesSelector` fica: é widget promovido do `associateLotInputs.ui` (o de insumos do lote, que na
+  2.6.0 substituiu o do bloco). Prova: `item7_codigo_morto_fora`.
 - "Remover Feições em Área" (2.5.0) só toca camada que o provedor deixa editar, leva a área ao SRC de
   cada camada e pede as feições pelo retângulo dela (`mapTools/edicaoEmArea.py`). Prova:
   `item3_remover_feicoes_so_em_camada_editavel_e_na_area`.

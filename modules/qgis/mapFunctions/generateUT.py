@@ -42,7 +42,6 @@ class GenerateUT(IMapFunction):
             deplace,
             onlySelected,
             epsg,
-            blockId,
             productionDataId
         ):
         self.validateParameter(layerName, onlySelected, deplace)
@@ -56,18 +55,17 @@ class GenerateUT(IMapFunction):
         temporaryLayer = self.createTemporaryLayerFunction.run(
             'generateUT', 
             'polygon', 
+            # Os campos que "Carregar Unidades de Trabalho" mapeia (2.6.0: sem o
+            # `bloco_id`, porque o bloco saiu do SAP 3.0 e o lote vai no nível
+            # de cima do POST; sem a repetição de `epsg` e `dado_producao_id`).
             [
                 'nome',
                 'epsg',
                 'observacao',
                 'dado_producao_id',
-                'bloco_id',
                 'disponivel',
                 'prioridade',
                 'dificuldade',
-                'epsg',
-                'bloco_id',
-                'dado_producao_id',
                 'tempo_estimado_minutos'
             ], 
             crsSourceId
@@ -90,7 +88,6 @@ class GenerateUT(IMapFunction):
                         'dificuldade': 0,
                         'prioridade': idx,
                         'epsg': epsg,
-                        'bloco_id': blockId,
                         'dado_producao_id': productionDataId,
                         'tempo_estimado_minutos': 0
                     }, 

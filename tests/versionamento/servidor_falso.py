@@ -73,8 +73,13 @@ PERDA = {
     'descartadas_por_filtro': {'cobter_massa_dagua_a': 3},
     'erros': 1,
     'amostra': [{'classe': 'infra_obstaculo_vertical_p', 'tipo': 'sem_mapeamento',
-                 'mensagem': 'classe sem par no mapa de corte'}],
+                 'mensagem': 'classe sem par no mapa do corte'}],
 }
+
+# Os modelos que o `POST /versionamento/banco_edicao` aceita (MODELOS_EDICAO do
+# `versionamento_schema.js`, servidor 40594a1): a Carta Topográfica e a Carta
+# Ortoimagem, as duas na EDGV Topo 2.0.
+MODELOS_EDICAO = ('edgv_topo_20', 'edgv_topo_20_orto')
 
 # As origens de importação registradas (`GET /versionamento/origens_importacao`,
 # a forma de `be.listar`): a 7 e a 8 prontas, a 9 com perda ainda não aceita e
@@ -129,7 +134,7 @@ def _arquivoCampo():
             CREATE TABLE dsg_enchimento (k INTEGER PRIMARY KEY, dados BLOB);
         ''')
         conexao.executemany('INSERT INTO dsg_meta VALUES (?, ?)', [
-            ('family', 'dsg-versioning'), ('repo_id', 'atividade-77'), ('parent_id', 'bloco-20'),
+            ('family', 'dsg-versioning'), ('repo_id', 'atividade-77'), ('parent_id', 'lote-10'),
             ('schema_generation', '0')])
         conexao.executemany('INSERT INTO dsg_enchimento VALUES (?, ?)',
                             [(i, bytes(range(256)) * 1024) for i in range(13)])
@@ -209,11 +214,13 @@ def conflitosDoNivel(nivel, alvoId):
         'por_operador': {'Sgt Fulano': 3, LOGIN_SEM_NOME: 2},
         'sessao_mais_velha_em': _isoHa(days=3, hours=2),
         'sessoes': [
-            {'sessao_id': SESSAO_NOVA, 'repo_id': 'lote-10' if nivel == 'lote' else 'bloco-20',
+            # A sessão do merge da atividade mora no lote (o pai do clone,
+            # desde a 3.57.0; até ali, o bloco).
+            {'sessao_id': SESSAO_NOVA, 'repo_id': 'lote-10',
              'atividade_id': None, 'operador_nome': None, 'operador_login': LOGIN_SEM_NOME,
              'aberta_em': _isoHa(hours=5), 'conflitos': 2,
              'por_tipo': {'concurrent_insert': 1, 'delete_update': 1}, 'truncado': True},
-            {'sessao_id': SESSAO_VELHA, 'repo_id': 'bloco-20', 'atividade_id': 90,
+            {'sessao_id': SESSAO_VELHA, 'repo_id': 'lote-10', 'atividade_id': 90,
              'operador_nome': 'Sgt Fulano', 'operador_login': 'sgt.fulano', 'aberta_em': _isoHa(days=3, hours=2),
              'conflitos': 3, 'por_tipo': {'concurrent_update': 3}, 'truncado': False},
         ],
@@ -224,7 +231,7 @@ ITENS_SESSAO_VELHA = [
     {'dataset': CLASSE_CONFLITO, 'feature_id': 'f-11', 'status': 'conflict',
      'conflicts': [{'field': 'nome', 'reason': 'concurrent_update', 'kind': 'concurrent_update'}],
      'base': {'properties': {'nome': 'Original', 'tipo': 1}, 'geometry': None},
-     'ours': {'properties': {'nome': 'Do bloco', 'tipo': 1}, 'geometry': None},
+     'ours': {'properties': {'nome': 'Do lote', 'tipo': 1}, 'geometry': None},
      'theirs': {'properties': {'nome': 'Do operador', 'tipo': 2}, 'geometry': None},
      'result': None,
      'ours_meta': {'actor': LOGIN_SEM_NOME, 'nome': None, 'at': '2026-12-01T13:05:00Z'},
@@ -233,7 +240,7 @@ ITENS_SESSAO_VELHA = [
                 'nome': 'Sgt Fulano', 'at': '2026-12-02T19:00:00Z'}},
     {'dataset': CLASSE_CONFLITO, 'feature_id': 'f-12', 'status': 'conflict',
      'conflicts': [{'field': '$feature', 'reason': 'concurrent_insert', 'kind': 'concurrent_insert'}],
-     'base': None, 'ours': {'properties': {'nome': 'Nova no bloco'}, 'geometry': None},
+     'base': None, 'ours': {'properties': {'nome': 'Nova no lote'}, 'geometry': None},
      'theirs': {'properties': {'nome': 'Nova do operador'}, 'geometry': None}, 'result': None,
      'ours_meta': None,
      'theirs_meta': {'actor': 'sgt.fulano', 'nome': 'Sgt Fulano', 'at': '2026-12-02T18:30:00Z'},
@@ -249,7 +256,7 @@ def decisoesFalsas(nome='Sgt Fulano', truncada=False):
     linhas = [
         {'id': 'd-1', 'session_id': SESSAO_VELHA, 'dataset': CLASSE_CONFLITO, 'feature_id': 'f-10',
          'actor': 'sgt.fulano', 'nome': nome, 'at': '2026-12-02T20:15:00Z',
-         'reason': 'A edição do bloco é a da imagem nova', 'outcome': 'resolved', 'result_kind': 'theirs',
+         'reason': 'A edição do lote é a da imagem nova', 'outcome': 'resolved', 'result_kind': 'theirs',
          'renumbered': None,
          'conflicts': [{'field': 'nome', 'reason': 'concurrent_update', 'kind': 'concurrent_update'}],
          'revision': None, 'received_from': None},
@@ -314,8 +321,13 @@ def _comEstados(estado, corpo):
                                   for d in corpo.get('decisions') or []])
 
 
-PRESENCA_BLOCO = {
-    'type': 'FeatureCollection', 'bloco_id': 20, 'nao_lidos': 1,
+# A sessão do merge da atividade 90, que mora no clone do lote (o pai) e fica
+# gravada na linha da atividade (`sessao_id`).
+SESSAO_DA_ATIVIDADE = 'sessao-atividade-1'
+
+# A forma de `GET /versionamento/lote/:id/presenca` (SAP 3.57.0; era a do bloco).
+PRESENCA_LOTE = {
+    'type': 'FeatureCollection', 'lote_id': 10, 'nao_lidos': 1,
     'features': [
         {'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [
             [[-51.0, -25.0], [-51.0, -24.9], [-50.9, -24.9], [-50.9, -25.0], [-51.0, -25.0]]]},
@@ -372,7 +384,7 @@ def _itensDaSessaoVelha(estado):
 PACOTE_BASE = {
     'usuario_uuid': 'u-1', 'login': 'operador', 'usuario_nome': 'Operador',
     'atividade': {
-        'id': 0, 'epsg': '31982', 'lote': 'Lote 10', 'bloco': 'Bloco 20',
+        'id': 0, 'epsg': '31982', 'lote': 'Lote 10',
         'geom': 'SRID=4326;POLYGON((0 0,0 1,1 1,1 0,0 0))',
         'camadas': [], 'fme': [], 'insumos': [],
     },
@@ -441,9 +453,9 @@ class Estado:
         self.retomarRecusa = None
         # Camadas de acompanhamento (provedor `sapacompanhamento`, 2.5.0).
         self.acompanhamento = servidor_falso_acompanhamento.EstadoAcompanhamento()
-        # Acompanhar Versionamento com pendência: o bloco com sessão de
-        # conflito aberta, a integração do lote na base em conflito e uma
-        # linha de atividade sem pendência nenhuma.
+        # Acompanhar Versionamento com pendência: o lote com sessão de
+        # conflito aberta (o merge da atividade) e a integração dele na base
+        # em conflito, e uma linha de atividade sem pendência nenhuma.
         self.repositoriosComPendencia = False
         # Preparo da base de edição (2.5.0): as origens de importação, a
         # leitura da tarefa do banco de edição e a base importada.
@@ -454,18 +466,28 @@ class Estado:
             {'id': 1, 'nome': 'SAP_Operador', 'versao_minima': '4.5.0', 'cliente': 'sap_fp'},
             {'id': 2, 'nome': 'DsgTools', 'versao_minima': '4.10.0'},
             {'id': 3, 'nome': 'ferramentas_edicao', 'versao_minima': '2.1.0', 'cliente': 'ferramentas_edicao'},
-            {'id': 4, 'nome': 'SAP_Gerente', 'versao_minima': '2.5.0', 'cliente': 'sap_fg'},
+            {'id': 4, 'nome': 'SAP_Gerente', 'versao_minima': '2.6.0', 'cliente': 'sap_fg'},
         ]
         # O QGIS mínimo (`qgis.versao_qgis`), que o SAP Gerente também obedece
         # desde a decisão do chefe de 2026-12-05.
         self.versaoQgis = '4.0.0'
         self.leiturasBancoEdicao = {}
         self.criacoesBancoEdicao = 0
+        self.modelosBancoEdicao = {}
         # O lote 10 com duas bases versionadas nas UTs: sem
         # `dado_producao_id_extracao`, o `POST /banco_edicao` dá 400.
         self.loteDuasBases = False
         self.segundaBase = False
         self.baseImportada = False
+        # O bloco saiu do SAP 3.0 (3.57.0): a prioridade do lote na fila
+        # (`producao.prioridade_lote`, o lote 11 sem linha vai para o fim), a
+        # habilitação por lote e os insumos associados por lote.
+        self.prioridadesLote = {10: 1, 12: 3}
+        self.habilitacoesLote = [
+            {'id': 1, 'usuario_uuid': OPERADOR_HABILITADO, 'lote_id': 10},
+        ]
+        self.seqHabilitacaoLote = 1
+        self.insumosLote = []
         # A consulta e o `authorization` do pedido em curso, por linha (o
         # servidor atende em várias): as rotas do acompanhamento os leem.
         self.pedido = threading.local()
@@ -528,6 +550,10 @@ def pacote(atividadeId, tipo, iniciada=False):
 # na lista de usuários sem habilitação (`acompanhamento/usuarios_sem_perfil`).
 # O `finalizar_modo_local` recusa o executor que não existe (400).
 EXECUTOR_CAMPO = '00000000-0000-4000-8000-000000000001'
+# Quem tem habilitação (`habilitacao_usuario`) e está habilitado no lote 10
+# (`habilitacao_lote`): UUID v4, porque o Joi da habilitação por lote recusa
+# outro formato (`usuarioUuid` de `gerencia_producao_schema.js`).
+OPERADOR_HABILITADO = '00000000-0000-4000-8000-000000000002'
 USUARIOS_CONHECIDOS = {EXECUTOR_CAMPO}
 # O instante da devolução, no formato do serviço (`log::now_utc`, UTC com
 # microssegundos): 11:10 em Brasília.
@@ -564,6 +590,156 @@ def corpoDaFinalizacaoInvalido(corpo):
     if fim < inicio:
         return 'A data de fim deve ser igual ou posterior à data de início'
     return None
+
+
+# --- O lote no lugar do bloco (SAP 3.57.0) ------------------------------------
+#
+# Os lotes que a produção conhece: o 10 e o 11 em execução e o 12 concluído,
+# que só aparece com `?status=encerrado` ou sem filtro. As formas são as de
+# `trabalhoCtrl.getPrioridadesLote`, `gerenciaProducaoCtrl.getHabilitacaoLote`
+# e `insumoCtrl.associaInsumosLote` do `controle_acervo`, e a escrita recusa o
+# corpo como o Joi estrito de lá (chave desconhecida, tipo errado, lista
+# vazia ou dupla repetida dá 400).
+LOTES_PRODUCAO = [
+    {'lote_id': 10, 'lote': 'Lote 10', 'pit': 2026, 'status_execucao_id': 2, 'status_execucao': 'Em execução'},
+    {'lote_id': 11, 'lote': 'Lote 11', 'pit': 2026, 'status_execucao_id': 5, 'status_execucao': 'Pausado'},
+    {'lote_id': 12, 'lote': 'Lote 12', 'pit': 2025, 'status_execucao_id': 3, 'status_execucao': 'Concluído'},
+]
+STATUS_ENCERRADO = (3, 4)
+NOMES_USUARIOS = {OPERADOR_HABILITADO: 'Sd Operador', EXECUTOR_CAMPO: 'Cb Executor de Campo'}
+
+
+def _recusa400(mensagem):
+    return 400, {'version': '3.57.0', 'success': False, 'message': mensagem, 'dados': None}
+
+
+def _inteiro(valor):
+    return isinstance(valor, int) and not isinstance(valor, bool)
+
+
+def prioridadesLote(estado):
+    from urllib.parse import parse_qs
+    status = (parse_qs(getattr(estado.pedido, 'query', '') or '').get('status') or [None])[0]
+    linhas = []
+    for lote in LOTES_PRODUCAO:
+        encerrado = lote['status_execucao_id'] in STATUS_ENCERRADO
+        if (status == 'execucao' and encerrado) or (status == 'encerrado' and not encerrado):
+            continue
+        linhas.append(dict(lote, prioridade=estado.prioridadesLote.get(lote['lote_id']),
+                           data_cadastramento=None, usuario_cadastramento_uuid=None,
+                           data_modificacao=None, usuario_modificacao_uuid=None))
+    # A ordem da fila: menor primeiro, o lote sem linha no fim.
+    return sorted(linhas, key=lambda l: (2147483647 if l['prioridade'] is None else l['prioridade'],
+                                         l['lote'], l['lote_id']))
+
+
+def gravarPrioridades(estado, corpo):
+    if not (isinstance(corpo, dict) and set(corpo) == {'prioridades'}):
+        return _recusa400('"prioridades" is required')
+    itens = corpo['prioridades']
+    if not (isinstance(itens, list) and itens):
+        return _recusa400('"prioridades" must contain at least 1 items')
+    for item in itens:
+        if not (isinstance(item, dict) and set(item) == {'lote_id', 'prioridade'}):
+            return _recusa400('"prioridades[0]" deve ter só lote_id e prioridade')
+        if not (_inteiro(item['lote_id']) and item['lote_id'] > 0):
+            return _recusa400('"lote_id" must be a number')
+        if not (_inteiro(item['prioridade']) and -2147483648 <= item['prioridade'] <= 2147483647):
+            return _recusa400('"prioridade" must be a number')
+    if len({i['lote_id'] for i in itens}) != len(itens):
+        return _recusa400('"prioridades[1]" contains a duplicate value')
+    for item in itens:
+        estado.prioridadesLote[item['lote_id']] = item['prioridade']
+    return 200, envelope(None, 'Prioridades dos lotes gravadas com sucesso')
+
+
+def apagarPrioridades(estado, corpo):
+    if not (isinstance(corpo, dict) and set(corpo) == {'lote_ids'}):
+        return _recusa400('"lote_ids" is required')
+    ids = corpo['lote_ids']
+    if not (isinstance(ids, list) and ids and all(_inteiro(i) for i in ids)):
+        return _recusa400('"lote_ids" must contain at least 1 items')
+    for loteId in ids:
+        if loteId not in estado.prioridadesLote:
+            return 404, {'version': '3.57.0', 'success': False,
+                         'message': 'Prioridade do lote não encontrada', 'dados': None}
+    for loteId in ids:
+        estado.prioridadesLote.pop(loteId, None)
+    return 200, envelope(None, 'Prioridades dos lotes excluídas com sucesso')
+
+
+def habilitacoesLote(estado):
+    nomes = {l['lote_id']: l for l in LOTES_PRODUCAO}
+    return [dict(h, usuario=NOMES_USUARIOS.get(h['usuario_uuid'], h['usuario_uuid']),
+                 lote=nomes[h['lote_id']]['lote'], pit=nomes[h['lote_id']]['pit'],
+                 prioridade=estado.prioridadesLote.get(h['lote_id']))
+            for h in estado.habilitacoesLote]
+
+
+def _itensHabilitacao(corpo, chaves):
+    if not (isinstance(corpo, dict) and set(corpo) == {'habilitacao_lote'}):
+        return None, _recusa400('"habilitacao_lote" is required')
+    itens = corpo['habilitacao_lote']
+    if not (isinstance(itens, list) and itens):
+        return None, _recusa400('"habilitacao_lote" must contain at least 1 items')
+    for item in itens:
+        if not (isinstance(item, dict) and set(item) == chaves):
+            return None, _recusa400('"habilitacao_lote[0]" deve ter só {0}'.format(', '.join(sorted(chaves))))
+        if not (_inteiro(item['lote_id']) and item['lote_id'] > 0 and isinstance(item['usuario_uuid'], str)):
+            return None, _recusa400('"lote_id" must be a number')
+    if len({(i['usuario_uuid'], i['lote_id']) for i in itens}) != len(itens):
+        return None, _recusa400('"habilitacao_lote[1]" contains a duplicate value')
+    return itens, None
+
+
+def criarHabilitacoes(estado, corpo):
+    itens, erro = _itensHabilitacao(corpo, {'usuario_uuid', 'lote_id'})
+    if erro:
+        return erro
+    existentes = {(h['usuario_uuid'], h['lote_id']) for h in estado.habilitacoesLote}
+    if any((i['usuario_uuid'], i['lote_id']) in existentes for i in itens):
+        return _recusa400('A pessoa já está habilitada neste lote')
+    for item in itens:
+        estado.seqHabilitacaoLote += 1
+        estado.habilitacoesLote.append(dict(item, id=estado.seqHabilitacaoLote))
+    return 201, envelope(None, 'Habilitações de lote criadas com sucesso')
+
+
+def atualizarHabilitacoes(estado, corpo):
+    itens, erro = _itensHabilitacao(corpo, {'id', 'usuario_uuid', 'lote_id'})
+    if erro:
+        return erro
+    porId = {h['id']: h for h in estado.habilitacoesLote}
+    if any(i['id'] not in porId for i in itens):
+        return 404, {'version': '3.57.0', 'success': False,
+                     'message': 'Habilitação de lote não encontrada', 'dados': None}
+    for item in itens:
+        porId[item['id']].update(item)
+    return 200, envelope(None, 'Habilitações de lote atualizadas com sucesso')
+
+
+def apagarHabilitacoes(estado, corpo):
+    if not (isinstance(corpo, dict) and set(corpo) == {'habilitacao_lote_ids'}):
+        return _recusa400('"habilitacao_lote_ids" is required')
+    ids = corpo['habilitacao_lote_ids']
+    if not (isinstance(ids, list) and ids and all(_inteiro(i) for i in ids)):
+        return _recusa400('"habilitacao_lote_ids" must contain at least 1 items')
+    estado.habilitacoesLote = [h for h in estado.habilitacoesLote if h['id'] not in ids]
+    return 200, envelope(None, 'Habilitações de lote deletadas com sucesso')
+
+
+def associarInsumosLote(estado, corpo):
+    chaves = {'lote_id', 'subfase_ids', 'grupo_insumo_id', 'estrategia_id', 'caminho_padrao'}
+    if not (isinstance(corpo, dict) and set(corpo) <= chaves
+            and {'lote_id', 'subfase_ids', 'grupo_insumo_id', 'estrategia_id'} <= set(corpo)):
+        return _recusa400('O corpo deve ter lote_id, subfase_ids, grupo_insumo_id e estrategia_id')
+    if not (_inteiro(corpo['lote_id']) and _inteiro(corpo['grupo_insumo_id']) and _inteiro(corpo['estrategia_id'])):
+        return _recusa400('"lote_id" must be a number')
+    if not (isinstance(corpo['subfase_ids'], list) and corpo['subfase_ids']
+            and all(_inteiro(i) for i in corpo['subfase_ids'])):
+        return _recusa400('"subfase_ids" must contain at least 1 items')
+    estado.insumosLote.append(dict(corpo))
+    return 201, envelope({'ids': [1, 2]}, 'Insumos associados com sucesso')
 
 
 def rotas(estado):
@@ -789,7 +965,7 @@ def rotas(estado):
                 'Há 1 conflito(s) entre o seu trabalho e o que já foi integrado: resolva-os pela '
                 'sessão sessao-1 e chame de novo.',
                 'conflito_versionamento',
-                {'sessao_id': 'sessao-1', 'repo_id': 'bloco-20', 'conflitos': 1}
+                {'sessao_id': 'sessao-1', 'repo_id': 'lote-10', 'conflitos': 1}
             )
         # A marca de campo que sobrou com o arquivo já recebido sai aqui.
         estado.emCampo.discard(atividade)
@@ -828,7 +1004,7 @@ def rotas(estado):
                 '(tarefa job-7). A operação continua no servidor; repita o pedido em alguns instantes.',
                 'operacao_em_andamento',
                 {'operacao': 'concluir_merge_com_perda', 'etapa': 'merge_aplicacao', 'etapa_numero': 1,
-                 'etapas_total': 1, 'job_id': 'job-7', 'repo_id': 'bloco-1', 'estado_da_tarefa': 'running',
+                 'etapas_total': 1, 'job_id': 'job-7', 'repo_id': 'lote-10', 'estado_da_tarefa': 'running',
                  'progresso': {'phase': 'aplicando', 'completed': 1}}
             )
         if atividade in estado.mergeRecusado:
@@ -910,7 +1086,7 @@ def rotas(estado):
                 'Há 1 conflito(s) entre o seu trabalho e o que já foi integrado: resolva-os pela '
                 'sessão sessao-1 e chame de novo.',
                 'conflito_versionamento',
-                {'sessao_id': 'sessao-1', 'repo_id': 'bloco-20', 'conflitos': 1}
+                {'sessao_id': 'sessao-1', 'repo_id': 'lote-10', 'conflitos': 1}
             )
         estado.finalizadas[atividade] = corpo
         return 200, envelope(None, 'Atividade finalizada em modo local com sucesso')
@@ -934,7 +1110,7 @@ def rotas(estado):
                 'dataset': 'edgv.cobter_area_construida_a', 'feature_id': ITEM_DEPRECIADO, 'status': 'conflict',
                 'only_absent': True,
                 'conflicts': [{'field': '$feature', 'reason': 'deprecated',
-                               'message': 'A feição foi depreciada no bloco.'}],
+                               'message': 'A feição foi depreciada no lote.'}],
                 'base': _feicao(ITEM_DEPRECIADO, nome='D'), 'ours': None, 'theirs': _feicao(ITEM_DEPRECIADO, nome='D'), 'result': None,
             }], 'next': None, 'counts': {'conflict': 1}}
         return 200, {'items': [{
@@ -945,7 +1121,7 @@ def rotas(estado):
         }], 'next': None, 'counts': {'conflict': 1}}
 
     def descreverSessao(m, corpo):
-        # A sessão do conflito do `finalizar_modo_local` aqui mora no bloco
+        # A sessão do conflito do `finalizar_modo_local` aqui mora no lote
         # (`repo_id` do 409): é a do MERGE (`mode` push), em que o lado do
         # trabalho de campo é a origem (`theirs`). O módulo comum decide "o
         # meu" pelo `mode` (painel.sides).
@@ -968,26 +1144,29 @@ def rotas(estado):
     def repositorios(m, c):
         linhas = [
             {'id': 1, 'repo_id': 'lote-10', 'papel': 'lote', 'pai_id': None, 'dado_producao_id': 4,
-             'lote_id': 10, 'bloco_id': None, 'atividade_id': None, 'estado': 'vivo',
+             'lote_id': 10, 'atividade_id': None, 'estado': 'vivo',
              'job_id': 'job-lote-10', 'sessao_id': None,
              # A forma de `versionamento_ctrl.listar`: só a linha viva ainda sem
              # `repo_id` traz a tarefa, com as chaves em português.
              'tarefa': {'id': 'job-lote-10', 'estado': 'running',
                         'progresso': {'completed': 20, 'phase': 'Copiando feições'}, 'erro': None}},
-            {'id': 2, 'repo_id': 'bloco-20', 'papel': 'bloco', 'pai_id': 1, 'dado_producao_id': 4,
-             'lote_id': 10, 'bloco_id': 20, 'atividade_id': None, 'estado': 'vivo',
-             'job_id': 'job-bloco-20', 'sessao_id': None, 'tarefa': None},
+            # O clone da atividade é filho do clone do lote (3.57.0: o papel
+            # `bloco`, que ficava no meio, saiu do catálogo).
+            {'id': 2, 'repo_id': 'atividade-90', 'papel': 'atividade', 'pai_id': 1, 'dado_producao_id': 4,
+             'lote_id': None, 'atividade_id': 90, 'estado': 'vivo',
+             'job_id': 'job-atividade-90', 'sessao_id': None, 'tarefa': None},
         ]
         if estado.repositoriosComPendencia:
-            # A sessão do MERGE mora no pai e é gravada no filho (`sessao_id`).
-            linhas[1]['sessao_id'] = 'sessao-bloco-1'
-            linhas.append({'id': 3, 'repo_id': 'atividade-90', 'papel': 'atividade', 'pai_id': 2,
-                           'dado_producao_id': 4, 'lote_id': None, 'bloco_id': None, 'atividade_id': 90,
+            # A sessão do MERGE mora no pai (o lote) e é gravada no filho
+            # (`sessao_id` da atividade).
+            linhas[1]['sessao_id'] = SESSAO_DA_ATIVIDADE
+            linhas.append({'id': 3, 'repo_id': 'atividade-91', 'papel': 'atividade', 'pai_id': 1,
+                           'dado_producao_id': 4, 'lote_id': None, 'atividade_id': 91,
                            'estado': 'vivo', 'job_id': None, 'sessao_id': None, 'tarefa': None})
         if estado.baseImportada:
             # O dado tipo 4 nasce na leitura da lista (`reconciliar`).
             linhas.append({'id': 50, 'repo_id': 'base-importada-7', 'papel': 'base', 'pai_id': None,
-                           'dado_producao_id': DADO_IMPORTADO['id'], 'lote_id': None, 'bloco_id': None,
+                           'dado_producao_id': DADO_IMPORTADO['id'], 'lote_id': None,
                            'atividade_id': None, 'estado': 'vivo', 'job_id': 'job-import-7',
                            'sessao_id': None, 'tarefa': None})
         return 200, envelope(linhas)
@@ -1005,12 +1184,19 @@ def rotas(estado):
 
     def bancoEdicao(m, c):
         # `bancoEdicao.criar` do servidor 3.56.0: 202 `{job_id, origem_id}`.
+        # O Joi aceita os dois modelos da Topo 2.0 (MODELOS_EDICAO do
+        # `versionamento_schema.js`) e não conhece campo `produto`.
+        if 'produto' in (c or {}):
+            return recusa(400, '"produto" is not allowed')
+        if (c or {}).get('modelo') not in MODELOS_EDICAO:
+            return recusa(400, '"modelo" must be one of [{0}]'.format(', '.join(MODELOS_EDICAO)))
         if estado.loteDuasBases and not (c or {}).get('dado_producao_id_extracao'):
             return recusa(400, 'As unidades de trabalho do lote 10 apontam 2 bases versionadas (4, 6): '
                                'informe dado_producao_id_extracao.')
         estado.criacoesBancoEdicao += 1
         jobId = JOB_BANCO_1 if estado.criacoesBancoEdicao == 1 else JOB_BANCO_2
         estado.leiturasBancoEdicao[jobId] = 0
+        estado.modelosBancoEdicao[jobId] = c['modelo']
         return 202, envelope({'job_id': jobId, 'origem_id': 20 + estado.criacoesBancoEdicao},
                              'Criação do banco de edição iniciada')
 
@@ -1031,7 +1217,8 @@ def rotas(estado):
             {'classe_origem': 'elemnat_curva_nivel_l', 'classe_destino': 'elemnat_curva_nivel_l',
              'n_origem': 900, 'n_destino': 900},
         ]
-        comum = {'job_id': jobId, 'nome': 'edicao_lote_10', 'modelo': 'edgv_topo_20', 'srid': 31982,
+        comum = {'job_id': jobId, 'nome': 'edicao_lote_10',
+                 'modelo': estado.modelosBancoEdicao.get(jobId, 'edgv_topo_20'), 'srid': 31982,
                  'lote_id': 10, 'mi': None, 'dado_producao_extracao_id': 4, 'avisos': [], 'erro': None,
                  'criado_em': '2026-12-03T22:00:00Z'}
         if n < 3:
@@ -1150,10 +1337,7 @@ def rotas(estado):
         (P, r'/api/versionamento/lote/(\d+)/integracao', lambda m, c: (201, envelope(
             {'atividade_id': 901, 'unidade_trabalho_id': 801, 'etapa_id': 701},
             'Atividade de integração do lote criada'))),
-        (P, r'/api/versionamento/bloco/(\d+)/integracao', lambda m, c: (201, envelope(
-            {'atividade_id': 902, 'unidade_trabalho_id': 802, 'etapa_id': 702,
-             'geometria': 'uniao', 'unidades_de_origem': 3},
-            'Atividade de integração do bloco criada'))),
+
         (G, r'/api/versionamento/campo/atividades', listarCampo),
         (P, r'/api/versionamento/atividade/(\d+)/campo/retomar', retomarCampo),
         (G, r'/api/versionamento/atividade/(\d+)/campo', baixarCampo),
@@ -1163,11 +1347,12 @@ def rotas(estado):
         (P, r'/api/versionamento/atividade/(\d+)/concluir_merge_com_perda', concluirMergeComPerda),
         # Conflitos para o Gerente (obra F3 e F4): antes das rotas genéricas
         # da sessão, porque a primeira que casa responde.
-        (G, r'/api/versionamento/(bloco|lote)/(\d+)/conflitos', lambda m, c: (200, envelope(
+        # Só por lote desde a 3.57.0 (as de bloco saíram do SAP).
+        (G, r'/api/versionamento/(lote)/(\d+)/conflitos', lambda m, c: (200, envelope(
             conflitosDoNivel(m.group(1), int(m.group(2))), 'Conflitos retornados'))),
-        (G, r'/api/versionamento/(bloco|lote)/(\d+)/exportar_conflitos', lambda m, c: _rotaExportar(estado, m)),
-        (G, r'/api/versionamento/bloco/(\d+)/presenca', lambda m, c: (200, envelope(
-            PRESENCA_BLOCO, 'Presença no bloco retornada'))),
+        (G, r'/api/versionamento/(lote)/(\d+)/exportar_conflitos', lambda m, c: _rotaExportar(estado, m)),
+        (G, r'/api/versionamento/lote/(\d+)/presenca', lambda m, c: (200, envelope(
+            PRESENCA_LOTE, 'Presença no lote retornada'))),
         # `conflitos.decisoes`: o histórico da sessão pendente e o `repo_id`
         # onde ela mora.
         # As rotas da sessão da atividade pelo SAP (3.56.0), que o "Devolver
@@ -1179,9 +1364,9 @@ def rotas(estado):
             {'review': dict(c or {}, by='gerente.teste'), 'class': m.group(2), 'dsg_id': m.group(3)},
             'Revisão gravada'))),
         (U, r'/api/versionamento/atividade/(\d+)/sessao/cursor', lambda m, c: (200, envelope(
-            {'cursor': dict(c or {}, by='gerente.teste'), 'repo_id': 'bloco-20'}, 'Cursor gravado'))),
+            {'cursor': dict(c or {}, by='gerente.teste'), 'repo_id': 'lote-10'}, 'Cursor gravado'))),
         (G, r'/api/versionamento/atividade/(\d+)/sessao/decisoes', lambda m, c: (200, envelope(
-            _comEstados(estado, dict(decisoesFalsas(), repo_id='bloco-20')), 'Decisões da sessão retornadas'))),
+            _comEstados(estado, dict(decisoesFalsas(), repo_id='lote-10')), 'Decisões da sessão retornadas'))),
         # Pelo repasse (`COM_NOME` de `repasse.js`): o nome nulo de quem o SAP
         # não conhece e a lista truncada pelo teto do serviço.
         (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)/decisions', lambda m, c: (200,
@@ -1190,8 +1375,12 @@ def rotas(estado):
          lambda m, c: (200, _comEstados(estado, {
             'decisions': [dict(d, dataset=m.group(2), feature_id=m.group(3))
                           for d in decisoesFalsas()['decisions'][:1]], 'truncated': False}))),
-        (G, r'/api/versionamento/servico/repos/(bloco-20)/sessions/(sessao-velha-1)/items',
+        (G, r'/api/versionamento/servico/repos/(lote-10)/sessions/(sessao-velha-1)/items',
          lambda m, c: _itensDaSessaoVelha(estado)),
+        # A sessão do merge da atividade 90 mora no lote, e não no clone: o
+        # serviço não a acha na atividade, e quem procura tem de ir ao pai.
+        (G, r'/api/versionamento/servico/repos/(atividade-90)/sessions/' + SESSAO_DA_ATIVIDADE + r'(/.*)?',
+         lambda m, c: (404, {'error': 'Sessão não encontrada neste repositório.', 'code': 'not_found'})),
         (G, r'/api/versionamento/servico/repos/([^/]+)/status', statusRepo),
         (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)', descreverSessao),
         (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)/items', itensSessao),
@@ -1226,9 +1415,26 @@ def rotas(estado):
             {'id': 10, 'nome': 'Lote 10', 'projeto': 'Projeto X', 'projeto_id': 1,
              'status_execucao_id': 2, 'ativo': True},
         ]))),
-        (G, r'/api/producao/bloco', lambda m, c: (200, envelope([
-            {'id': 20, 'nome': 'Bloco 20', 'lote_id': 10, 'lote': 'Lote 10', 'prioridade': 1,
-             'status_execucao_id': 2, 'status_execucao': 'Em execução'},
+        # A prioridade do lote na fila e a habilitação por lote (SAP 3.57.0),
+        # nas formas de `trabalhoCtrl.getPrioridadesLote` e
+        # `gerenciaProducaoCtrl.getHabilitacaoLote`; a escrita valida o corpo
+        # como o Joi do servidor (chave desconhecida ou tipo errado é 400).
+        (G, r'/api/producao/prioridade_lote', lambda m, c: (200, envelope(
+            prioridadesLote(estado), 'Prioridades dos lotes retornadas com sucesso'))),
+        (U, r'/api/producao/prioridade_lote', lambda m, c: gravarPrioridades(estado, c)),
+        (D, r'/api/producao/prioridade_lote', lambda m, c: apagarPrioridades(estado, c)),
+        (G, r'/api/gerencia_producao/habilitacao_lote', lambda m, c: (200, envelope(
+            habilitacoesLote(estado), 'Habilitações de lote retornadas com sucesso'))),
+        (P, r'/api/gerencia_producao/habilitacao_lote', lambda m, c: criarHabilitacoes(estado, c)),
+        (U, r'/api/gerencia_producao/habilitacao_lote', lambda m, c: atualizarHabilitacoes(estado, c)),
+        (D, r'/api/gerencia_producao/habilitacao_lote', lambda m, c: apagarHabilitacoes(estado, c)),
+        (P, r'/api/producao/lote/insumos', lambda m, c: associarInsumosLote(estado, c)),
+        # O que "Associar Insumos ao Lote" lê para os combos.
+        (G, r'/api/producao/grupo_insumo', lambda m, c: (200, envelope([
+            {'id': 3, 'nome': 'Imagens do lote', 'disponivel': True},
+        ]))),
+        (G, r'/api/producao/tipo_estrategia_associacao', lambda m, c: (200, envelope([
+            {'code': 1, 'nome': 'Centroide da unidade de trabalho contido no insumo'},
         ]))),
         (G, r'/api/producao/configuracao/camadas', lambda m, c: (200, envelope([
             {'id': 1, 'schema': 'edgv', 'nome': 'ja_importada_p'},
@@ -1241,12 +1447,12 @@ def rotas(estado):
             {'id': 1, 'nome': 'Habilitação de teste'},
         ]))),
         (G, r'/api/gerencia_producao/habilitacao_usuario', lambda m, c: (200, envelope([
-            {'id': 1, 'usuario_uuid': 'u-1', 'usuario': 'Sd Operador', 'habilitacao_id': 1},
+            {'id': 1, 'usuario_uuid': OPERADOR_HABILITADO, 'usuario': 'Sd Operador', 'habilitacao_id': 1},
         ]))),
         # A forma de `acompanhamentoCtrl.usuariosSemPerfil` do servidor.
         (G, r'/api/acompanhamento/usuarios_sem_perfil', lambda m, c: (200, envelope([
             {'usuario_id': 2, 'usuario_uuid': EXECUTOR_CAMPO, 'usuario': 'Cb Executor de Campo',
-             'situacao': 'Usuário sem habilitação de bloco'},
+             'situacao': 'Usuário sem habilitação de lote'},
         ]))),
         # Máquina de estado (servidor desde a 3.38.0): pausar devolve `dados`
         # nulo (o clone passa para a pausada); reiniciar e voltar devolvem o
@@ -1268,8 +1474,7 @@ def rotas(estado):
             {'job_id': 'job-lote-{0}'.format(m.group(1)),
              'repositorio': {'id': 1, 'repo_id': 'lote-{0}'.format(m.group(1)), 'estado': 'vivo'}},
             'Versionamento do lote iniciado'))),
-        (P, r'/api/versionamento/bloco/(\d+)', lambda m, c: (202, envelope(
-            {'job_id': 'job-bloco-{0}'.format(m.group(1))}, 'Versionamento do bloco iniciado'))),
+
         (G, r'/api/versionamento/repositorios', repositorios),
         (P, r'/api/versionamento/repositorio/(\d+)/descartar', lambda m, c: (201, envelope(
             None, 'Repositório descartado'))),

@@ -19,7 +19,9 @@ class MFilaPrioritaria(MDialogV2):
         self.qgis = qgis
         self.sap = sap
         self.addProjectFormDlg = None
-        self.tableWidget.setColumnHidden(8, True)
+        # A coluna Bloco saiu (2.6.0, o bloco saiu do SAP 3.0): o lote já
+        # está na coluna 2, e o DUMP passou da 8 para a 7.
+        self.tableWidget.setColumnHidden(7, True)
         self.fetchData()
 
     def getUiPath(self):
@@ -31,7 +33,7 @@ class MFilaPrioritaria(MDialogV2):
         )
     
     def getColumnsIndexToSearch(self):
-        return [2,3,4]
+        return [2,3]
 
     def fetchData(self):
         data = self.sap.getFilaPrioritaria()
@@ -43,7 +45,6 @@ class MFilaPrioritaria(MDialogV2):
             self.addRow(
                 d['id'],
                 d['lote'],
-                d['bloco'],
                 d['subfase'],
                 d['atividade_id'],
                 d['usuario'],
@@ -55,7 +56,6 @@ class MFilaPrioritaria(MDialogV2):
     def addRow(self, 
             primaryKey, 
             lote,
-            bloco,
             subfase,
             atividade_id,
             usuario,
@@ -68,12 +68,11 @@ class MFilaPrioritaria(MDialogV2):
             self.tableWidget.insertRow(idx)
         self.tableWidget.setItem(idx, 0, self.createNotEditableItemNumber(primaryKey))
         self.tableWidget.setCellWidget(idx, 2, self.createLabelV2(lote, idx, 2))
-        self.tableWidget.setCellWidget(idx, 3, self.createLabelV2(bloco, idx, 3))
-        self.tableWidget.setCellWidget(idx, 4, self.createLabelV2(subfase, idx, 4))
-        self.tableWidget.setCellWidget(idx, 5, self.createLabelV2(str(atividade_id), idx, 5))
-        self.tableWidget.setCellWidget(idx, 6, self.createLabelV2(usuario, idx, 6))
-        self.tableWidget.setCellWidget(idx, 7, self.createLabelV2(str(prioridade), idx, 7))
-        self.tableWidget.setItem(idx, 8, self.createNotEditableItem(dump))
+        self.tableWidget.setCellWidget(idx, 3, self.createLabelV2(subfase, idx, 3))
+        self.tableWidget.setCellWidget(idx, 4, self.createLabelV2(str(atividade_id), idx, 4))
+        self.tableWidget.setCellWidget(idx, 5, self.createLabelV2(usuario, idx, 5))
+        self.tableWidget.setCellWidget(idx, 6, self.createLabelV2(str(prioridade), idx, 6))
+        self.tableWidget.setItem(idx, 7, self.createNotEditableItem(dump))
         optionColumn = 1
         self.tableWidget.setCellWidget(
             idx, 
@@ -148,7 +147,7 @@ class MFilaPrioritaria(MDialogV2):
         return -1
 
     def getRowData(self, rowIndex):
-        data = json.loads(self.tableWidget.model().index(rowIndex, 8).data())
+        data = json.loads(self.tableWidget.model().index(rowIndex, 7).data())
         return {
             'id': data['id']
         }

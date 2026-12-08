@@ -17,7 +17,6 @@ class FunctionsSettings:
             'setPriorityActivity': self.getSetPriorityActivitySettings,
             'returnActivityToPreviousStep': self.getReturnActivityToPreviousStepSettings,
             'deleteActivities': self.getDeleteActivities,
-            'alterBlock': self.getAlterBlock,
             'createActivities': self.getCreateActivities,
             'deleteWorkUnits': self.getDeleteWorkUnitsSettings,
             'associateInputs': self.getAssociateInputsSettings,
@@ -164,18 +163,6 @@ class FunctionsSettings:
             ]
         }
 
-    def getAlterBlock(self):
-        return {
-            'workUnit': [
-                {
-                    "layerName" : "subfase_",
-                    "fieldName" : "id",
-                    "allSelection" : True,
-                    "chooseAttribute" : False
-                }
-            ]
-        }
-
     def getCreateActivities(self):
         return {
             'activity': [
@@ -258,7 +245,8 @@ class FunctionsSettings:
                     "layerName" : "lote_"
                 },
                 {
-                    "layerName" : "bloco"
+                    # A camada única de lotes (2.6.0; era a `bloco`).
+                    "layerName" : "lote"
                 }
             ],
             'secundary': [

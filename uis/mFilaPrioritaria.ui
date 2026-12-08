@@ -38,11 +38,7 @@
        <string>Lote</string>
       </property>
      </column>
-     <column>
-      <property name="text">
-       <string>Bloco</string>
-      </property>
-     </column>
+
      <column>
       <property name="text">
        <string>Subfase</string>

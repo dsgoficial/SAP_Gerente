@@ -57,7 +57,7 @@ OPERATION_ROUTES={
 
 OPERATION_LABELS={
     'finaliza':'A finalização da atividade',
-    'atualizar':'A atualização com o bloco',
+    'atualizar':'A atualização com o lote',
     'concluir_merge_com_perda':'A conclusão do merge com perda',
     'inicia':'O início da atividade',
     'iniciar_modo_local':'O início da atividade em campo',
@@ -66,15 +66,64 @@ OPERATION_LABELS={
 }
 
 STAGE_LABELS={
-    'pull_preparo':'preparação da atualização com o bloco',
+    'pull_preparo':'preparação da atualização com o lote',
     'pull_aplicacao':'aplicação da atualização no clone',
-    'merge_preparo':'preparação da integração no bloco',
-    'merge_aplicacao':'aplicação da integração no bloco',
+    'merge_preparo':'preparação da integração no lote',
+    'merge_aplicacao':'aplicação da integração no lote',
     'clone':'criação do clone da atividade',
     'descarte':'descarte do clone',
 }
 
-_state={'active':None,'last':None}
+# A INTEGRAÇÃO DO LOTE NA BASE (decisão do chefe da DGEO de 2026-12-07): na
+# atividade de integração (etapa 6) o repositório é o do lote, o pull vem da
+# BASE e o merge vai para a base; nas demais o pull vem do lote e o merge vai
+# para o lote. O pacote diz qual é pelo `versionamento.papel`, que o SAP 3.0
+# põe como 'integracao' na integração e 'atividade' nas demais (controle_acervo,
+# server/src/versionamento/ciclo_atividade.js, `completarPacote`), e o SAP
+# responde "Atividade N atualizada com a base" no `atualizar` dela. O 409 de
+# andamento do portão (a finalização da integração) traz `integracao_id`
+# (portao.js, `emAndamento`); o do `atualizar` não traz nada, e para ele vale o
+# que o controlador do plugin disse ao abrir a atividade (`set_integration`).
+INTEGRATION_ROLE='integracao'
+
+INTEGRATION_OPERATION_LABELS={
+    'atualizar':'A atualização com a base',
+}
+
+INTEGRATION_STAGE_LABELS={
+    'pull_preparo':'preparação da atualização com a base',
+    'pull_aplicacao':'aplicação da atualização no lote',
+    'merge_preparo':'preparação da integração na base',
+    'merge_aplicacao':'aplicação da integração na base',
+}
+
+_state={'active':None,'last':None,'integracao':False}
+
+
+def is_integration_package(versionamento):
+    """True quando a seção `versionamento` do pacote é a da integração do lote na base."""
+    return isinstance(versionamento,dict) and versionamento.get('papel')==INTEGRATION_ROLE
+
+
+def pull_parent(versionamento):
+    """De onde vem o pull: 'a base' na integração do lote, 'o lote' nas demais atividades."""
+    return 'a base' if is_integration_package(versionamento) else 'o lote'
+
+
+def pull_button_text(versionamento):
+    """"Atualizar com a base" na integração do lote; "Atualizar com o lote" nas demais."""
+    return 'Atualizar com '+pull_parent(versionamento)
+
+
+def set_integration(flag):
+    """O controlador diz, ao abrir a atividade, se ela é a integração do lote (pacote com
+    `versionamento.papel` 'integracao'): a barra da espera nomeia a base em vez do lote."""
+    _state['integracao']=bool(flag)
+
+
+def is_integration(data=None):
+    """True quando a espera é de uma operação da integração do lote na base."""
+    return bool((data or {}).get('integracao_id')) or bool(_state.get('integracao'))
 
 
 class WaitStopped(Exception):
@@ -149,14 +198,16 @@ def ceiling_hours():
 
 def operation_label(data):
     operation=(data or {}).get('operacao')
-    return OPERATION_LABELS.get(operation) or ('A operação '+str(operation) if operation else 'A operação')
+    label=(INTEGRATION_OPERATION_LABELS.get(operation) if is_integration(data) else None) or OPERATION_LABELS.get(operation)
+    return label or ('A operação '+str(operation) if operation else 'A operação')
 
 
 def stage_text(data):
     """"Etapa 2 de 4: aplicação da atualização no clone" (o que houver dos dados)."""
     data=data or {}
     stage=data.get('etapa')
-    label=STAGE_LABELS.get(stage) or (str(stage).replace('_',' ') if stage else None)
+    label=((INTEGRATION_STAGE_LABELS.get(stage) if is_integration(data) else None) or STAGE_LABELS.get(stage) or
+           (str(stage).replace('_',' ') if stage else None))
     number,total=data.get('etapa_numero'),data.get('etapas_total')
     head='Etapa {0} de {1}'.format(number,total) if number and total else 'Etapa em andamento'
     return head+(': '+label if label else '')

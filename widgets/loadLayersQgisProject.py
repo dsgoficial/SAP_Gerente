@@ -12,11 +12,14 @@ class LoadLayersQgisProject(DockWidget):
         self.lotInProgressCkb.setChecked(True)
         self.updateCheckboxes()
 
+        # O filtro é o LOTE (2.6.0; era o bloco, que saiu do SAP 3.0): os lotes
+        # não encerrados, pelo nome. O dado do item é a linha do lote inteira
+        # (o controlador lê o `id`).
         self.loadCombo(
-            self.blockCb,
+            self.lotCb,
             [
                 {'id': i, 'value': i['nome']}
-                for i in sorted(self.sap.getBlocks(), key=lambda b: b['nome'])
+                for i in sorted(self.sap.getLots(), key=lambda l: l['nome'])
             ]
         )
 
@@ -34,7 +37,7 @@ class LoadLayersQgisProject(DockWidget):
 
     def loadCombo(self, combo, data):
         combo.clear()
-        combo.addItem('Todos os blocos', None)
+        combo.addItem('Todos os lotes', None)
         for row in data:
             combo.addItem(row['value'], row['id'])
 
@@ -57,7 +60,7 @@ class LoadLayersQgisProject(DockWidget):
         try:
             self.controller.loadLayersQgisProject(
                 self.projectInProgressCkb.isChecked(),
-                self.blockCb.itemData(self.blockCb.currentIndex()),
+                self.lotCb.itemData(self.lotCb.currentIndex()),
                 self.lotInProgressCkb.isChecked()
             )
         finally:

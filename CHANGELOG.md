@@ -1,0 +1,20 @@
+# CHANGELOG
+
+## 2.6.0
+
+Mudanças de comportamento:
+- O bloco sai do SAP 3.0 e tudo passa a pendurar no lote (decisão do chefe da DGEO, 2026-12-07). A produção fica com dois níveis: o lote, que é a unidade de entrega e de integração, e a atividade sobre a unidade de trabalho. Requer o SAP 3.57.0, que recusa no login o SAP Gerente abaixo da 2.6.0.
+- "Prioridade dos Lotes" (no lugar de "Criar Bloco"): lista os lotes com produção na ordem da fila (`GET /producao/prioridade_lote`, só os não encerrados, ou todos com "Exibir lotes encerrados"), edita a prioridade de cada um (`PUT`, que cria a linha que falta) e devolve o lote ao fim da fila (`DELETE`). O lote sem prioridade aparece como "sem prioridade (fim da fila)"; "Adicionar" dá prioridade a um lote que ainda não tem unidade de trabalho nem etapa.
+- "Associar Usuários a Lotes" (no lugar de "Associar Usuários à Blocos"): a mesma tela, sobre `/gerencia_producao/habilitacao_lote`, com o nome do lote e a prioridade dele vindos da própria habilitação. "Adicionar Múltiplos" não oferece quem já está habilitado no lote escolhido, porque a dupla pessoa e lote é única no servidor.
+- "Associar Insumos ao Lote" (no lugar de "Associar Insumos ao Bloco"): o mesmo diálogo, com o combo de lote, por `POST /producao/lote/insumos`.
+- "Carregar Camadas de Acompanhamento": o filtro Bloco vira o filtro Lote. A camada única `lote` (uma feição por lote com unidade de trabalho, com prioridade e habilitados) substitui a `bloco`, no grupo "Lotes"; com um lote escolhido o catálogo vem por `?lote=` e a camada filtra o lote pelo `id`. As camadas de linha passam a abrir também com um lote escolhido (o servidor já as recorta), e a subfase não tem mais coluna de bloco a filtrar. "Criar Telas" acha a camada `lote`.
+- "Gerar Unidades de Trabalho" e "Gerar Unidades de Trabalho Avançado" perdem o combo Blocos, e a camada gerada perde o campo `bloco_id` (e a repetição de `epsg` e `dado_producao_id`); "Carregar Unidades de Trabalho" perde o mapeamento de `bloco_id`. O lote vai no nível de cima do POST, como já ia.
+- Versionamento: "Acompanhar Versionamento" perde a coluna e o filtro Bloco; "Conflitos do Versionamento" é só por lote (sai a escolha do nível), e "Presença no bloco" vira "Presença no lote", por `GET /versionamento/lote/:id/presenca`, com a camada "Presença no lote <nome>". O módulo `modules/versionamento/` foi recopiado do SAP Operador 4.6.0 (frases do lote, e "Atualizar com a base" na integração do lote).
+- "Fila Prioritária" e "Status dos Operadores" perdem a coluna Bloco (o lote já estava na tela).
+- "Criar Banco de Edição": sai a opção "EDGV Orto 3.0", que deixou de existir (decisão do chefe da DGEO, 2026-12-07), e o servidor 3.57.0 a recusa com 400. A carta ortoimagem passa a ser editada na EDGV Topo 2.0, pelo modelo `edgv_topo_20_orto`: o mesmo criador de banco da carta topográfica, com o mapa de corte da carta ortoimagem. O combo Modelo oferece "EDGV Topo 2.0 (Carta Topográfica)", que manda `edgv_topo_20`, e "EDGV Topo 2.0, corte da Carta Ortoimagem", que manda `edgv_topo_20_orto`. O servidor recusa o modelo que não é o da linha de produção do lote, e o nome padrão do banco passa a `edicao_l<lote>_<topo20|orto20>_<srid>`.
+
+Remoção:
+- "Criar Bloco" (e o formulário de bloco), "Alterar Bloco de Unidade de Trabalho", "Versionar Bloco" e "Criar Integração do Bloco", com os métodos `alterBlock`, `getBlocks`, `getAllBlocks`, `createBlocks`, `updateBlocks`, `deleteBlocks`, `createBlockInputs`, os quatro de `habilitacao_bloco`, `versionarBloco`, `criarIntegracaoBloco`, `getConflitosBloco` e `getPresencaBloco` do `sapHttp.py`, o ramo de bloco da exportação de conflitos e o filtro `bloco_id` dos repositórios.
+
+Correção:
+- "Carregar Metadados de Insumos" chamava um `getBlockId()` que o diálogo nunca teve; a validação agora pede a camada, o tipo e o grupo do insumo.

@@ -21,7 +21,6 @@ from SAP_Gerente.widgets.deleteActivities  import DeleteActivities
 from SAP_Gerente.widgets.createActivities  import CreateActivities
 from SAP_Gerente.widgets.mEditLayers  import MEditLayers
 from SAP_Gerente.widgets.mImportLayers  import MImportLayers
-from SAP_Gerente.widgets.alterBlock  import AlterBlock
 from SAP_Gerente.widgets.createScreens  import CreateScreens
 from SAP_Gerente.widgets.clearUserActivities  import ClearUserActivities
 from SAP_Gerente.widgets.deleteAssociatedInputs  import DeleteAssociatedInputs
@@ -32,7 +31,7 @@ from SAP_Gerente.widgets.copyWorkUnit  import CopyWorkUnit
 from SAP_Gerente.widgets.mModelProfiles  import MModelProfiles
 from SAP_Gerente.widgets.mRuleProfiles  import MRuleProfiles
 from SAP_Gerente.widgets.mStyleProfiles  import MStyleProfiles
-from SAP_Gerente.widgets.associateUserToBlocks import AssociateUserToBlocks
+from SAP_Gerente.widgets.associateUserToLots import AssociateUserToLots
 from SAP_Gerente.widgets.associateUserToProfiles import AssociateUserToProfiles
 from SAP_Gerente.widgets.mStyleGroups import MStyleGroups
 from SAP_Gerente.widgets.mMenu  import MMenu
@@ -45,9 +44,9 @@ from SAP_Gerente.widgets.createAllActivities  import CreateAllActivities
 from SAP_Gerente.widgets.createDefaultSteps  import CreateDefaultSteps
 from SAP_Gerente.widgets.profileProductionSetting import ProfileProductionSetting
 from SAP_Gerente.widgets.deleteWorkUnitActivities import DeleteWorkUnitActivities
-from SAP_Gerente.widgets.mBlocks  import MBlocks
+from SAP_Gerente.widgets.mLotPriorities  import MLotPriorities
 from SAP_Gerente.widgets.mProductionData  import MProductionData
-from SAP_Gerente.widgets.associateBlockInputs  import AssociateBlockInputs
+from SAP_Gerente.widgets.associateLotInputs  import AssociateLotInputs
 from SAP_Gerente.widgets.setQgisVersion  import SetQgisVersion
 from SAP_Gerente.widgets.mProfileFinalization  import MProfileFinalization
 from SAP_Gerente.widgets.mAlias  import MAlias
@@ -94,8 +93,8 @@ from SAP_Gerente.widgets.mOrganizacao import MOrganizacao
 from SAP_Gerente.widgets.gerarJsonEdicao import GerarJsonEdicao
 from SAP_Gerente.widgets.gerarMetadadoXml import GerarMetadadoXml
 from SAP_Gerente.widgets.versionamento import (
-    VersionarLote, VersionarBloco, AcompanharVersionamento, CriarIntegracaoLote,
-    CriarIntegracaoBloco, CriarBancoEdicao, ImportarBancoComoBase, ConflitosVersionamento
+    VersionarLote, AcompanharVersionamento, CriarIntegracaoLote,
+    CriarBancoEdicao, ImportarBancoComoBase, ConflitosVersionamento
 )
 
 class DockDirector:
@@ -131,10 +130,6 @@ class DockDirector:
                 {
                     "name" : 'Desbloquear Unidades de Trabalho',
                     "widget" : lambda: UnlockWorkspace(controller)
-                },
-                {
-                    "name" : 'Alterar Bloco de Unidade de Trabalho',
-                    "widget" : lambda: AlterBlock(controller)
                 },
                 {
                     "name" : 'Pausar Atividades em Execução',
@@ -243,9 +238,11 @@ class DockDirector:
                     'name': 'Copiar Configurações do Lote',
                     'widget': lambda: CopySetupLot(sap)
                 },
+                # A prioridade do lote na fila (2.6.0; era "Criar Bloco", e o
+                # bloco saiu do SAP 3.0).
                 {
-                    "name" : 'Criar Bloco',
-                    "widget" : lambda: MBlocks(controller, qgis, sap)
+                    "name" : 'Prioridade dos Lotes',
+                    "widget" : lambda: MLotPriorities(controller, qgis, sap)
                 },
                 {
                     "name" : 'Criar Etapas Padrão',
@@ -291,20 +288,16 @@ class DockDirector:
                     "widget" : lambda: LoadWorkUnit(controller.getQgisComboBoxPolygonLayer(), controller)
                 },
                 # Versionamento (base versionada, dado de produção tipo 4): o
-                # clone do lote e do bloco é tarefa longa no serviço.
+                # clone do lote é tarefa longa no serviço.
                 {
                     "name" : 'Versionar Lote',
                     "widget" : lambda: VersionarLote(controller, sap)
                 },
                 {
-                    "name" : 'Versionar Bloco',
-                    "widget" : lambda: VersionarBloco(controller, sap)
-                },
-                {
                     "name" : 'Acompanhar Versionamento',
                     "widget" : lambda: AcompanharVersionamento(controller, sap)
                 },
-                # Conflitos por bloco e por lote (obra F3 e F4, 2026-12-03).
+                # Conflitos por lote (obra F3 e F4, 2026-12-03; por bloco até a 2.5.0).
                 {
                     "name" : 'Conflitos do Versionamento',
                     "widget" : lambda: ConflitosVersionamento(controller, sap)
@@ -312,10 +305,6 @@ class DockDirector:
                 {
                     "name" : 'Criar Integração do Lote',
                     "widget" : lambda: CriarIntegracaoLote(controller, sap)
-                },
-                {
-                    "name" : 'Criar Integração do Bloco',
-                    "widget" : lambda: CriarIntegracaoBloco(controller, sap)
                 },
                 {
                     "name" : 'Copiar Unidades de Trabalho',
@@ -358,8 +347,8 @@ class DockDirector:
                     "widget": lambda: AssociateInputs(controller.getSapInputGroups(), controller)
                 },
                 {
-                    "name": 'Associar Insumos ao Bloco',
-                    "widget": lambda: AssociateBlockInputs(controller.getSapInputGroups(), controller, qgis, sap)
+                    "name": 'Associar Insumos ao Lote',
+                    "widget": lambda: AssociateLotInputs(controller.getSapInputGroups(), controller, qgis, sap)
                 },
                 {
                     "name": 'Deletar Insumos Associados a Unidades de Trabalho',
@@ -384,8 +373,8 @@ class DockDirector:
                     )
                 },
                 {
-                    "name": 'Associar Usuários à Blocos',
-                    "widget": lambda: AssociateUserToBlocks(
+                    "name": 'Associar Usuários a Lotes',
+                    "widget": lambda: AssociateUserToLots(
                         controller, qgis, sap,
                         parent=instance
                     )

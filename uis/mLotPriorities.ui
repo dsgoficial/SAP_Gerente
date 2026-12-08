@@ -14,7 +14,7 @@
    <bool>false</bool>
   </property>
   <property name="windowTitle">
-   <string>Blocos</string>
+   <string>Prioridade dos Lotes</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
    <item row="0" column="0">
@@ -29,7 +29,7 @@
      <item>
       <widget class="QCheckBox" name="showFinishedCheckBox">
        <property name="text">
-        <string>Exibir blocos finalizados/abandonados</string>
+        <string>Exibir lotes encerrados</string>
        </property>
       </widget>
      </item>
@@ -49,17 +49,17 @@
      </column>
      <column>
       <property name="text">
-       <string>Nome</string>
+       <string>Lote</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>PIT</string>
       </property>
      </column>
      <column>
       <property name="text">
        <string>Prioridade</string>
-      </property>
-     </column>
-     <column>
-      <property name="text">
-       <string>Lote</string>
       </property>
      </column>
      <column>

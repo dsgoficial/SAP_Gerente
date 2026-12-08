@@ -1,4 +1,4 @@
-"""A tela de resolução de conflitos de uma sessão (finalização, integração, atualização com o bloco).
+"""A tela de resolução de conflitos de uma sessão (finalização, integração, atualização com o lote).
 
 Uma janela com quatro áreas (plano "SAP 3.0: conflitos", seção "A tela do Operador"):
 - no alto, o contador "N pendentes de M", os filtros por classe, tipo de
@@ -129,7 +129,7 @@ class DecisionsDialog(QDialog):
 
 
 class ConflictDialog(QDialog):
-    """Conflitos de uma sessão (finalização da atividade, integração ou atualização com o bloco).
+    """Conflitos de uma sessão (finalização da atividade, integração ou atualização com o lote).
 
     Aceita (`accept`) pelo botão de repetir ("Finalizar de novo"), que só liga
     com zero pendente: quem abriu chama a rota outra vez. Fechar mantém a
@@ -145,12 +145,12 @@ class ConflictDialog(QDialog):
         try: pull=resolver.mode()=='pull'
         except (ServiceError,ValueError,AttributeError) as error:
             QgsMessageLog.logMessage('Modo da sessão não lido: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
-        self.setWindowTitle(('Conflitos da atualização com o bloco' if pull else 'Conflitos da integração')+' · sessão '+resolver.session+
+        self.setWindowTitle(('Conflitos da atualização com o lote' if pull else 'Conflitos da integração')+' · sessão '+resolver.session+
                             (' · só para ver' if self.somenteLeitura else ''))
         self.setObjectName('dsgConflictDialog'); base._fit(self,1280,720)
         layout=QVBoxLayout(self)
         intro=QLabel(READ_ONLY if self.somenteLeitura else
-                     ('O que você gravou na atividade (Minha edição) conflita com o que chegou do bloco. ' if pull else
+                     ('O que você gravou na atividade (Minha edição) conflita com o que chegou do lote. ' if pull else
                       'O que você gravou na atividade (Minha edição) conflita com o que já foi integrado. ')+
                      'Escolha, campo a campo, o que fica no resultado e grave (1, 2 e 3 escolhem Minha, Outra e Original no '
                      'campo em foco; Enter grava; N e P passam ao próximo e ao anterior pendente). Fechar mantém a atividade '

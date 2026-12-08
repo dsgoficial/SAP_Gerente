@@ -30,7 +30,7 @@ class AddProductionDataForm(InputDialogV2):
         # (403, sem caixa de erro) o `repo_id` é digitado.
         atual = self.repoCb.currentText()
         repos = self.sap.getVersionamentoRepos()
-        # A base é a raiz (sem pai): lote, bloco e atividade são clones dela.
+        # A base é a raiz (sem pai): lote e atividade são clones dela.
         bases = [r for r in repos if not r.get('parent_id')] or repos
         self.repoCb.clear()
         for repo in bases:

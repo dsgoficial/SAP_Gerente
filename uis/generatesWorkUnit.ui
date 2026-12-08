@@ -184,20 +184,6 @@
      </item>
     </layout>
    </item>
-   <item row="2" column="0">
-    <layout class="QHBoxLayout" name="horizontalLayout_5">
-     <item>
-      <widget class="QLabel" name="label_8">
-       <property name="text">
-        <string>Blocos:</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="blocksCb"/>
-     </item>
-    </layout>
-   </item>
   </layout>
  </widget>
  <resources/>

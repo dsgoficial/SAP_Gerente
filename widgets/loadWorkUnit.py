@@ -141,11 +141,7 @@ class LoadWorkUnit(InputDialogV2):
                     'fields': [''] + fields,
                     'default': 'dado_producao_id'
                 },
-                {
-                    'combo': self.blockIdFieldCb,
-                    'fields': [''] + fields,
-                    'default': 'bloco_id'
-                },
+
                 {
                     'combo': self.availableFieldCb,
                     'fields': [''] + fields,
@@ -180,7 +176,6 @@ class LoadWorkUnit(InputDialogV2):
             'epsg': self.epsgFieldCb.currentText(),
             'observacao': self.obsFieldCb.currentText(),
             'dado_producao_id': self.dataIdFieldCb.currentText(),
-            'bloco_id': self.blockIdFieldCb.currentText(),
             'disponivel': self.availableFieldCb.currentText(),
             'prioridade': self.priorityFieldCb.currentText(),
             'dificuldade': self.difficultyCb.currentText(),

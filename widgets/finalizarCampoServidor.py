@@ -53,7 +53,7 @@ class FinalizarCampoServidor(QtWidgets.QDialog):
 
     def loadUsers(self):
         # Quem executou o campo: o servidor o declara responsável do clone, e
-        # as edições de campo chegam ao bloco no nome dele (contrato do
+        # as edições de campo chegam ao lote no nome dele (contrato do
         # versionamento, seção 10.1). Sem o arquivo, não há `sap_campo` de onde
         # lê-lo: o gerente escolhe.
         self.executorCb.clear()

@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 # Ações do versionamento no SAP Gerente (contrato do versionamento no SAP 3.0,
-# seção 5): versionar o lote, versionar o bloco e acompanhar os repositórios.
+# seção 5): versionar o lote, criar a integração do lote na base e acompanhar
+# os repositórios. O bloco saiu do SAP 3.0 na 3.57.0 (SAP Gerente 2.6.0): o
+# clone da atividade é filho do clone do lote, e não há mais "Versionar Bloco"
+# nem "Criar Integração do Bloco".
 #
 # O clone é tarefa longa no serviço. O SAP responde 202 com o `job_id`, e o
 # progresso é lido por `GET /api/versionamento/servico/jobs/:id` numa QgsTask,
@@ -252,41 +255,6 @@ class VersionarLote(DialogoVersionamento):
         self.iniciarTarefa(self.sap.versionarLote(loteId, dadoId))
 
 
-class VersionarBloco(DialogoVersionamento):
-    # `POST /api/versionamento/bloco/:bloco_id`: clona o repositório do lote
-    # para o bloco (área = UTs do bloco).
-
-    def __init__(self, controller, sap):
-        super(VersionarBloco, self).__init__(controller, sap)
-        self.setWindowTitle('Versionar Bloco')
-        self.blocosCb = self.linha('Bloco:', QtWidgets.QComboBox(self))
-        self.okBtn = QtWidgets.QPushButton('Versionar', self)
-        self.okBtn.clicked.connect(self.versionar)
-        self.layoutPrincipal.addWidget(self.okBtn)
-        self.criarStatus()
-        self.carregar()
-
-    def carregar(self):
-        self.blocosCb.clear()
-        self.blocosCb.addItem('...', None)
-        for bloco in sorted(self.sap.getBlocks(), key=lambda b: str(b.get('nome'))):
-            self.blocosCb.addItem(bloco['nome'], bloco['id'])
-
-    def versionar(self):
-        blocoId = self.blocosCb.itemData(self.blocosCb.currentIndex())
-        if not blocoId:
-            self.showError('Aviso', 'Escolha o bloco!')
-            return
-        if not self.showQuestion(
-                'Atenção',
-                'Clonar o repositório do lote para o bloco "{0}"? A tarefa pode levar minutos.'.format(
-                    self.blocosCb.currentText()
-                )
-            ):
-            return
-        self.iniciarTarefa(self.sap.versionarBloco(blocoId))
-
-
 class CriarIntegracaoLote(DialogoVersionamento):
     # `POST /api/versionamento/lote/:lote_id/integracao {subfase_id,
     # dado_producao_id?}` (contrato 9.2): a atividade de integração do lote na
@@ -362,102 +330,24 @@ class CriarIntegracaoLote(DialogoVersionamento):
         self.showInfo('Aviso', mensagem)
 
 
-class CriarIntegracaoBloco(DialogoVersionamento):
-    # `POST /api/versionamento/bloco/:bloco_id/integracao {subfase_id,
-    # dado_producao_id?}` (contrato, seção 5): a atividade de integração do
-    # bloco no lote, uma atividade comum da fila numa UT com a geometria do
-    # bloco. A subfase é a do lote do bloco que tem (ou vai ter) a etapa 6.
-
-    def __init__(self, controller, sap):
-        super(CriarIntegracaoBloco, self).__init__(controller, sap)
-        self.setWindowTitle('Criar Integração do Bloco')
-        self.blocosCb = self.linha('Bloco:', QtWidgets.QComboBox(self))
-        self.subfasesCb = self.linha('Subfase:', QtWidgets.QComboBox(self))
-        self.basesCb = self.linha('Base versionada:', QtWidgets.QComboBox(self))
-        self.okBtn = QtWidgets.QPushButton('Criar', self)
-        self.okBtn.clicked.connect(self.criar)
-        self.layoutPrincipal.addWidget(self.okBtn)
-        self.criarStatus()
-        self.subfases = []
-        self.loteDoBloco = {}
-        self.carregar()
-        self.blocosCb.currentIndexChanged.connect(self.carregarSubfases)
-
-    def carregar(self):
-        self.blocosCb.clear()
-        self.blocosCb.addItem('...', None)
-        for bloco in sorted(self.sap.getBlocks(), key=lambda b: str(b.get('nome'))):
-            self.loteDoBloco[bloco['id']] = bloco.get('lote_id')
-            lote = bloco.get('lote')
-            texto = '{0} - {1}'.format(lote, bloco['nome']) if lote else bloco['nome']
-            self.blocosCb.addItem(texto, bloco['id'])
-        self.subfases = self.sap.getSubphases() or []
-        self.carregarSubfases()
-        # Sem escolha, o servidor acha a base do bloco; com mais de uma, ele
-        # recusa pedindo o dado de produção.
-        self.basesCb.clear()
-        self.basesCb.addItem('(a única base versionada do bloco)', None)
-        for dado in self.controller.getSapProductionData():
-            if ehBaseVersionada(dado):
-                self.basesCb.addItem(rotuloDadoProducao(dado), dado['id'])
-
-    def carregarSubfases(self, *args):
-        blocoId = self.blocosCb.itemData(self.blocosCb.currentIndex())
-        loteId = self.loteDoBloco.get(blocoId)
-        self.subfasesCb.clear()
-        self.subfasesCb.addItem('...', None)
-        vistas = set()
-        for subfase in self.subfases:
-            if not loteId or subfase.get('lote_id') != loteId or subfase['subfase_id'] in vistas:
-                continue
-            vistas.add(subfase['subfase_id'])
-            fase = subfase.get('fase')
-            texto = '{0} - {1}'.format(fase, subfase['subfase']) if fase else subfase['subfase']
-            self.subfasesCb.addItem(texto, subfase['subfase_id'])
-
-    def criar(self):
-        blocoId = self.blocosCb.itemData(self.blocosCb.currentIndex())
-        subfaseId = self.subfasesCb.itemData(self.subfasesCb.currentIndex())
-        dadoId = self.basesCb.itemData(self.basesCb.currentIndex())
-        if not ( blocoId and subfaseId ):
-            self.showError('Aviso', 'Escolha o bloco e a subfase!')
-            return
-        if not self.showQuestion(
-                'Atenção',
-                'Criar a atividade de integração do bloco "{0}" no lote, na subfase "{1}"?'.format(
-                    self.blocosCb.currentText(), self.subfasesCb.currentText()
-                )
-            ):
-            return
-        resposta = self.sap.criarIntegracaoBloco(blocoId, subfaseId, dadoId)
-        if not resposta:
-            return
-        dados = resposta.get('dados') if isinstance(resposta.get('dados'), dict) else {}
-        atividade = dados.get('atividade_id') or (dados.get('atividade') or {}).get('id')
-        mensagem = resposta.get('message') or 'Atividade de integração do bloco criada.'
-        if atividade:
-            mensagem = '{0} (atividade {1})'.format(mensagem, atividade)
-        self.showInfo('Aviso', mensagem)
-
-
 class AcompanharVersionamento(DialogoVersionamento):
     # `GET /api/versionamento/repositorios`, com a tarefa de cada um, e o
     # descarte com motivo (`POST /api/versionamento/repositorio/:id/descartar`).
 
     # As duas últimas colunas (2.5.0): a sessão de conflito aberta no
     # repositório (`sessao_id`) e, na linha do lote, a integração dele na base
-    # (`GET /versionamento/integracoes_base`, a trilha do portão).
-    COLUNAS = ['Id', 'Papel', 'Repositório', 'Lote', 'Bloco', 'Atividade', 'Estado', 'Tarefa',
+    # (`GET /versionamento/integracoes_base`, a trilha do portão). A coluna
+    # Bloco e o filtro por bloco saíram na 2.6.0 (o bloco saiu do SAP 3.0).
+    COLUNAS = ['Id', 'Papel', 'Repositório', 'Lote', 'Atividade', 'Estado', 'Tarefa',
                'Sessão de conflito', 'Integração na base']
-    COLUNA_SESSAO = 8
-    COLUNA_INTEGRACAO = 9
+    COLUNA_SESSAO = 7
+    COLUNA_INTEGRACAO = 8
 
     def __init__(self, controller, sap):
         super(AcompanharVersionamento, self).__init__(controller, sap)
         self.setWindowTitle('Acompanhar Versionamento')
         self.setMinimumWidth(820)
         self.lotesCb = self.linha('Lote:', QtWidgets.QComboBox(self))
-        self.blocosCb = self.linha('Bloco:', QtWidgets.QComboBox(self))
         self.pendenciaCkb = QtWidgets.QCheckBox('Só com pendência (conflito, integração aberta ou malsucedida, tarefa com erro)', self)
         self.layoutPrincipal.addWidget(self.pendenciaCkb)
         self.integracoes = []
@@ -477,11 +367,11 @@ class AcompanharVersionamento(DialogoVersionamento):
             botoes.addWidget(botao)
         self.layoutPrincipal.addLayout(botoes)
         # Conflitos (obra F3, 2026-12-03): a sessão da linha só para ver, o
-        # histórico de decisões dela e o painel por bloco ou lote.
+        # histórico de decisões dela e o painel por lote.
         conflitos = QtWidgets.QHBoxLayout()
         self.verSessaoBtn = QtWidgets.QPushButton('Abrir sessão só para ver', self)
         self.historicoBtn = QtWidgets.QPushButton('Histórico de decisões', self)
-        self.conflitosBtn = QtWidgets.QPushButton('Conflitos por bloco ou lote', self)
+        self.conflitosBtn = QtWidgets.QPushButton('Conflitos por lote', self)
         for botao in (self.verSessaoBtn, self.historicoBtn, self.conflitosBtn):
             conflitos.addWidget(botao)
         self.layoutPrincipal.addLayout(conflitos)
@@ -502,12 +392,7 @@ class AcompanharVersionamento(DialogoVersionamento):
         self.lotesCb.addItem('Todos', None)
         for lote in sorted(self.sap.getLots(), key=lambda l: str(l.get('nome'))):
             self.lotesCb.addItem(lote['nome'], lote['id'])
-        self.blocosCb.clear()
-        self.blocosCb.addItem('Todos', None)
-        for bloco in sorted(self.sap.getBlocks(), key=lambda b: str(b.get('nome'))):
-            self.blocosCb.addItem(bloco['nome'], bloco['id'])
         self.lotesCb.currentIndexChanged.connect(self.atualizar)
-        self.blocosCb.currentIndexChanged.connect(self.atualizar)
         self.pendenciaCkb.toggled.connect(self.preencher)
 
     @staticmethod
@@ -523,10 +408,7 @@ class AcompanharVersionamento(DialogoVersionamento):
 
     def atualizar(self, *args):
         loteId = self.lotesCb.itemData(self.lotesCb.currentIndex())
-        self.repositorios = self.sap.getRepositoriosVersionamento(
-            loteId,
-            self.blocosCb.itemData(self.blocosCb.currentIndex())
-        ) or []
+        self.repositorios = self.sap.getRepositoriosVersionamento(loteId) or []
         # A integração é leitura opcional: falhou, a coluna diz que não leu, e
         # a lista dos repositórios segue.
         try:
@@ -559,7 +441,7 @@ class AcompanharVersionamento(DialogoVersionamento):
                 textoIntegracao = resumoIntegracao(integracao)
             valores = [
                 repo.get('id'), repo.get('papel'), repo.get('repo_id'),
-                repo.get('lote_id'), repo.get('bloco_id'), repo.get('atividade_id'),
+                repo.get('lote_id'), repo.get('atividade_id'),
                 repo.get('estado'), self.tarefaDaLinha(repo),
                 repo.get('sessao_id'), textoIntegracao
             ]
@@ -641,18 +523,18 @@ class AcompanharVersionamento(DialogoVersionamento):
                          self.sap, repoSessao)
 
     def abrirConflitos(self):
-        blocoId = self.blocosCb.itemData(self.blocosCb.currentIndex())
+        # O painel é por lote (2.6.0): abre no lote do filtro, ou sem escolha.
         loteId = self.lotesCb.itemData(self.lotesCb.currentIndex())
-        if blocoId is None and loteId is not None:
-            self.conflitosDlg = ConflitosVersionamento(self.controller, self.sap, 'lote', loteId)
-        else:
-            self.conflitosDlg = ConflitosVersionamento(self.controller, self.sap, 'bloco', blocoId)
+        self.conflitosDlg = ConflitosVersionamento(self.controller, self.sap, loteId)
         self.conflitosDlg.show()
 
 
 class CriarBancoEdicao(DialogoVersionamento):
     # Preparo da base de edição, passo 1 (decisão do chefe, 2026-12-03):
     # `POST /api/versionamento/banco_edicao {lote_id, mi, srid, modelo, nome?}`.
+    # Os dois modelos são a EDGV Topo 2.0: `edgv_topo_20` (Carta Topográfica) e
+    # `edgv_topo_20_orto` (Carta Ortoimagem, com o mapa de corte); o servidor
+    # recusa o modelo que não é o da linha de produção do lote.
     # O SERVIDOR cria o banco PostGIS UTM, converte a extração nos MI escolhidos
     # (dsgoficial/modelagens, segment_clip e reproject_to) e o registra como
     # origem de importação; a credencial fica no servidor. A tarefa é do SAP:
@@ -1072,10 +954,11 @@ class ImportarBancoComoBase(DialogoVersionamento):
 # --- Conflitos do versionamento para o Gerente (obra F3 e F4, 2026-12-03) ----
 #
 # O Gerente não resolve o conflito do operador: vê, destrava e audita (plano
-# "SAP 3.0: conflitos", seção "O Gerente"). Painel por bloco e por lote, a
-# sessão aberta só para ver, o histórico de decisões de uma sessão e de uma
-# feição, a exportação em GeoJSON e CSV e a presença no bloco como camada de
-# memória. Toda data chega em ISO UTC e aparece no horário de Brasília.
+# "SAP 3.0: conflitos", seção "O Gerente"). Painel por lote, a sessão aberta só
+# para ver, o histórico de decisões de uma sessão e de uma feição, a exportação
+# em GeoJSON e CSV e a presença no lote como camada de memória (até a 2.5.0,
+# painel e presença eram também por bloco). Toda data chega em ISO UTC e
+# aparece no horário de Brasília.
 
 COR_SESSAO_PARADA = '#f8d7da'
 SITUACOES_ITEM = {'merged': 'composição automática', 'conflict': 'conflito', 'resolved': 'resolvido'}
@@ -1210,7 +1093,7 @@ def decisoesDaSessao(sap, sessaoId, repoId=None, atividadeId=None):
     # `(decisões, truncada, repo_id)`, com os estados (`?estados=1`). A
     # sessão da atividade pelo SAP (`atividade/:id/sessao/decisoes`, a sessão
     # PENDENTE dela, que diz o `repo_id` onde mora); a que não é de atividade
-    # (integração do bloco ou do lote), ou a que o SAP já não tem como
+    # (a integração do lote na base), ou a que o SAP já não tem como
     # pendente, pelo repasse. Nos dois o SAP põe `nome` ao lado do login.
     if atividadeId:
         resposta = sap.getDecisoesAtividade(atividadeId, estados=True)
@@ -1604,15 +1487,16 @@ class SessaoSomenteLeitura(QtWidgets.QDialog):
             item.get('feature_id'), item.get('dataset')), historico, self.sap, self.repoId)
 
 
-def camadaPresenca(rotuloBloco, colecao):
-    # A presença no bloco (decisão do chefe de 2026-12-03: camada de contexto
-    # simples): as UTs com clone vivo e salvamento não integrado, em memória,
-    # com o nome do operador no rótulo. Reaberta, substitui a anterior.
+def camadaPresenca(rotuloLote, colecao):
+    # A presença no lote (decisão do chefe de 2026-12-03: camada de contexto
+    # simples; era por bloco até a 2.5.0): as UTs com clone vivo e salvamento
+    # não integrado, em memória, com o nome do operador no rótulo. Reaberta,
+    # substitui a anterior.
     import json
     from osgeo import ogr
     from qgis.core import (QgsFeature, QgsGeometry, QgsPalLayerSettings, QgsProject, QgsVectorLayer,
                            QgsVectorLayerSimpleLabeling)
-    nome = 'Presença no bloco {0}'.format(rotuloBloco)
+    nome = 'Presença no lote {0}'.format(rotuloLote)
     camada = QgsVectorLayer(
         'MultiPolygon?crs=EPSG:4326&field=ut_id:integer&field=operador:string(255)'
         '&field=atividade_id:integer&field=n_salvamentos:integer'
@@ -1669,24 +1553,24 @@ def camadaPresenca(rotuloBloco, colecao):
 
 
 class ConflitosVersionamento(DialogoVersionamento):
-    # Painel de conflitos por nível: o bloco ou o lote, com a contagem por
-    # tipo, por operador e a idade da sessão mais velha, e as sessões abertas
-    # da mais velha para a mais nova; a parada há mais de IDADE_ALERTA_DIAS
-    # sai destacada (é ela que trava a integração).
+    # Painel de conflitos do lote (2.6.0; até a 2.5.0 o nível era escolhido
+    # entre bloco e lote), com a contagem por tipo, por operador e a idade da
+    # sessão mais velha, e as sessões abertas da mais velha para a mais nova; a
+    # parada há mais de IDADE_ALERTA_DIAS sai destacada (é ela que trava a
+    # integração).
 
     COLUNAS_SESSOES = ['Sessão', 'Operador', 'Atividade', 'Repositório', 'Aberta em (Brasília)', 'Idade',
                        'Conflitos', 'Tipos']
 
-    def __init__(self, controller, sap, nivel='bloco', alvoId=None):
+    NIVEL = 'lote'
+
+    def __init__(self, controller, sap, alvoId=None):
         super(ConflitosVersionamento, self).__init__(controller, sap)
         self.setWindowTitle('Conflitos do Versionamento')
         self.setMinimumWidth(900)
         self.ultimoDialogo = None
         self.resumo = {'sessoes': []}
-        self.nivelCb = self.linha('Nível:', QtWidgets.QComboBox(self))
-        self.nivelCb.addItem('Bloco', 'bloco')
-        self.nivelCb.addItem('Lote', 'lote')
-        self.alvoCb = self.linha('Bloco ou lote:', QtWidgets.QComboBox(self))
+        self.alvoCb = self.linha('Lote:', QtWidgets.QComboBox(self))
         self.resumoLb = QtWidgets.QLabel('', self)
         self.resumoLb.setWordWrap(True)
         self.layoutPrincipal.addWidget(self.resumoLb)
@@ -1702,7 +1586,7 @@ class ConflitosVersionamento(DialogoVersionamento):
         self.atualizarBtn = QtWidgets.QPushButton('Atualizar', self)
         self.verSessaoBtn = QtWidgets.QPushButton('Abrir sessão só para ver', self)
         self.historicoBtn = QtWidgets.QPushButton('Histórico de decisões', self)
-        self.presencaBtn = QtWidgets.QPushButton('Presença no bloco', self)
+        self.presencaBtn = QtWidgets.QPushButton('Presença no lote', self)
         for botao in (self.atualizarBtn, self.verSessaoBtn, self.historicoBtn, self.presencaBtn):
             botoes.addWidget(botao)
         self.layoutPrincipal.addLayout(botoes)
@@ -1721,16 +1605,15 @@ class ConflitosVersionamento(DialogoVersionamento):
         self.historicoBtn.clicked.connect(self.historico)
         self.presencaBtn.clicked.connect(self.presenca)
         self.exportarBtn.clicked.connect(self.exportar)
-        self.nivelCb.setCurrentIndex(max(self.nivelCb.findData(nivel), 0))
         self.carregarAlvos()
         if alvoId is not None and self.alvoCb.findData(alvoId) >= 0:
             self.alvoCb.setCurrentIndex(self.alvoCb.findData(alvoId))
-        self.nivelCb.currentIndexChanged.connect(self.trocarNivel)
         self.alvoCb.currentIndexChanged.connect(self.atualizar)
         self.atualizar()
 
     def nivel(self):
-        return self.nivelCb.itemData(self.nivelCb.currentIndex())
+        # O nível das rotas de conflito (`versionamento/lote/:id/...`).
+        return self.NIVEL
 
     def alvo(self):
         return self.alvoCb.itemData(self.alvoCb.currentIndex())
@@ -1738,21 +1621,15 @@ class ConflitosVersionamento(DialogoVersionamento):
     def carregarAlvos(self):
         self.alvoCb.blockSignals(True)
         self.alvoCb.clear()
-        lista = self.sap.getBlocks() if self.nivel() == 'bloco' else self.sap.getLots()
-        for alvo in sorted(lista or [], key=lambda a: str(a.get('nome'))):
+        for alvo in sorted(self.sap.getLots() or [], key=lambda a: str(a.get('nome'))):
             self.alvoCb.addItem(alvo['nome'], alvo['id'])
         self.alvoCb.blockSignals(False)
-        self.presencaBtn.setEnabled(self.nivel() == 'bloco')
-
-    def trocarNivel(self, *args):
-        self.carregarAlvos()
-        self.atualizar()
 
     def atualizar(self, *args):
         alvo = self.alvo()
         self.resumo = {'sessoes': []}
         if alvo is None:
-            self.statusLb.setText('Escolha o bloco ou o lote.')
+            self.statusLb.setText('Escolha o lote.')
             self.preencher()
             return
         try:
@@ -1825,7 +1702,7 @@ class ConflitosVersionamento(DialogoVersionamento):
     def exportar(self):
         alvo = self.alvo()
         if alvo is None:
-            self.showError('Aviso', 'Escolha o bloco ou o lote.')
+            self.showError('Aviso', 'Escolha o lote.')
             return
         formato = self.formatoCb.itemData(self.formatoCb.currentIndex())
         sugestao = 'conflitos_{0}_{1}.{2}'.format(self.nivel(), alvo, formato)
@@ -1844,20 +1721,20 @@ class ConflitosVersionamento(DialogoVersionamento):
         self.showInfo('Aviso', 'Conflitos exportados em {0} ({1} bytes).'.format(caminho, tamanho))
 
     def presenca(self):
-        if self.nivel() != 'bloco' or self.alvo() is None:
-            self.showError('Aviso', 'A presença é por bloco: escolha o nível Bloco e o bloco.')
+        if self.alvo() is None:
+            self.showError('Aviso', 'Escolha o lote.')
             return
         try:
-            colecao = self.sap.getPresencaBloco(self.alvo())
+            colecao = self.sap.getPresencaLote(self.alvo())
         except Exception as e:
-            self.showError('Aviso', 'Presença no bloco não lida: {0}'.format(e))
+            self.showError('Aviso', 'Presença no lote não lida: {0}'.format(e))
             return
         # `nao_lidos`: clones que o serviço não respondeu, fora da camada.
         naoLidos = int((colecao or {}).get('nao_lidos') or 0)
         avisoNaoLidos = (' {0} clone(s) não lido(s) pelo serviço ficaram de fora.'.format(naoLidos)
                          if naoLidos else '')
         if not (colecao or {}).get('features'):
-            self.showInfo('Aviso', 'Nenhuma unidade de trabalho do bloco com edição não integrada.' + avisoNaoLidos)
+            self.showInfo('Aviso', 'Nenhuma unidade de trabalho do lote com edição não integrada.' + avisoNaoLidos)
             return
         self.camadaPresenca = camadaPresenca(self.alvoCb.currentText(), colecao)
         self.statusLb.setText('Camada "{0}" com {1} unidade(s) de trabalho.{2}'.format(
