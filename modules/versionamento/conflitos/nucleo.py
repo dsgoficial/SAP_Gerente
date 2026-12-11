@@ -208,6 +208,110 @@ def side_labels(item,item_sides):
     return {'mine':'Minha edição','theirs':edition_label(item.get(other+'_meta')),'base':'Original'}
 
 
+def header_lines(label):
+    """O rótulo da coluna da outra edição em duas linhas ("Edição de <nome>,\\n<data>"),
+    para o cabeçalho da grade não sair cortado no painel estreito."""
+    text=str(label or '')
+    if ', ' not in text: return text
+    head,tail=text.rsplit(', ',1)
+    return head+',\n'+tail
+
+
+# Nomes legíveis na lista (decisão do chefe da DGEO de 2026-12-11) -----------------------
+
+# Prefixo de categoria da EDGV, que não ajuda a ler o nome da classe.
+CLASS_PREFIXES=('elemnat','cobter','infra','constr','llp','aux','centroide','edicao','delimit','hid','rel','veg','tra','enc',
+                'asb','eco','edu','lim','loc','pto','sau','sb','adm')
+CLASS_GEOMETRY={'a':'área','l':'linha','p':'ponto'}
+# Palavras e locuções da EDGV sem acento ou sem preposição no nome da tabela.
+CLASS_WORDS=(('trecho drenagem','trecho de drenagem'),('massa dagua',"massa d'água"),('curva nivel','curva de nível'),
+             ('via deslocamento','via de deslocamento'),('dagua',"d'água"),('revisao','revisão'),
+             ('edificacao','edificação'),('vegetacao','vegetação'),('construcao','construção'),('hidrografico','hidrográfico'),
+             ('nivel','nível'),('area','área'),('agua','água'),('elevacao','elevação'),('ferroviaria','ferroviária'),
+             ('rodoviaria','rodoviária'))
+
+
+def class_label(dataset,spec=None):
+    """Nome legível de uma classe: o título que o serviço der (`title` ou `alias`), ou o
+    nome da tabela sem o prefixo de categoria, com acento e preposição, e o tipo da
+    geometria entre parênteses ("Trecho de drenagem (linha)")."""
+    spec=spec if isinstance(spec,dict) else {}
+    for key in ('title','alias','titulo'):
+        if str(spec.get(key) or '').strip(): return str(spec[key]).strip()
+    stem=str(dataset or '').rsplit('.',1)[-1]
+    tokens=[t for t in stem.split('_') if t]
+    if not tokens: return str(dataset or '')
+    kind=CLASS_GEOMETRY.get(tokens[-1]) if len(tokens)>1 else None
+    if kind: tokens=tokens[:-1]
+    if len(tokens)>1 and tokens[0] in CLASS_PREFIXES: tokens=tokens[1:]
+    words=' '+' '.join(tokens)+' '
+    for raw,shown in CLASS_WORDS: words=words.replace(' '+raw+' ',' '+shown+' ')
+    words=words.strip()
+    text=words[:1].upper()+words[1:]
+    return text+(' ('+kind+')' if kind else '')
+
+
+def short_id(identity):
+    return str(identity or '')[:8]
+
+
+def feature_name(item,keys=None):
+    """O atributo `nome` da feição pelo primeiro estado de `keys` que o tem (sem `keys`, a
+    minha edição, a outra, o original e o resultado), ou '' quando nenhum tem."""
+    keys=tuple(keys) if keys else ('theirs','ours','base','result')
+    for key in dict.fromkeys(keys):
+        value=((item.get(key) or {}).get('properties') or {}).get('nome')
+        if value not in (None,'') and str(value).strip(): return str(value).strip()
+    return ''
+
+
+def stable_name(item,item_sides=None):
+    """O nome que fica do item enquanto ele está no painel (rodada de ponta a ponta de
+    2026-12-11): o `nome` ORIGINAL (base); sem ele (a inclusão), o da minha edição e depois o
+    da outra. Nunca o do resultado, que muda com a decisão."""
+    mine,theirs=tuple(item_sides) if item_sides else ('theirs','ours')
+    return feature_name(item,('base',mine,theirs))
+
+
+def feature_label(item,item_sides=None):
+    """O rótulo do item, o MESMO na lista, no aviso, na camada de edição e no número do mapa:
+    o nome estável (`stable_name`) ou, sem nenhum nome, a classe legível."""
+    name=stable_name(item,item_sides)
+    return name if name else class_label(item.get('dataset'))
+
+
+# Justificativa pré-preenchida (decisão do chefe da DGEO de 2026-12-11) -------------------
+
+REASON_MINE='Mantive a minha edição. '
+REASON_BASE='Voltei ao original. '
+REASON_DELETE='Excluí a feição. '
+REASON_COMPOSED='Valor composto: '
+
+
+def reason_theirs(parent='lote'):
+    """"Usei a do lote. " (ou "da base", na integração do lote)."""
+    return 'Usei a '+('da base' if parent=='base' else 'do lote')+'. '
+
+
+def reason_stub(kind,delete=False,parts=(),parent='lote',all_base=False):
+    """O começo da justificativa que a escolha do resultado sugere; o operador completa.
+    `kind` é o de `painel.compose` ('mine', 'theirs', 'composed' ou 'edit'), `parts` o
+    que o resultado compôs ("nome = Arroio Divisa", "geometria da minha")."""
+    if delete: return REASON_DELETE
+    if kind=='mine': return REASON_MINE
+    if kind=='theirs': return reason_theirs(parent)
+    if all_base: return REASON_BASE
+    return REASON_COMPOSED+('; '.join(parts) if parts else 'campo a campo')+'. '
+
+
+def reason_completion(text,stub):
+    """O que o operador escreveu além do começo sugerido (`stub`); o texto inteiro quando
+    ele trocou o começo."""
+    typed=str(text or '').strip(); head=str(stub or '').strip()
+    if head and typed.startswith(head): return typed[len(head):].strip(' .;:,-')
+    return typed
+
+
 # "Ficar com as duas" (contrato do versionamento no SAP 3.0, seção 14): o serviço
 # diz qual lado ganha o identificador novo, em ours/theirs da sessão. Por regra
 # é o `theirs`; é o `ours` quando o `theirs` está fora da seleção do repositório

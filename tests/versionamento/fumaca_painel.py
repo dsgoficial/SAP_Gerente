@@ -996,12 +996,14 @@ def _decisao(desde):
 
 @cenario
 def item7_resolucao_manter_a_minha_em_branco_recusada():
-    """"Manter a minha" pelo botão (`resolveMine`), com a justificativa em branco, descarta a edição do outro lado (o nome B do lote): recusada na tela com o motivo (`conflitos.nucleo.DISCARD_REASON_REQUIRED`) e nada vai ao serviço (decisão do chefe de 2026-12-03). Reprova a tela anterior, que gravava "Manter o meu (sem justificativa)"."""
+    """"Usar a minha" em todos os campos (`conflictAllMine`) e "Gravar o resultado" sem completar a justificativa sugerida ("Mantive a minha edição.") descarta a edição do outro lado (o nome B do lote): recusada na tela com o motivo (`conflitos.nucleo.DISCARD_REASON_REQUIRED`) e nada vai ao serviço (decisão do chefe de 2026-12-03; os botões do painel encaixado de 2026-12-11 só preenchem o Resultado). Reprova a tela anterior, que gravava "Manter o meu (sem justificativa)"."""
     painel, dialogo = _telaDeConflito()
-    assert dialogo.mine.objectName() == 'resolveMine' and dialogo.mine.text() == 'Manter a minha', \
-        (dialogo.mine.objectName(), dialogo.mine.text())
+    assert dialogo.allMine.objectName() == 'conflictAllMine' and dialogo.allMine.text() == 'Usar a minha', \
+        (dialogo.allMine.objectName(), dialogo.allMine.text())
     desde = len(ESTADO.chamadas)
-    dialogo.mine.click()
+    dialogo.allMine.click()
+    assert dialogo.reason.text() == 'Mantive a minha edição. ', dialogo.reason.text()
+    dialogo.edit.click()
     feitas = chamadas('POST', RESOLVE, desde)
     assert not feitas, '"Manter a minha" em branco foi ao serviço: {0}'.format(
         [(c['status'], c['corpo']) for c in feitas])
@@ -1012,11 +1014,12 @@ def item7_resolucao_manter_a_minha_em_branco_recusada():
 
 @cenario
 def item7_resolucao_manter_a_minha_com_justificativa():
-    """"Manter a minha" pelo botão com a justificativa no campo da tela: grava a justificativa digitada e o lado do campo (caminho feliz)."""
+    """"Usar a minha" em todos os campos e a justificativa no campo da tela: "Gravar o resultado" grava a justificativa digitada e o lado do campo (caminho feliz)."""
     painel, dialogo = _telaDeConflito()
+    dialogo.allMine.click()
     dialogo.reason.setText('o campo confere com a vistoria')
     desde = len(ESTADO.chamadas)
-    dialogo.mine.click()
+    dialogo.edit.click()
     corpo = _decisao(desde)
     assert corpo['reason'] == 'o campo confere com a vistoria', corpo
     assert corpo['result']['properties'] == {'nome': 'C'} and corpo['delete'] is False, corpo
@@ -1027,14 +1030,15 @@ def item7_resolucao_manter_a_minha_com_justificativa():
 
 @cenario
 def item7_resolucao_manter_a_outra_sem_justificativa():
-    """"Manter a outra" pelo botão (`resolveTheirs`), com a justificativa em branco: não descarta a edição do outro lado, então grava com o nome da decisão (`painel.UNJUSTIFIED['theirs']`) e o lado do lote."""
+    """"Usar a outra" em todos os campos (`conflictAllTheirs`), sem completar a justificativa: não descarta a edição do outro lado, então grava com a justificativa que a escolha sugere ("Usei a do lote.", painel encaixado de 2026-12-11) e o lado do lote."""
     painel, dialogo = _telaDeConflito()
-    assert dialogo.theirs.objectName() == 'resolveTheirs' and dialogo.theirs.text() == 'Manter a outra', \
-        (dialogo.theirs.objectName(), dialogo.theirs.text())
+    assert dialogo.allTheirs.objectName() == 'conflictAllTheirs' and dialogo.allTheirs.text() == 'Usar a outra', \
+        (dialogo.allTheirs.objectName(), dialogo.allTheirs.text())
     desde = len(ESTADO.chamadas)
-    dialogo.theirs.click()
+    dialogo.allTheirs.click()
+    dialogo.edit.click()
     corpo = _decisao(desde)
-    assert corpo['reason'] == painel.UNJUSTIFIED['theirs'], corpo
+    assert corpo['reason'] == 'Usei a do lote.', corpo
     assert corpo['result']['properties'] == {'nome': 'B'} and corpo['delete'] is False, corpo
     dialogo.close()
     return 'reason {0!r}, result {1}'.format(corpo['reason'], corpo['result'])
@@ -1068,14 +1072,15 @@ def item7_resolucao_justificativa_digitada_vai_aparada():
 
 @cenario
 def item7_resolucao_campo_justificativa_na_tela():
-    """A tela de conflito tem o campo "Justificativa": o texto digitado nele vai com "Manter a minha" e o campo se limpa depois de gravar."""
+    """A tela de conflito tem o campo "Justificativa": o texto digitado nele vai com "Usar a minha" e "Gravar o resultado", e o campo se limpa depois de gravar."""
     painel, dialogo = _telaDeConflito()
     campo = dialogo.findChild(QtWidgets.QLineEdit, 'conflictReason')
     assert campo is not None, 'a tela de conflito não tem o campo de justificativa (conflictReason)'
     assert campo.accessibleName() == 'Justificativa', campo.accessibleName()
+    dialogo.allMine.click()
     campo.setText('o campo confere com a vistoria')
     desde = len(ESTADO.chamadas)
-    dialogo.mine.click()
+    dialogo.edit.click()
     corpo = _decisao(desde)
     assert corpo['reason'] == 'o campo confere com a vistoria', corpo
     assert campo.text() == '', 'o campo não se limpou depois de gravar: {0!r}'.format(campo.text())
@@ -1140,7 +1145,7 @@ def item7_resolucao_depreciacao_sem_justificativa():
         assert dialogo.items and dialogo.items[0].get('only_absent'), dialogo.items
         desde = len(ESTADO.chamadas)
         with mock.patch.object(painel.Form, 'exec', _formulario(razao='')):
-            dialogo.mine.click()
+            dialogo.deprecation.click()
         corpo = _decisao(desde)
         assert corpo['reason'] == 'Aceitar a depreciação (sem justificativa)', corpo
         assert corpo['delete'] is True and corpo['result'] is None and corpo['id'] == servidor_falso.ITEM_DEPRECIADO, corpo
@@ -3630,6 +3635,37 @@ def f3_sessao_so_para_ver_sem_decisao_e_com_autor_em_brasilia():
     assert TelaComSinal.iface is qgis.utils.iface, 'a tela do Operador abriu sem o iface (sem mapa)'
     w.close()
     return 'cabeçalho {0}; tela do Operador com o sinal: {1}'.format(cabecalho[2:4], TelaComSinal.visto)
+
+
+@cenario
+def f3_sessao_so_para_ver_no_painel_encaixado():
+    """"Abrir sessão só para ver" com a cópia do painel do Operador de 2026-12-11 (um `QgsDockWidget` que não trava o QGIS): a tela REAL abre com `somenteLeitura`, lê os itens da sessão, não mostra botão de decisão nem o final, recusa aceitar, e o `exec()` do Gerente volta quando o painel fecha, sem nenhuma escrita no versionamento. Reprova uma cópia que quebrasse a construção só para ver, que deixasse decidir ou cujo `exec()` não voltasse."""
+    from SAP_Gerente.modules.versionamento import painel
+    w = _conflitos(10)
+    w.sessoesTb.selectRow(_linhaDaSessao(w, servidor_falso.SESSAO_VELHA))
+    desde = len(ESTADO.chamadas)
+    visto = {}
+    abrirReal = painel.ConflictDialog.open
+
+    def abrir(dialogo):
+        abrirReal(dialogo)
+        visto['so_ver'] = dialogo.somenteLeitura
+        visto['itens'] = len(dialogo.items)
+        visto['visiveis'] = [b.text() for b in tuple(dialogo.use_buttons()) + (dialogo.edit, dialogo.retry, dialogo.change)
+                             if b.isVisibleTo(dialogo)]
+        visto['aceito'] = dialogo.accept()
+        QtCore.QTimer.singleShot(0, dialogo.reject)
+        return dialogo
+    with mock.patch.object(painel.ConflictDialog, 'open', abrir):
+        w.verSessao()
+    d = w.ultimoDialogo
+    assert isinstance(d, painel.ConflictDialog), type(d)
+    assert visto.get('so_ver') is True and visto.get('itens', 0) >= 1, visto
+    assert not visto.get('visiveis') and visto.get('aceito') is False, visto
+    assert not d.is_open(), 'o exec() voltou com o painel aberto'
+    assert not _escritasDoVersionamento(desde), 'o painel só para ver escreveu: {0}'.format(_escritasDoVersionamento(desde))
+    w.close()
+    return 'só para ver: {0} itens, nenhum botão de decisão, aceitar recusado'.format(visto['itens'])
 
 
 @cenario

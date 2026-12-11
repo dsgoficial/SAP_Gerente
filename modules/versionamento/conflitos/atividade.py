@@ -164,3 +164,112 @@ class DivergenceWatch:
 
     def stop(self):
         self.timer.stop()
+
+
+# O contexto da atividade no painel de conflito (2026-12-11) ------------------------------
+
+CHANGED_LIMIT=500
+# O aviso discreto quando "Mudou no lote ao redor" não vem (contrato da obra: 404 atividade
+# sem clone vivo ou SAP sem a rota, 409 clone sem pai, 503 serviço fora): nunca trava a decisão.
+CHANGED_UNAVAILABLE={404:'O SAP não mostrou o que mudou no lote ao redor (rota ausente ou atividade sem clone vivo).',
+                     409:'O clone desta atividade não tem pai: não há o que mudou no lote ao redor.',
+                     503:'O serviço de versionamento está fora: o que mudou no lote ao redor não foi lido.'}
+CHANGED_OTHER='O que mudou no lote ao redor não foi lido: '
+
+
+def changed_unavailable_text(error):
+    status=getattr(error,'status',0)
+    if status in (405,501): status=404
+    if status==0: status=503
+    return CHANGED_UNAVAILABLE.get(status) or CHANGED_OTHER+str(error)
+
+
+def changed_summary(answer,rows):
+    """"Mudou no lote ao redor: N feições, de A e B." para a linha discreta do painel."""
+    data=answer_data(answer)
+    count=len({(r[1]['classe'],r[1]['feicao'],r[1]['operacao']) for r in rows})
+    if not count: return 'Nada mudou no lote ao redor desde a sua última atualização.'
+    authors=sorted({r[1]['autor'] for r in rows if r[1].get('autor')})
+    text=('Mudou no lote ao redor: '+plural(count,'feição','feições')+(', de '+', '.join(authors) if authors else '')+
+          ' (camadas "Mudou no lote ao redor", fora da lista de decisão).')
+    if data.get('truncado'): text+=' A resposta parou no teto: há mais mudanças do que as desenhadas.'
+    return text
+
+
+def _frame_from_text(text):
+    """(QgsGeometry, SRC) de um EWKT ("SRID=4674;POLYGON(...)"), WKT (4326) ou GeoJSON."""
+    from qgis.core import QgsCoordinateReferenceSystem,QgsGeometry
+    if isinstance(text,dict):
+        geometry=nucleo.geometry_of(text.get('geometry') if 'geometry' in text else text)
+        return geometry,QgsCoordinateReferenceSystem('EPSG:4326')
+    raw=str(text or '').strip()
+    if not raw: return None,None
+    srid='4326'
+    if raw.upper().startswith('SRID=') and ';' in raw:
+        head,raw=raw.split(';',1); srid=head.split('=',1)[1].strip()
+    geometry=QgsGeometry.fromWkt(raw)
+    if geometry is None or geometry.isNull(): return None,None
+    return geometry,QgsCoordinateReferenceSystem('EPSG:'+srid)
+
+
+def frame_layer_geometry(name='moldura'):
+    """(QgsGeometry, SRC) da camada da moldura que a atividade abre no projeto ('moldura'), ou (None, None)."""
+    from qgis.core import QgsGeometry,QgsProject
+    for layer in QgsProject.instance().mapLayersByName(name):
+        try:
+            parts=[QgsGeometry(f.geometry()) for f in layer.getFeatures() if f.hasGeometry()]
+        except Exception:
+            continue
+        if parts:
+            return (parts[0] if len(parts)==1 else QgsGeometry.unaryUnion(parts)),layer.crs()
+    return None,None
+
+
+class ActivityContext:
+    """O que o painel de conflito sabe da atividade para o mapa principal: o id (para "Mudou
+    no lote ao redor"), o lote (para a "Presença no lote"), a UT (a moldura) e se é a
+    integração do lote (o botão diz "com a base").
+
+    `from_package` lê do pacote da atividade do SAP. Sem contexto, a tela usa a camada
+    'moldura' do projeto e o `activityId` das rotas da sessão, se o controlador o der."""
+    def __init__(self,activity_id=None,lot_id=None,frame=None,integration=False):
+        self.activity_id=activity_id; self.lot_id=lot_id; self.frame=frame; self.integration=bool(integration)
+
+    @classmethod
+    def from_package(cls,package):
+        from .. import andamento
+        dados=package.get('dados') if isinstance(package,dict) and isinstance(package.get('dados'),dict) else (package or {})
+        atividade=dados.get('atividade') or {}
+        versionamento=dados.get('versionamento') or {}
+        lot=atividade.get('lote_id') if atividade.get('lote_id') not in (None,'') else versionamento.get('lote_id')
+        return cls(atividade.get('id'),lot,atividade.get('geom'),andamento.is_integration_package(versionamento))
+
+    @classmethod
+    def discover(cls,resolver=None):
+        """O contexto que dá para achar sem o pacote: o `activityId` das rotas da sessão, e a moldura do projeto."""
+        routes=getattr(resolver,'sap',None)
+        activity=getattr(routes,'activityId',None) or getattr(routes,'activity_id',None)
+        from .. import andamento
+        return cls(activity,getattr(routes,'lotId',None),None,andamento.is_integration())
+
+    def frame_geometry(self):
+        """(QgsGeometry, SRC) da UT: a do pacote, ou a da camada 'moldura' do projeto."""
+        geometry,crs=(None,None)
+        if self.frame:
+            try: geometry,crs=_frame_from_text(self.frame)
+            except Exception as error:
+                QgsMessageLog.logMessage('Moldura da UT ilegível no pacote: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+        if geometry is None: geometry,crs=frame_layer_geometry()
+        return geometry,crs
+
+    def frame_bbox_4326(self):
+        """(minx, miny, maxx, maxy) da UT em EPSG:4326, ou None."""
+        from qgis.core import QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsGeometry,QgsProject
+        geometry,crs=self.frame_geometry()
+        if geometry is None: return None
+        geometry=QgsGeometry(geometry); target=QgsCoordinateReferenceSystem('EPSG:4326')
+        if crs is not None and crs.isValid() and crs!=target:
+            try: geometry.transform(QgsCoordinateTransform(crs,target,QgsProject.instance()))
+            except Exception: return None
+        box=geometry.boundingBox()
+        return (box.xMinimum(),box.yMinimum(),box.xMaximum(),box.yMaximum())

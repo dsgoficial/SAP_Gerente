@@ -16,6 +16,11 @@ com o snapping ligado nas camadas da atividade, e devolve o que o operador
 editou com as ferramentas normais do QGIS e do DsgTools.
 
 `presence_layer` monta a camada "Presença no lote" (só leitura).
+
+`MainMapContext` põe no mapa principal o contexto do painel de conflito
+(2026-12-11): a moldura da UT (banda, fora do projeto), a camada "Conflitos da
+sessão" com os números da lista e o grupo "Mudou no lote ao redor" (o antes e o
+depois do que o lote mudou na área, com o autor no rótulo), tirados ao fechar.
 """
 import math
 
@@ -431,3 +436,230 @@ def find_presence_layer():
         if isinstance(layer,QgsVectorLayer) and layer.customProperty(PRESENCE_PROPERTY):
             return layer
     return None
+
+
+# O contexto da sessão no mapa principal (painel encaixado, 2026-12-11) -----------------
+
+CONFLICTS_PROPERTY='dsgversioning/conflitos_numerados'
+CONFLICTS_NAME='Conflitos da sessão'
+CHANGED_PROPERTY='dsgversioning/mudou_ao_redor'
+CHANGED_NAME='Mudou no lote ao redor'
+# O SAP repassa a `operacao` com os valores do serviço, sem tradução (frente SAP, 2026-12-11).
+CHANGED_OPERATIONS={'insert':'inserida','update':'alterada','delete':'excluída','deprecate':'depreciada'}
+CHANGED_KINDS=((Qgis.GeometryType.Point,'MultiPoint','pontos'),(Qgis.GeometryType.Line,'MultiLineString','linhas'),
+               (Qgis.GeometryType.Polygon,'MultiPolygon','áreas'))
+
+
+def _label_settings(field,size=10,bold=False,color='#1f2933'):
+    from qgis.core import QgsTextBufferSettings,QgsTextFormat
+    settings=QgsPalLayerSettings(); settings.fieldName=field; settings.enabled=True
+    text=QgsTextFormat(); font=text.font(); font.setBold(bold); text.setFont(font); text.setSize(size); text.setColor(QColor(color))
+    buffer=QgsTextBufferSettings(); buffer.setEnabled(True); buffer.setSize(1.0); buffer.setColor(QColor(255,255,255))
+    text.setBuffer(buffer); settings.setFormat(text)
+    return settings
+
+
+def _categorized(field,categories):
+    from qgis.core import QgsCategorizedSymbolRenderer,QgsRendererCategory
+    return QgsCategorizedSymbolRenderer(field,[QgsRendererCategory(value,symbol,label) for value,symbol,label in categories])
+
+
+def _on_top(layer,group=None):
+    """Põe a camada no projeto, no alto da árvore (ou no grupo), sem mexer no resto."""
+    project=QgsProject.instance()
+    project.addMapLayer(layer,False)
+    (group or project.layerTreeRoot()).insertLayer(0,layer)
+    return layer
+
+
+def conflicts_layer(entries,layer=None):
+    """A camada "Conflitos da sessão": um ponto por item, com o número da lista no rótulo,
+    vermelho pendente e verde resolvido. `entries`: dicts {numero, geometry (QgsGeometry
+    de ponto em EPSG:4326), feicao, classe, pendente}."""
+    from qgis.PyQt.QtCore import QMetaType
+    from qgis.core import QgsMarkerSymbol
+    if layer is None:
+        layer=QgsVectorLayer('Point?crs=EPSG:4326',CONFLICTS_NAME,'memory')
+        layer.dataProvider().addAttributes([QgsField('numero',QMetaType.Type.Int),QgsField('feicao',QMetaType.Type.QString),
+                                            QgsField('classe',QMetaType.Type.QString),QgsField('situacao',QMetaType.Type.QString)])
+        layer.updateFields(); layer.setCustomProperty(CONFLICTS_PROPERTY,True)
+        try:
+            def marker(color):
+                return QgsMarkerSymbol.createSimple({'name':'circle','color':color,'outline_color':'255,255,255','outline_width':'0.4','size':'4.2'})
+            layer.setRenderer(_categorized('situacao',[('pendente',marker('200,30,30'),'pendente'),('resolvido',marker('23,110,105'),'resolvido')]))
+            layer.setLabeling(QgsVectorLayerSimpleLabeling(_label_settings('numero',11,True,'#a01818'))); layer.setLabelsEnabled(True)
+        except Exception as error:
+            QgsMessageLog.logMessage('Estilo dos conflitos numerados não aplicado: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+    layer.setReadOnly(False)
+    provider=layer.dataProvider(); provider.truncate()
+    features=[]
+    for entry in entries:
+        geometry=entry.get('geometry')
+        if geometry is None or geometry.isEmpty(): continue
+        feature=QgsFeature(layer.fields()); feature.setGeometry(geometry)
+        feature.setAttributes([int(entry['numero']),str(entry.get('feicao') or ''),str(entry.get('classe') or ''),
+                               'pendente' if entry.get('pendente') else 'resolvido'])
+        features.append(feature)
+    provider.addFeatures(features)
+    layer.updateExtents(); layer.setReadOnly(True); layer.triggerRepaint()
+    return layer
+
+
+def _state_geometry(state):
+    """O GeoJSON da geometria de um lado de uma mudança: o estado {properties, geometry} ou a própria geometria."""
+    if not isinstance(state,dict): return None
+    if 'geometry' in state: return state.get('geometry')
+    return state if state.get('type') and 'coordinates' in state else None
+
+
+def changed_rows(answer,skip=()):
+    """[(QgsGeometry 4326, atributos)] do que o lote mudou ao redor (`divergencia/feicoes`):
+    o antes e o depois de cada mudança, com o autor no rótulo do depois (do antes na
+    exclusão). As identidades em `skip` (os itens da sessão, que já têm a lista de decisão)
+    ficam de fora."""
+    data=answer.get('dados') if isinstance(answer,dict) and isinstance(answer.get('dados'),dict) else answer
+    def stem(dataset): return str(dataset).rsplit('.',1)[-1]
+    skipped={(stem(dataset),str(identity)) for dataset,identity in skip}
+    rows=[]
+    for change in (data or {}).get('mudancas') or []:
+        if not isinstance(change,dict): continue
+        if (stem(change.get('dataset')),str(change.get('feature_id'))) in skipped: continue
+        before=change.get('antes'); after=change.get('depois')
+        operation=str(change.get('operacao') or '')
+        name=nucleo.feature_name({'depois':after if isinstance(after,dict) else None,'antes':before if isinstance(before,dict) else None},
+                                 ('depois','antes'))
+        author=str(change.get('autor') or '').strip(); when=nucleo.brasilia_text(change.get('quando'))
+        labelled='depois' if _state_geometry(after) else 'antes'
+        for state_name,state in (('antes',before),('depois',after)):
+            geojson=_state_geometry(state)
+            if not geojson: continue
+            try: geometry=nucleo.geometry_of(geojson)
+            except (ValueError,KeyError,TypeError): geometry=None
+            if geometry is None or geometry.isEmpty(): continue
+            shown=CHANGED_OPERATIONS.get(operation,operation)
+            label=(author+(', '+when if when else '')+(' ('+shown+')' if shown else '')) if state_name==labelled and author else ''
+            rows.append((geometry,{'classe':nucleo.class_label(change.get('dataset')),'feicao':name or nucleo.short_id(change.get('feature_id')),
+                                   'operacao':shown,'estado':state_name,
+                                   'autor':author,'quando':when,'rotulo':label}))
+    return rows
+
+
+def _changed_symbols(kind):
+    from qgis.core import QgsLineSymbol,QgsMarkerSymbol
+    if kind==Qgis.GeometryType.Point:
+        return (QgsMarkerSymbol.createSimple({'name':'circle','color':'128,60,170','outline_color':'255,255,255','size':'3'}),
+                QgsMarkerSymbol.createSimple({'name':'circle','color':'0,0,0,0','outline_color':'120,120,120','size':'3'}))
+    if kind==Qgis.GeometryType.Line:
+        return (QgsLineSymbol.createSimple({'line_color':'128,60,170','line_width':'0.8'}),
+                QgsLineSymbol.createSimple({'line_color':'120,120,120','line_width':'0.5','line_style':'dash'}))
+    return (QgsFillSymbol.createSimple({'color':'128,60,170,40','outline_color':'128,60,170','outline_width':'0.6'}),
+            QgsFillSymbol.createSimple({'color':'0,0,0,0','outline_color':'120,120,120','outline_style':'dash','outline_width':'0.4'}))
+
+
+def changed_layers(rows):
+    """Uma camada em memória por tipo de geometria (pontos, linhas, áreas), só leitura: o
+    depois em roxo contínuo, o antes em cinza tracejado, o autor no rótulo."""
+    from qgis.PyQt.QtCore import QMetaType
+    names=('classe','feicao','operacao','estado','autor','quando','rotulo')
+    layers=[]
+    for kind,wkb,plural in CHANGED_KINDS:
+        chosen=[(g,a) for g,a in rows if g.type()==kind]
+        if not chosen: continue
+        layer=QgsVectorLayer(wkb+'?crs=EPSG:4326',CHANGED_NAME+' ('+plural+')','memory')
+        layer.dataProvider().addAttributes([QgsField(name,QMetaType.Type.QString) for name in names]); layer.updateFields()
+        layer.setCustomProperty(CHANGED_PROPERTY,True)
+        features=[]
+        for geometry,attributes in chosen:
+            geometry=QgsGeometry(geometry)
+            if not geometry.isMultipart(): geometry.convertToMultiType()
+            feature=QgsFeature(layer.fields()); feature.setGeometry(geometry)
+            feature.setAttributes([attributes.get(name,'') for name in names]); features.append(feature)
+        layer.dataProvider().addFeatures(features); layer.updateExtents()
+        try:
+            after,before=_changed_symbols(kind)
+            layer.setRenderer(_categorized('estado',[('depois',after,'depois'),('antes',before,'antes')]))
+            layer.setLabeling(QgsVectorLayerSimpleLabeling(_label_settings('rotulo',9,False,'#5a2a86'))); layer.setLabelsEnabled(True)
+        except Exception as error:
+            QgsMessageLog.logMessage('Estilo de "'+CHANGED_NAME+'" não aplicado: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+        layer.setReadOnly(True)
+        layers.append(layer)
+    return layers
+
+
+class MainMapContext:
+    """O contexto da sessão no mapa principal do QGIS: a moldura da UT da atividade (uma
+    banda, que não entra no projeto), a camada "Conflitos da sessão" com os números da
+    lista e o grupo "Mudou no lote ao redor". `remove` tira tudo; a "Presença no lote" é
+    do operador e fica."""
+    def __init__(self,canvas):
+        self.canvas=canvas; self.frame=None; self.conflicts=None; self.changed=[]; self.group=None
+
+    def show_frame(self,geometry,crs):
+        self.clear_frame()
+        if self.canvas is None or geometry is None or geometry.isEmpty(): return None
+        band=QgsRubberBand(self.canvas,Qgis.GeometryType.Polygon)
+        band.setStrokeColor(QColor(20,20,20)); band.setFillColor(QColor(0,0,0,0)); band.setWidth(2)
+        band.setLineStyle(Qt.PenStyle.DashLine)
+        band.setToGeometry(geometry,crs)
+        self.frame=band
+        return band
+
+    def frame_extent(self):
+        if self.frame is None: return None
+        try:
+            geometry=self.frame.asGeometry()
+            return None if geometry is None or geometry.isEmpty() else geometry.boundingBox()
+        except RuntimeError:
+            return None
+
+    def clear_frame(self):
+        if self.frame is None: return
+        try: self.frame.reset(Qgis.GeometryType.Polygon); self.canvas.scene().removeItem(self.frame)
+        except (RuntimeError,AttributeError): pass
+        self.frame=None
+
+    def show_conflicts(self,entries):
+        alive=self.conflicts is not None and _alive(self.conflicts)
+        self.conflicts=conflicts_layer(entries,self.conflicts if alive else None)
+        if not alive: _on_top(self.conflicts)
+        return self.conflicts
+
+    def show_changed(self,rows):
+        self.clear_changed()
+        layers=changed_layers(rows)
+        if not layers: return []
+        root=QgsProject.instance().layerTreeRoot()
+        self.group=root.insertGroup(0,CHANGED_NAME)
+        for layer in layers: _on_top(layer,self.group)
+        self.changed=layers
+        return layers
+
+    def clear_changed(self):
+        project=QgsProject.instance()
+        for layer in self.changed:
+            try:
+                if _alive(layer): project.removeMapLayer(layer.id())
+            except RuntimeError: pass
+        self.changed=[]
+        if self.group is not None:
+            try:
+                parent=self.group.parent()
+                if parent is not None: parent.removeChildNode(self.group)
+            except RuntimeError: pass
+            self.group=None
+
+    def remove(self):
+        self.clear_frame(); self.clear_changed()
+        if self.conflicts is not None:
+            try:
+                if _alive(self.conflicts): QgsProject.instance().removeMapLayer(self.conflicts.id())
+            except RuntimeError: pass
+            self.conflicts=None
+        try:
+            if self.canvas is not None: self.canvas.refresh()
+        except RuntimeError: pass
+
+
+def _alive(layer):
+    try: return QgsProject.instance().mapLayer(layer.id()) is not None
+    except RuntimeError: return False

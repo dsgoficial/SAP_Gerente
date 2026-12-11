@@ -26,8 +26,9 @@ Os rótulos são "Minha edição", "Edição de <nome>, <data>" e "Original".
 "Atualizar com o lote" (4.5.0; com o lote desde a 4.6.0) chama a rota do SAP por uma função que o
 controlador entrega (`pull`): este arquivo não importa o cliente do SAP.
 
-As chamadas são síncronas (cursor de espera): a tela é modal e o volume é o
-de uma sessão de uma unidade de trabalho. Nenhuma chamada leva `actor`: o SAP
+As chamadas são síncronas (cursor de espera), e o volume é o de uma sessão de
+uma unidade de trabalho. A tela de conflito é um painel encaixado à direita do
+mapa principal (decisão do chefe da DGEO de 2026-12-11), que não bloqueia o QGIS. Nenhuma chamada leva `actor`: o SAP
 põe o `X-Dsg-Actor` com o login do token.
 
 Sem import do pacote do plugin (só relativo): este diretório é copiado igual
@@ -749,10 +750,12 @@ def _busy(callback):
 GEOMETRY=versioning.GEOMETRY_KEY
 # Rótulos que não invertem (princípio 2 do plano de conflitos): "Minha edição", a
 # edição do outro com nome e data (`conflitos.nucleo.side_labels`) e "Original".
-FIELD_COLUMNS=['Campo','Original','Minha edição','Outra edição','Escolha','Resultado']
-CHOICES=(('mine','Minha'),('theirs','Outra'),('base','Original'),('edit','Editar'))
-GEOMETRY_CHOICES=(('mine','Minha'),('theirs','Outra'),('base','Original'))
-GEOMETRY_EDITED=('edit','Editada no mapa')
+# A grade do painel de conflito (decisão do chefe da DGEO de 2026-12-11): o Resultado logo
+# depois do Campo, sempre editável e começando pela minha edição; os lados vêm depois.
+FIELD_COLUMNS=['Campo','Resultado','Minha edição','Outra edição','Original']
+# De onde vem o valor de cada campo do resultado: um dos lados ou o original; 'edit' é o
+# valor digitado (na geometria, a redesenhada no mapa ou invertida).
+SOURCES=(('mine','Usar a minha'),('theirs','Usar a outra'),('base','Começar da original'))
 CHOICE_NAMES={'mine':'minha','theirs':'outra','base':'original','edit':'editado'}
 TRUE_TEXTS=('true','sim','verdadeiro','1'); FALSE_TEXTS=('false','não','nao','falso','0')
 # Prévia no mapa: cor, espessura, traço e o texto da legenda de cada banda.
@@ -1612,7 +1615,7 @@ class SaveReports:
 def __getattr__(name):
     """`ConflictDialog` vem de `conflitos/dialogo.py`, lido na primeira vez que se pede
     (o diálogo importa este módulo, então o import não pode ser no topo)."""
-    if name in ('ConflictDialog','ConflictTree','DecisionsDialog','batch_resolution'):
+    if name in ('ConflictDialog','ConflictTree','DecisionsDialog','batch_resolution','final_action'):
         from .conflitos import dialogo
         return getattr(dialogo,name)
     raise AttributeError("module '"+__name__+"' has no attribute '"+name+"'")

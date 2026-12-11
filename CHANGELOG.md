@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2.7.0
+
+Mudanças de comportamento:
+- "Abrir sessão só para ver" usa o painel de conflito novo do SAP Operador 4.7.0 (cópia do módulo de versionamento), encaixado ao lado do mapa e em modo só leitura: Resultado ao centro, rótulo único por conflito, moldura da UT e "Mudou no lote ao redor" no mapa principal.
+
 ## 2.6.0
 
 Mudanças de comportamento:

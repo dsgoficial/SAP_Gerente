@@ -1,54 +1,85 @@
 """A tela de resolução de conflitos de uma sessão (finalização, integração, atualização com o lote).
 
-Uma janela com quatro áreas (plano "SAP 3.0: conflitos", seção "A tela do Operador"):
-- no alto, o contador "N pendentes de M", os filtros por classe, tipo de
-  conflito e campo, "Anterior (P)" e "Próxima (N)" e o avanço automático
-  (guardado no perfil do QGIS, `AUTO_ADVANCE_KEY`); "Finalizar de novo" só
-  liga com zero pendente;
-- à esquerda, a árvore classe > tipo > feição com a contagem em cada nível e a
-  situação de cada feição (pendente, resolvido, revisado), e "Aplicar aos
-  filtrados" (cada item vira uma decisão própria, com uma justificativa só);
-- no meio, a grade por campo (Original, Minha edição, "Edição de <nome>,
-  <data>" e Resultado; 1, 2 e 3 escolhem Minha, Outra e Original no campo em
-  foco, Enter grava), ou o painel próprio da exclusão contra edição, da
-  inclusão concorrente e da linhagem; o sentido de linha ganha "Inverter o
-  resultado"; "Revisado" com nota e o histórico de decisões do item;
-- à direita, o mapa com os modos sobrepor (transparência), cortina e vértices,
-  espelhado no mapa principal, e "Editar no mapa".
-A justificativa é obrigatória sempre que o resultado descarta a edição do
-outro lado; o resultado passa pela validação (`nucleo.validate_result`) antes
-de ir ao serviço. A tela reabre na posição que o servidor guardou.
+Um painel encaixado à direita do mapa principal (`QgsDockWidget`, decisão do
+chefe da DGEO de 2026-12-11), no lugar da janela modal: o QGIS segue usável
+com o painel aberto, e "Editar no mapa" redesenha a geometria do resultado no
+mapa principal sem fechar nada. As áreas, de cima para baixo:
+- o contador "N pendentes de M", "Anterior (P)" e "Próxima (N)", os filtros
+  por classe, tipo de conflito e campo e o avanço automático (guardado no
+  perfil do QGIS, `AUTO_ADVANCE_KEY`);
+- a lista classe > tipo > feição, com a classe pelo nome legível, a feição
+  pelo número (o mesmo do mapa) e pelo `nome` (o identificador no tooltip), a
+  contagem em cada nível e a situação, e "Aplicar aos filtrados" (cada item
+  vira uma decisão própria, com uma justificativa só);
+- a grade por campo na ordem Campo, Resultado, Minha edição, "Edição de
+  <nome>,\\n<data>" e Original. O Resultado é sempre editável (dois cliques
+  ou F2, pelo valor guardado) e começa pela minha edição no campo em
+  conflito; "Usar a minha", "Usar a outra" e "Começar da original" o
+  preenchem no campo em foco (1, 2 e 3, ou dois cliques na célula do lado) e
+  em todos os campos. Os painéis próprios da exclusão contra edição, da
+  inclusão concorrente e da linhagem trocam a grade; o sentido de linha ganha
+  "Inverter o resultado"; "Revisado" com nota e o histórico de decisões;
+- o mapa: no mapa principal as versões do item (sobrepor, cortina, vértices,
+  setas), a moldura da UT, os conflitos numerados (camada "Conflitos da
+  sessão"), a "Presença no lote" e o que mudou no lote ao redor (fora da lista
+  de decisão); a lupa (o mapa pequeno do painel) fica escondida e se liga à
+  parte; "Editar no mapa";
+- a justificativa, pré-preenchida pela escolha ("Mantive a minha edição",
+  "Usei a do lote", "Valor composto: ...") para o operador completar, e
+  obrigatória (o complemento) sempre que o resultado descarta a edição do
+  outro lado ou leva valor digitado; "Gravar o resultado" (Enter);
+- o botão final, com o nome do que a sessão pede ("Finalizar" ou "Atualizar
+  com o lote"), que só aceita com zero pendente relido no servidor, e "Fechar".
+O resultado passa pela validação (`nucleo.validate_result`) antes de ir ao
+serviço. A tela reabre na posição que o servidor guardou.
+
+O fim da tela é por sinal: `finished(código)`, `accepted` (o botão final) e
+`rejected` (Fechar, ou o X do painel). `open()` mostra o painel sem esperar;
+`exec()` fica para quem ainda espera a resposta (o controlador do Finalizar e o
+SAP Gerente): mostra o painel e espera o `finished` num laço de eventos local,
+sem modal. Um painel por vez: abrir outro fecha o anterior sem aceitar.
 
 `somenteLeitura` (o Gerente, "Abrir sessão só para ver") desliga tudo o que
-grava: decisão, justificativa, "Editar no mapa", "Aplicar aos filtrados",
-"Revisado" e a posição na fila; navegação, filtros, mapa e modos seguem.
+grava: decisão, justificativa, o Resultado, "Editar no mapa", "Aplicar aos
+filtrados", "Revisado" e a posição na fila; navegação, filtros e mapa seguem.
 """
 import copy
+import weakref
 
-from qgis.PyQt.QtCore import QEventLoop,Qt
+from qgis.PyQt.QtCore import QEventLoop,Qt,pyqtSignal
 from qgis.PyQt.QtGui import QColor,QFont,QKeySequence
 try:
     from qgis.PyQt.QtGui import QShortcut
 except ImportError:  # PyQt5
     from qgis.PyQt.QtWidgets import QShortcut
 from qgis.PyQt.QtWidgets import (QAbstractItemView,QApplication,QCheckBox,QComboBox,QDialog,QDialogButtonBox,QFrame,
-    QHBoxLayout,QLabel,QLineEdit,QMessageBox,QProgressDialog,QPushButton,QSlider,QSplitter,QTableWidget,QTableWidgetItem,
-    QTreeWidget,QTreeWidgetItem,QVBoxLayout,QWidget)
-from qgis.core import Qgis,QgsMessageLog,QgsSettings
+    QHBoxLayout,QLabel,QLineEdit,QMainWindow,QMessageBox,QProgressDialog,QPushButton,QScrollArea,QSlider,QSplitter,
+    QStyledItemDelegate,QTableWidget,QTableWidgetItem,QTreeWidget,QTreeWidgetItem,QVBoxLayout,QWidget)
+from qgis.core import (Qgis,QgsCoordinateReferenceSystem,QgsCoordinateTransform,QgsMessageLog,QgsProject,QgsSettings)
+from qgis.gui import QgsDockWidget
 
+from .. import andamento
 from .. import model as model_rules
 from .. import painel as base
 from .. import provider as versioning
 from ..client import ServiceError,refusal_message
+from . import atividade as activity_rules
 from . import mapa,nucleo
 
 LOG_TAG=versioning.LOG_TAG
 GEOMETRY=versioning.GEOMETRY_KEY
 ROLE=Qt.ItemDataRole.UserRole
+# O valor guardado da célula do Resultado (o código, o número ou o texto), que a edição
+# mostra; a célula mostra o rótulo (o do domínio, "rótulo (código)").
+CODE=Qt.ItemDataRole.UserRole+1
 AUTO_ADVANCE_KEY='dsgversioning/conflitos/avanco_automatico'
-# Código de `done` da edição no mapa: a tela fecha para o mapa principal
-# receber o mouse e volta quando o operador usa (ou cancela) a geometria.
-EDIT_ON_MAP=7
+ACCEPTED=QDialog.DialogCode.Accepted
+REJECTED=QDialog.DialogCode.Rejected
+FIELD,RESULT,MINE,THEIRS,BASE=range(5)
+SIDE_COLUMNS={'mine':MINE,'theirs':THEIRS,'base':BASE}
+SOURCE_TEXTS={'mine':'a minha edição','theirs':'a outra edição','base':'o original','edit':'o valor digitado'}
+RESULT_BACKGROUND=(226,244,230); TYPED_BACKGROUND=(232,244,255); SOURCE_BACKGROUND=(205,232,213)
+DOCK_WIDTH=660
 READ_ONLY=('Sessão aberta só para ver: as decisões ficam com o operador. Navegue, filtre e compare no mapa; '
            'nada é gravado daqui.')
 DECIDED=('Este item já foi decidido. Use "Mudar decisão" para refazer a escolha enquanto a sessão não for aplicada.')
@@ -63,6 +94,32 @@ def read_auto_advance():
     value=QgsSettings().value(AUTO_ADVANCE_KEY,True)
     if isinstance(value,str): return value.strip().lower() not in ('false','0','não','nao','no')
     return bool(value)
+
+
+def final_action(retryLabel,integration=None):
+    """O nome do botão final, o do que a sessão pede: "Finalizar" quando a tela veio do
+    Finalizar, "Atualizar com o lote" ("com a base" na integração do lote) quando veio da
+    atualização; None sem botão (a sessão de merge reaberta, que se aplica no Finalizar).
+    Aceita o rótulo antigo que o controlador passa ("Finalizar de novo", "Atualizar de novo")."""
+    text=str(retryLabel or '').strip()
+    if not text: return None
+    low=text.lower()
+    if low.startswith('finalizar'): return 'Finalizar'
+    if low.startswith('atualizar'):
+        if 'base' in low: return 'Atualizar com a base'
+        if 'lote' in low: return 'Atualizar com o lote'
+        integration=andamento.is_integration() if integration is None else integration
+        return andamento.pull_button_text({'papel':andamento.INTEGRATION_ROLE} if integration else {})
+    return text
+
+
+def final_hint(action):
+    """O que fazer com zero pendente, com o mesmo nome do botão final."""
+    if action=='Finalizar':
+        return 'clique em "Finalizar" para finalizar a atividade com as decisões.'
+    if action:
+        return 'clique em "'+action+'" para aplicar as decisões.'
+    return 'finalize a atividade para aplicar as decisões.'
 
 
 def batch_resolution(item,item_sides,side):
@@ -107,6 +164,20 @@ class ConflictTree(QTreeWidget):
         if 0<=row<len(leaves): self.setCurrentItem(leaves[row])
 
 
+class ResultDelegate(QStyledItemDelegate):
+    """A célula do Resultado se edita pelo valor guardado (o código do domínio, o número ou
+    o texto, no papel `CODE`) e mostra o rótulo; o que se digita volta ao papel `CODE`."""
+    def setEditorData(self,editor,index):
+        value=index.data(CODE)
+        try: editor.setText('' if value is None else str(value))
+        except AttributeError: super().setEditorData(editor,index)
+
+    def setModelData(self,editor,model,index):
+        try: text=editor.text()
+        except AttributeError: return super().setModelData(editor,model,index)
+        model.setData(index,text,CODE)
+
+
 class DecisionsDialog(QDialog):
     """Histórico de decisões de um item (append-only no serviço), com as datas em Brasília."""
     def __init__(self,parent,title,rows):
@@ -128,58 +199,106 @@ class DecisionsDialog(QDialog):
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Close); buttons.rejected.connect(self.reject); layout.addWidget(buttons)
 
 
-class ConflictDialog(QDialog):
-    """Conflitos de uma sessão (finalização da atividade, integração ou atualização com o lote).
+class ConflictDialog(QgsDockWidget):
+    """Conflitos de uma sessão (finalização da atividade, integração ou atualização com o
+    lote), num painel encaixado à direita do mapa principal.
 
-    Aceita (`accept`) pelo botão de repetir ("Finalizar de novo"), que só liga
-    com zero pendente: quem abriu chama a rota outra vez. Fechar mantém a
-    atividade em execução. `somenteLeitura` abre só para ver."""
-    def __init__(self,parent,resolver,payload=None,retryLabel='Finalizar de novo',iface=None,somenteLeitura=False):
-        super().__init__(parent)
-        self.resolver=resolver; self.payload=payload; self.iface=iface; self.somenteLeitura=bool(somenteLeitura)
-        self.items=[]; self.counts={}; self.truncated=False; self.pending=None; self.total=0
-        self.rows=[]; self.combos={}; self.shown=None; self.unlocked=set(); self.overrides={}; self.row_differs=[]
+    O botão final ("Finalizar" ou "Atualizar com o lote", `final_action`) relê a sessão e
+    só aceita (`accepted`, `finished(Accepted)`) com zero pendente: quem abriu chama a rota
+    outra vez. Fechar (`rejected`) mantém a atividade em execução. `somenteLeitura` abre só
+    para ver. `atividade` (opcional, `atividade.ActivityContext`) dá o id, o lote e a UT
+    para o mapa principal; sem ele, a moldura vem da camada 'moldura' do projeto."""
+    finished=pyqtSignal(int)
+    accepted=pyqtSignal()
+    rejected=pyqtSignal()
+    _current=None
+
+    def __init__(self,parent,resolver,payload=None,retryLabel='Finalizar de novo',iface=None,somenteLeitura=False,atividade=None):
+        super().__init__(parent if isinstance(parent,QMainWindow) else None)
+        self.owner=parent
+        self.resolver=resolver; self.payload=payload; self.iface=iface or self._iface(); self.somenteLeitura=bool(somenteLeitura)
+        self.items=[]; self.counts={}; self.truncated=False; self.pending=None; self.total=0; self.numbers={}
+        self.rows=[]; self.sources={}; self.shown=None; self.unlocked=set(); self.overrides={}; self.row_differs=[]
+        self.locked=False; self.filling=False; self.reason_stub=''
         self.map_edit=None; self.cursor_key=None; self.extra=[]; self.successors=[]; self.special_buttons={}
         self.labels={'mine':'Minha edição','theirs':'Outra edição','base':'Original'}; self.last_batch=None; self.problems_found=[]
+        self.code=None; self.finishing=False; self.changed_answer=None
+        self.context=self._context(atividade)
+        self.parent_name='base' if self.context.integration else 'lote'
+        self.action=final_action(retryLabel,self.context.integration)
         pull=False
         try: pull=resolver.mode()=='pull'
         except (ServiceError,ValueError,AttributeError) as error:
             QgsMessageLog.logMessage('Modo da sessão não lido: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
-        self.setWindowTitle(('Conflitos da atualização com o lote' if pull else 'Conflitos da integração')+' · sessão '+resolver.session+
-                            (' · só para ver' if self.somenteLeitura else ''))
-        self.setObjectName('dsgConflictDialog'); base._fit(self,1280,720)
-        layout=QVBoxLayout(self)
-        intro=QLabel(READ_ONLY if self.somenteLeitura else
-                     ('O que você gravou na atividade (Minha edição) conflita com o que chegou do lote. ' if pull else
-                      'O que você gravou na atividade (Minha edição) conflita com o que já foi integrado. ')+
-                     'Escolha, campo a campo, o que fica no resultado e grave (1, 2 e 3 escolhem Minha, Outra e Original no '
-                     'campo em foco; Enter grava; N e P passam ao próximo e ao anterior pendente). Fechar mantém a atividade '
-                     'em execução.')
-        intro.setWordWrap(True); intro.setObjectName('conflictIntro'); layout.addWidget(intro)
-        if payload is not None and payload.message:
-            message=QLabel(payload.message); message.setWordWrap(True); message.setObjectName('conflictMessage'); layout.addWidget(message)
+        session=str(getattr(resolver,'session','') or '')
+        self.setWindowTitle(('Conflitos da atualização com o '+self.parent_name if pull else 'Conflitos da integração')+
+                            ' · sessão '+nucleo.short_id(session)+(' · só para ver' if self.somenteLeitura else ''))
+        self.setToolTip('Sessão '+session)
+        self.setObjectName('dsgConflictDialog')
+        self.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea|Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.setMinimumWidth(440)
 
-        # Alto: contador, filtros, navegação.
-        top=QHBoxLayout(); layout.addLayout(top)
+        main=QWidget(); main.setObjectName('conflictPanel'); layout=QVBoxLayout(main); layout.setContentsMargins(6,6,6,6)
+        self.setWidget(main)
+        self._build_top(layout,pull)
+        scroll=QScrollArea(); scroll.setObjectName('conflictScroll'); scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame); layout.addWidget(scroll,1)
+        body=QWidget(); scroll.setWidget(body); box=QVBoxLayout(body); box.setContentsMargins(0,0,0,0)
+        splitter=QSplitter(Qt.Orientation.Vertical); splitter.setObjectName('conflictSplitter'); splitter.setChildrenCollapsible(False)
+        box.addWidget(splitter,1)
+        splitter.addWidget(self._build_list())
+        splitter.addWidget(self._build_item())
+        splitter.addWidget(self._build_map())
+        splitter.setSizes([130,340,270])
+        self._build_bottom(layout)
+        self.mode_changed()
+
+        self.shortcuts={}
+        for key,callback in (('N',self.next_pending),('P',self.previous_pending),('1',lambda:self.choose_focused('mine')),
+                             ('2',lambda:self.choose_focused('theirs')),('3',lambda:self.choose_focused('base'))):
+            shortcut=QShortcut(QKeySequence(key),self); shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            shortcut.activated.connect(lambda callback=callback:self.guard(callback)); self.shortcuts[key]=shortcut
+        if self.somenteLeitura:
+            for widget in (self.reason,self.applyMine,self.applyTheirs,self.reviewed,self.reviewNote,self.editMap,self.delete):
+                widget.setEnabled(False)
+            for widget in (self.edit,self.deprecation,self.change,self.applyMine,self.applyTheirs)+self.use_buttons():
+                widget.setVisible(False)
+        self.main_context=mapa.MainMapContext(base._main_canvas(self.iface))
+        self.guard(lambda:self.load(initial=True))
+        self.show_context()
+
+    # Montagem ----------------------------------------------------------------------
+
+    def _build_top(self,layout,pull):
+        intro=QLabel(READ_ONLY if self.somenteLeitura else
+                     ('O que você gravou (Minha edição) conflita com o que chegou do '+self.parent_name+'. ' if pull else
+                      'O que você gravou (Minha edição) conflita com o que já foi integrado. ')+
+                     'Monte o Resultado campo a campo e grave (Enter): 1, 2 e 3 usam a minha, a outra e a original no '
+                     'campo em foco; N e P andam entre os pendentes. '+
+                     ('"'+self.action+'" liga com zero pendente; ' if self.action else '')+'Fechar mantém a atividade em execução.')
+        intro.setWordWrap(True); intro.setObjectName('conflictIntro'); layout.addWidget(intro)
+        if self.payload is not None and getattr(self.payload,'message',None):
+            message=QLabel(self.payload.message); message.setWordWrap(True); message.setObjectName('conflictMessage'); layout.addWidget(message)
+        row=QHBoxLayout(); layout.addLayout(row)
         self.counter=QLabel(); self.counter.setObjectName('conflictCounter')
-        bold=QFont(); bold.setBold(True); self.counter.setFont(bold); top.addWidget(self.counter)
-        top.addStretch(1)
-        self.filterClass=self._filter(top,'conflictFilterClass','Classe')
-        self.filterKind=self._filter(top,'conflictFilterKind','Tipo')
-        self.filterField=self._filter(top,'conflictFilterField','Campo')
+        bold=QFont(); bold.setBold(True); self.counter.setFont(bold); row.addWidget(self.counter)
+        row.addStretch(1)
+        self.previousButton=self.button(row,'conflictPrevious','Anterior (P)',lambda:self.previous_pending())
+        self.nextButton=self.button(row,'conflictNextPending','Próxima (N)',lambda:self.next_pending())
+        row=QHBoxLayout(); layout.addLayout(row)
+        self.filterClass=self._filter(row,'conflictFilterClass','Classe')
+        self.filterKind=self._filter(row,'conflictFilterKind','Tipo')
+        row=QHBoxLayout(); layout.addLayout(row)
+        self.filterField=self._filter(row,'conflictFilterField','Campo')
         self.only=QCheckBox('Só pendentes'); self.only.setObjectName('conflictsOnly'); self.only.setChecked(False)
-        self.only.toggled.connect(lambda _:self.guard(lambda:self.refresh_tree())); top.addWidget(self.only)
-        self.previousButton=self.button(top,'conflictPrevious','Anterior (P)',lambda:self.previous_pending())
-        self.nextButton=self.button(top,'conflictNextPending','Próxima (N)',lambda:self.next_pending())
+        self.only.toggled.connect(lambda _:self.guard(lambda:self.refresh_tree())); row.addWidget(self.only)
         self.autoAdvance=QCheckBox('Avançar ao gravar'); self.autoAdvance.setObjectName('conflictAutoAdvance')
         self.autoAdvance.setToolTip('Depois de gravar, abre o próximo pendente (fica guardado no seu perfil do QGIS).')
         self.autoAdvance.setChecked(read_auto_advance())
         self.autoAdvance.toggled.connect(lambda checked:QgsSettings().setValue(AUTO_ADVANCE_KEY,bool(checked)))
-        top.addWidget(self.autoAdvance)
+        row.addWidget(self.autoAdvance)
 
-        splitter=QSplitter(Qt.Orientation.Horizontal); splitter.setObjectName('conflictSplitter'); layout.addWidget(splitter,1)
-
-        # Lista.
+    def _build_list(self):
         left=QWidget(); box=QVBoxLayout(left); box.setContentsMargins(0,0,0,0)
         self.table=ConflictTree(); self.table.setObjectName('conflictItems'); self.table.setColumnCount(2)
         self.table.setHeaderLabels(['Conflito','Situação'])
@@ -189,9 +308,10 @@ class ConflictDialog(QDialog):
         row=QHBoxLayout(); box.addLayout(row)
         self.applyMine=self.button(row,'conflictApplyMine','Aplicar a minha aos filtrados',lambda:self.apply_filtered('mine'))
         self.applyTheirs=self.button(row,'conflictApplyTheirs','Aplicar a outra aos filtrados',lambda:self.apply_filtered('theirs'))
-        left.setMinimumWidth(220); splitter.addWidget(left)
+        left.setMinimumHeight(120)
+        return left
 
-        # Campo a campo e painel próprio.
+    def _build_item(self):
         middle=QWidget(); box=QVBoxLayout(middle); box.setContentsMargins(0,0,0,0)
         self.reasons=QLabel(); self.reasons.setWordWrap(True); self.reasons.setObjectName('conflictReasons')
         self.reasons.setTextFormat(Qt.TextFormat.PlainText); box.addWidget(self.reasons)
@@ -204,10 +324,27 @@ class ConflictDialog(QDialog):
         self.fields.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.fields.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.fields.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked|QAbstractItemView.EditTrigger.EditKeyPressed|
-                                    QAbstractItemView.EditTrigger.SelectedClicked)
-        self.fields.horizontalHeader().setStretchLastSection(True); self.fields.verticalHeader().setVisible(False)
-        self.fields.itemChanged.connect(lambda _cell:self.update_preview(False))
-        box.addWidget(self.fields,1)
+                                    QAbstractItemView.EditTrigger.AnyKeyPressed)
+        self.fields.setItemDelegateForColumn(RESULT,ResultDelegate(self.fields))
+        self.fields.setWordWrap(True); self.fields.verticalHeader().setVisible(False)
+        self.fields.horizontalHeader().setStretchLastSection(True)
+        self.fields.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.fields.itemChanged.connect(self.result_changed)
+        self.fields.cellDoubleClicked.connect(lambda row,column:self.guard(lambda:self.cell_used(row,column)))
+        # A grade é o centro da decisão: ao menos cinco linhas à vista, nunca espremida pelos botões.
+        self.fields.setMinimumHeight(150); box.addWidget(self.fields,1)
+        row=QHBoxLayout(); box.addLayout(row)
+        row.addWidget(QLabel('Neste campo:'))
+        self.useMine=self.button(row,'conflictUseMine','Usar a minha (1)',lambda:self.choose_focused('mine'))
+        self.useTheirs=self.button(row,'conflictUseTheirs','Usar a outra (2)',lambda:self.choose_focused('theirs'))
+        self.useBase=self.button(row,'conflictUseBase','Começar da original (3)',lambda:self.choose_focused('base'))
+        row.addStretch(1)
+        row=QHBoxLayout(); box.addLayout(row)
+        row.addWidget(QLabel('Em todos os campos:'))
+        self.allMine=self.button(row,'conflictAllMine','Usar a minha',lambda:self.use_all('mine'))
+        self.allTheirs=self.button(row,'conflictAllTheirs','Usar a outra',lambda:self.use_all('theirs'))
+        self.allBase=self.button(row,'conflictAllBase','Começar da original',lambda:self.use_all('base'))
+        row.addStretch(1)
         self.delete=QCheckBox('Excluir a feição no resultado'); self.delete.setObjectName('conflictDelete')
         self.delete.toggled.connect(self.delete_toggled); box.addWidget(self.delete)
         row=QHBoxLayout(); box.addLayout(row)
@@ -217,12 +354,21 @@ class ConflictDialog(QDialog):
         self.reviewNote=QLineEdit(); self.reviewNote.setObjectName('conflictReviewNote'); self.reviewNote.setPlaceholderText('Nota da revisão')
         self.reviewNote.editingFinished.connect(lambda:self.guard(self.note_changed)); row.addWidget(self.reviewNote,1)
         self.decisionsButton=self.button(row,'conflictDecisions','Histórico de decisões',lambda:self.show_decisions())
-        middle.setMinimumWidth(340); splitter.addWidget(middle)
+        # Sem altura mínima fixa: a do layout (a grade com ao menos 150 px e as linhas de
+        # botões) vale, e o divisor nunca encolhe a grade por cima de "Neste campo:" (rodada
+        # de ponta a ponta de 2026-12-11); o que não cabe rola.
+        self.itemBox=middle
+        return middle
 
-        # Mapa e modos.
-        right=QWidget(); box=QVBoxLayout(right); box.setContentsMargins(0,0,0,0)
-        self.preview=base.ConflictPreview(right,iface); box.addWidget(self.preview.canvas,1)
+    def _build_map(self):
+        frame=QFrame(); frame.setObjectName('conflictMapBox'); frame.setFrameShape(QFrame.Shape.StyledPanel)
+        box=QVBoxLayout(frame); box.setContentsMargins(6,6,6,6)
         self.legend=QLabel(); self.legend.setWordWrap(True); self.legend.setObjectName('conflictLegend'); box.addWidget(self.legend)
+        # "Mudou no lote ao redor" logo abaixo da legenda, acima dos controles: nunca no fim
+        # da área de rolagem, onde a captura de 2026-12-11 o mostrou cortado.
+        self.contextNotice=QLabel(); self.contextNotice.setObjectName('conflictContextNotice'); self.contextNotice.setWordWrap(True)
+        self.contextNotice.setStyleSheet('color: #5c6670;'); self.contextNotice.setTextFormat(Qt.TextFormat.PlainText)
+        box.addWidget(self.contextNotice)
         row=QHBoxLayout(); box.addLayout(row)
         self.mode=QComboBox(); self.mode.setObjectName('conflictMode'); self.mode.setAccessibleName('Modo de comparar')
         for key,text in mapa.MODES: self.mode.addItem(text,key)
@@ -231,7 +377,7 @@ class ConflictDialog(QDialog):
         self.opacity.setRange(0,100); self.opacity.setValue(50); self.opacity.setToolTip('À esquerda, só a minha; à direita, só a outra.')
         self.opacity.valueChanged.connect(lambda value:self.preview.set_opacity(value)); row.addWidget(self.opacity,1)
         self.swipe=QSlider(Qt.Orientation.Horizontal); self.swipe.setObjectName('conflictSwipe'); self.swipe.setRange(0,100)
-        self.swipe.setValue(50); self.swipe.setToolTip('Posição da cortina (também se arrasta no mapa).')
+        self.swipe.setValue(50); self.swipe.setToolTip('Posição da cortina no mapa principal (também se arrasta na lupa).')
         self.swipe.valueChanged.connect(lambda value:self.preview.set_swipe(value/100.0)); row.addWidget(self.swipe,1)
         self.vertexPair=QComboBox(); self.vertexPair.setObjectName('conflictVertexPair')
         for first,second,text in mapa.VERTEX_PAIRS: self.vertexPair.addItem(text,(first,second))
@@ -240,53 +386,57 @@ class ConflictDialog(QDialog):
         row=QHBoxLayout(); box.addLayout(row)
         self.arrows=QCheckBox('Setas de sentido'); self.arrows.setObjectName('conflictArrows')
         self.arrows.toggled.connect(lambda on:self.preview.set_arrows(on)); row.addWidget(self.arrows)
-        self.mirror=QCheckBox('Também no mapa principal'); self.mirror.setObjectName('conflictMirror')
+        self.mirror=QCheckBox('No mapa principal'); self.mirror.setObjectName('conflictMirror')
+        self.mirror.setToolTip('As versões do item no mapa principal, que acompanha o item escolhido na lista.')
+        row.addWidget(self.mirror)
+        self.lupa=QCheckBox('Lupa'); self.lupa.setObjectName('conflictLupa')
+        self.lupa.setToolTip('Um mapa pequeno aqui no painel, só com o item, sem tirar o mapa principal da UT.')
+        row.addWidget(self.lupa); row.addStretch(1)
+        self.preview=base.ConflictPreview(frame,self.iface); box.addWidget(self.preview.canvas,1)
+        self.preview.canvas.setMinimumHeight(180); self.preview.canvas.setVisible(False)
+        self.lupa.toggled.connect(self.lupa_toggled)
         self.mirror.setChecked(self.preview.mirror is not None); self.mirror.setEnabled(self.preview.mirror is not None)
-        self.mirror.toggled.connect(lambda on:self.preview.set_mirror(on)); row.addWidget(self.mirror)
-        row.addStretch(1)
+        self.mirror.toggled.connect(lambda on:self.preview.set_mirror(on))
         row=QHBoxLayout(); box.addLayout(row)
-        self.zoomButton=self.button(row,'conflictZoom','Aproximar do item',lambda:self.preview.zoom())
-        self.zoomMainButton=self.button(row,'conflictZoomMain','Aproximar no mapa principal',lambda:self.preview.zoom_main())
+        self.zoomButton=self.button(row,'conflictZoom','Aproximar do item',lambda:self.zoom_item())
+        self.frameButton=self.button(row,'conflictFrame','Ver a UT',lambda:self.zoom_frame())
         self.editMap=self.button(row,'conflictEditMap','Editar no mapa',lambda:self.edit_on_map())
+        self.mapUse=self.button(row,'conflictPanelMapUse','Usar esta geometria',lambda:self.finish_map_edit(True))
+        self.mapCancel=self.button(row,'conflictPanelMapCancel','Cancelar a edição',lambda:self.finish_map_edit(False))
+        self.mapUse.setVisible(False); self.mapCancel.setVisible(False)
+        row.addStretch(1)
         self.problems=QLabel(); self.problems.setObjectName('conflictProblems'); self.problems.setWordWrap(True)
         self.problems.setStyleSheet('color: #a23434;'); self.problems.setTextFormat(Qt.TextFormat.PlainText); self.problems.hide()
         box.addWidget(self.problems)
-        right.setMinimumWidth(220); splitter.addWidget(right)
-        splitter.setSizes([300,560,420])
-        self.mode_changed()
+        # A sobra vai para baixo (a lupa, quando ligada, tem fator próprio): a legenda e a
+        # linha de "Mudou no lote ao redor" não se esticam e empurram os controles para fora.
+        box.addStretch(1)
+        # A legenda, a linha de "Mudou no lote ao redor" e os controles sem corte: a altura
+        # mínima é a do layout, nunca uma fixa menor que ele.
+        self.mapBox=frame
+        return frame
 
-        # Justificativa e decisões.
+    def _build_bottom(self,layout):
         row=QHBoxLayout(); layout.addLayout(row)
         row.addWidget(QLabel('Justificativa'))
         self.reason=QLineEdit(); self.reason.setObjectName('conflictReason'); self.reason.setAccessibleName('Justificativa')
-        self.reason.setPlaceholderText('Obrigatória ao descartar a edição do outro, com valor digitado ou com a exclusão')
+        self.reason.setPlaceholderText('Vem pela escolha; complete-a ao descartar a edição do outro ou com valor digitado')
         row.addWidget(self.reason,1)
         row=QHBoxLayout(); layout.addLayout(row)
-        self.mine=self.button(row,'resolveMine','Manter a minha',lambda:self.decide('mine'))
-        self.theirs=self.button(row,'resolveTheirs','Manter a outra',lambda:self.decide('theirs'))
         self.edit=self.button(row,'resolveEdit','Gravar o resultado',lambda:self.decide_composed())
         self.deprecation=self.button(row,'resolveDeprecation','Aceitar a depreciação',lambda:self.decide('absent'))
         self.deprecation.setVisible(False)
         self.change=self.button(row,'resolveChange','Mudar decisão',lambda:self.change_decision())
         self.change.setVisible(False)
         row.addStretch(1)
-        row=QHBoxLayout(); layout.addLayout(row)
-        self.notice=QLabel(); self.notice.setWordWrap(True); self.notice.setObjectName('conflictNotice'); row.addWidget(self.notice,1)
-        self.retry=self.button(row,'conflictRetry',retryLabel or 'Repetir',self.accept)
-        self.retry.setVisible(bool(retryLabel) and not self.somenteLeitura)
-        self.button(row,'conflictClose','Fechar',self.reject)
+        self.notice=QLabel(); self.notice.setWordWrap(True); self.notice.setObjectName('conflictNotice'); layout.addWidget(self.notice)
+        row=QHBoxLayout(); layout.addLayout(row); row.addStretch(1)
+        self.retry=self.button(row,'conflictRetry',self.action or 'Repetir',self.accept)
+        self.retry.setVisible(bool(self.action) and not self.somenteLeitura)
+        self.closeButton=self.button(row,'conflictClose','Fechar',self.reject)
 
-        self.shortcuts={}
-        for key,callback in (('N',self.next_pending),('P',self.previous_pending),('1',lambda:self.choose_focused('mine')),
-                             ('2',lambda:self.choose_focused('theirs')),('3',lambda:self.choose_focused('base'))):
-            shortcut=QShortcut(QKeySequence(key),self); shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            shortcut.activated.connect(lambda callback=callback:self.guard(callback)); self.shortcuts[key]=shortcut
-        if self.somenteLeitura:
-            for widget in (self.reason,self.applyMine,self.applyTheirs,self.reviewed,self.reviewNote,self.editMap,self.delete):
-                widget.setEnabled(False)
-            for widget in (self.mine,self.theirs,self.edit,self.deprecation,self.change,self.applyMine,self.applyTheirs):
-                widget.setVisible(False)
-        self.guard(lambda:self.load(initial=True))
+    def use_buttons(self):
+        return (self.useMine,self.useTheirs,self.useBase,self.allMine,self.allTheirs,self.allBase)
 
     # Infra -------------------------------------------------------------------------
 
@@ -295,7 +445,7 @@ class ConflictDialog(QDialog):
         combo=QComboBox(); combo.setObjectName(name); combo.setAccessibleName('Filtro: '+label); combo.addItem('Todos',None)
         combo.setMinimumWidth(110)
         combo.currentIndexChanged.connect(lambda _:self.guard(lambda:self.refresh_tree()))
-        layout.addWidget(combo); return combo
+        layout.addWidget(combo,1); return combo
 
     def button(self,layout,name,text,callback):
         button=QPushButton(text); button.setObjectName(name); button.setAutoDefault(False); button.setDefault(False)
@@ -313,33 +463,216 @@ class ConflictDialog(QDialog):
     def refuse_read_only(self):
         if self.somenteLeitura: raise ValueError(READ_ONLY)
 
+    def _context(self,atividade):
+        if isinstance(atividade,activity_rules.ActivityContext): return atividade
+        if isinstance(atividade,dict): return activity_rules.ActivityContext.from_package(atividade)
+        return activity_rules.ActivityContext.discover(self.resolver)
+
+    # Abrir e fechar (sinais) ------------------------------------------------------------
+
+    def _main_window(self):
+        if isinstance(self.owner,QMainWindow): return self.owner
+        try:
+            window=self.iface.mainWindow() if self.iface is not None else None
+        except Exception:
+            window=None
+        return window if isinstance(window,QMainWindow) else None
+
+    def open(self):
+        """Mostra o painel encaixado à direita do mapa principal, sem esperar; o fim vem por
+        `finished`, `accepted` e `rejected`. Um painel por vez: o anterior fecha sem aceitar."""
+        current=ConflictDialog._current() if ConflictDialog._current is not None else None
+        if current is not None and current is not self and current.code is None:
+            current.reject()
+        ConflictDialog._current=weakref.ref(self)
+        window=self._main_window()
+        if window is not None:
+            window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea,self)
+            self.setFloating(False)
+            try: window.resizeDocks([self],[DOCK_WIDTH],Qt.Orientation.Horizontal)
+            except Exception: pass
+        else:
+            self.setFloating(True); base._fit(self,DOCK_WIDTH,880)
+        self.show(); self.raise_()
+        return self
+
     def exec(self):
-        """Modal como antes; "Editar no mapa" fecha a tela, espera "Usar esta geometria" (ou
-        "Cancelar a edição") na barra de mensagens do QGIS e reabre no mesmo item."""
-        while True:
-            code=super().exec()
-            if code==EDIT_ON_MAP and self.map_edit is not None:
-                loop=QEventLoop(); self.map_edit.finished.connect(lambda _use:loop.quit()); loop.exec()
-                continue
-            return code
+        """Para quem ainda espera a resposta (o controlador do Finalizar e o SAP Gerente):
+        abre o painel e espera o `finished` num laço de eventos local. Não é modal: o mapa
+        principal e as ferramentas do QGIS seguem usáveis enquanto o painel está aberto."""
+        self.open()
+        if self.code is None:
+            loop=QEventLoop(); self.finished.connect(loop.quit); loop.exec()
+        return self.code if self.code is not None else REJECTED
+
+    def result(self):
+        return (self.code or REJECTED).value
+
+    def is_open(self):
+        return self.code is None and not self.finishing
+
+    def accept(self):
+        """O botão final: relê a sessão no servidor e só aceita com zero pendente (e a lista
+        inteira lida); com pendente, diz quantos e não fecha. Devolve True quando aceitou."""
+        if self.somenteLeitura or not self.action:
+            self.message(READ_ONLY if self.somenteLeitura else 'Esta sessão se aplica ao finalizar a atividade.',True)
+            return False
+        read=self.guard(lambda:self.load(keep=nucleo.item_key(self.shown) if self.shown is not None else None) or True)
+        pending=self.pending or 0
+        if not read or pending>0 or self.truncated:
+            if read:
+                self.message('Ainda há '+plural(pending,'conflito pendente','conflitos pendentes')+': "'+self.action+
+                             '" só segue com zero pendente.' if pending else
+                             'A sessão passa do teto da lista: resolva pelo servidor antes de "'+self.action+'".',True)
+            return False
+        self.done(ACCEPTED)
+        return True
+
+    def reject(self):
+        self.done(REJECTED)
 
     def done(self,code):
-        if code!=EDIT_ON_MAP:
-            if self.map_edit is not None: self.finish_map_edit(False)
-            try: self.preview.remove()
-            except Exception: pass
-        super().done(code)
+        if self.finishing or self.code is not None: return
+        self.finishing=True
+        code=ACCEPTED if code in (ACCEPTED,ACCEPTED.value) else REJECTED
+        if self.map_edit is not None: self.finish_map_edit(False)
+        for cleanup in (self.preview.remove,self.main_context.remove):
+            try: cleanup()
+            except Exception as error:
+                QgsMessageLog.logMessage('Painel de conflito: limpeza do mapa incompleta: '+str(error),LOG_TAG,Qgis.MessageLevel.Info)
+        self.code=code
+        self.hide()
+        window=self._main_window()
+        if window is not None:
+            try: window.removeDockWidget(self)
+            except RuntimeError: pass
+        if ConflictDialog._current is not None and ConflictDialog._current() is self: ConflictDialog._current=None
+        self.finished.emit(code.value)
+        (self.accepted if code==ACCEPTED else self.rejected).emit()
+
+    def fit_heights(self):
+        """A altura mínima das seções do divisor pela LARGURA de agora: os textos que quebram
+        linha (o motivo do item, a legenda, "Mudou no lote ao redor") crescem com a largura
+        estreita, e o divisor só conhece a altura mínima sem quebra; com ela, a grade subia
+        por cima de "Neste campo:" (rodada de ponta a ponta de 2026-12-11). O que não cabe rola."""
+        for box in (getattr(self,'itemBox',None),getattr(self,'mapBox',None)):
+            if box is None or box.layout() is None: continue
+            layout=box.layout(); width=max(box.width(),box.minimumSizeHint().width(),1)
+            need=layout.totalMinimumSize().height()
+            if layout.hasHeightForWidth():
+                # A altura com as quebras na largura de agora, com a grade na altura mínima dela.
+                spare=max(self.fields.sizeHint().height()-self.fields.minimumHeight(),0) if box is self.itemBox and self.fields.isVisible() else 0
+                need=max(need,layout.totalHeightForWidth(width)-spare)
+            if box.minimumHeight()!=need: box.setMinimumHeight(need)
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self.fit_heights()
+
+    def closeEvent(self,event):
+        if self.code is None and not self.finishing: self.done(REJECTED)
+        super().closeEvent(event)
 
     def keyPressEvent(self,event):
         if event.key() in (Qt.Key.Key_Return,Qt.Key.Key_Enter) and not event.modifiers()&~Qt.KeyboardModifier.KeypadModifier:
             event.accept(); self.guard(self.record); return
         super().keyPressEvent(event)
 
+    # Contexto no mapa principal ---------------------------------------------------------
+
+    def show_context(self):
+        """A moldura da UT, a "Presença no lote" e o que mudou no lote ao redor, no mapa
+        principal. Nenhum deles trava a decisão: a falha vira linha discreta ou log."""
+        for name,step in (('moldura da UT',self.show_frame),('presença no lote',self.show_presence),
+                          ('mudou no lote ao redor',self.show_changed)):
+            try: step()
+            except Exception as error:
+                QgsMessageLog.logMessage('Painel de conflito: '+name+' não desenhada: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+
+    def show_frame(self):
+        geometry,crs=self.context.frame_geometry()
+        if geometry is None: return None
+        return self.main_context.show_frame(geometry,crs)
+
+    def show_presence(self):
+        """Atualiza (ou cria) a camada "Presença no lote" quando o lote é conhecido; sem ele, a
+        camada que o operador já abriu pelo painel do versionamento fica como está."""
+        if self.context.lot_id in (None,''): return mapa.find_presence_layer()
+        try: answer=self.resolver.client.lot_presence(self.context.lot_id)
+        except Exception as error:
+            QgsMessageLog.logMessage('Presença no lote não lida: '+str(error),LOG_TAG,Qgis.MessageLevel.Info)
+            return mapa.find_presence_layer()
+        layer=mapa.find_presence_layer(); created=layer is None
+        layer=mapa.presence_layer(answer,layer)
+        if created: QgsProject.instance().addMapLayer(layer)
+        return layer
+
+    def show_changed(self):
+        """"Mudou no lote ao redor": a rota do SAP (`divergencia/feicoes`) na caixa da UT; o
+        antes e o depois de cada mudança vão ao mapa, nunca à lista de decisão. 404, 409 e
+        503 viram a linha discreta do painel."""
+        if self.context.activity_id in (None,''): return None
+        try:
+            answer=self.resolver.client.divergence_features(self.context.activity_id,self.context.frame_bbox_4326(),4326,
+                                                            activity_rules.CHANGED_LIMIT)
+        except Exception as error:
+            self.contextNotice.setText(activity_rules.changed_unavailable_text(error))
+            self.fit_heights()
+            QgsMessageLog.logMessage('Mudou no lote ao redor não lido: '+str(error),LOG_TAG,Qgis.MessageLevel.Info)
+            return None
+        self.changed_answer=answer
+        rows=mapa.changed_rows(answer,{nucleo.item_key(item) for item in self.items})
+        self.main_context.show_changed(rows)
+        self.contextNotice.setText(activity_rules.changed_summary(answer,rows))
+        self.fit_heights()
+        return rows
+
+    def conflict_entries(self):
+        """Um ponto por item da sessão (em EPSG:4326) para a camada "Conflitos da sessão"."""
+        target=QgsCoordinateReferenceSystem('EPSG:4326'); mine,theirs=self.resolver.sides(); out=[]
+        for index,item in enumerate(self.items):
+            state=next((s for s in (item.get(mine),item.get(theirs),item.get('base'),item.get('result')) if s and s.get('geometry')),None)
+            if state is None: continue
+            try: geometry=nucleo.geometry_of(state['geometry'])
+            except (ValueError,KeyError,TypeError): geometry=None
+            if geometry is None or geometry.isEmpty(): continue
+            point=geometry.pointOnSurface()
+            srid=(self.resolver.spec(item['dataset']) or {}).get('srid')
+            source=QgsCoordinateReferenceSystem('EPSG:'+str(int(srid))) if srid else target
+            if source.isValid() and source!=target:
+                try: point.transform(QgsCoordinateTransform(source,target,QgsProject.instance()))
+                except Exception: continue
+            out.append({'numero':index+1,'geometry':point,'feicao':nucleo.feature_label(item,(mine,theirs)),
+                        'classe':nucleo.class_label(item.get('dataset'),self.resolver.spec(item['dataset'])),
+                        'pendente':nucleo.is_pending(item)})
+        return out
+
+    def refresh_numbers_layer(self):
+        try: return self.main_context.show_conflicts(self.conflict_entries())
+        except Exception as error:
+            QgsMessageLog.logMessage('Conflitos numerados não desenhados: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+            return None
+
+    def zoom_item(self):
+        self.preview.zoom()
+        if not self.preview.zoom_main(): raise ValueError('O item não tem geometria para aproximar.')
+
+    def zoom_frame(self):
+        box=self.main_context.frame_extent()
+        canvas=base._main_canvas(self.iface)
+        if box is None or canvas is None: raise ValueError('A moldura da UT não está no mapa principal.')
+        box.grow(max(box.width(),box.height())*0.05); canvas.setExtent(box); canvas.refresh()
+
+    def lupa_toggled(self,on):
+        self.preview.canvas.setVisible(bool(on))
+        if on: self.preview.zoom()
+
     # Carga, filtros e árvore ----------------------------------------------------------
 
     def load(self,initial=False,keep=None):
         items,counts,truncated=self.resolver.all_items()
         self.items=items; self.counts=counts if isinstance(counts,dict) else {}; self.truncated=truncated
+        self.numbers={nucleo.item_key(item):index+1 for index,item in enumerate(items)}
         pending=sum(1 for item in items if nucleo.is_pending(item)); resolved=sum(1 for item in items if item.get('status')=='resolved')
         try: self.pending=int(self.counts.get('conflict',pending))
         except (TypeError,ValueError): self.pending=pending
@@ -355,20 +688,27 @@ class ConflictDialog(QDialog):
                     target=key; self.cursor_key=key
         self.refresh_tree(target)
         self.update_counter()
+        self.refresh_numbers_layer()
 
     def update_counter(self):
         pending=self.pending or 0
         self.counter.setText(plural(pending,'pendente','pendentes')+' de '+str(self.total))
         self.retry.setEnabled(pending==0 and not self.truncated)
-        self.retry.setToolTip('' if pending==0 else 'Resolva os '+plural(pending,'pendente','pendentes')+' antes de repetir.')
+        self.retry.setToolTip('' if pending==0 else 'Resolva os '+plural(pending,'pendente','pendentes')+' antes de "'+
+                              str(self.action or 'repetir')+'".')
         if pending==0 and not self.somenteLeitura:
-            self.message('Nenhum conflito pendente: repita a finalização (ou a atualização).')
+            self.message('Nenhum conflito pendente: '+final_hint(self.action))
+
+    def class_label(self,dataset):
+        try: spec=self.resolver.spec(dataset)
+        except Exception: spec=None
+        return nucleo.class_label(dataset,spec)
 
     def fill_filters(self):
-        options={'class':sorted({str(item.get('dataset')) for item in self.items}),
+        options={'class':sorted({str(item.get('dataset')) for item in self.items},key=self.class_label),
                  'kind':[k for k in nucleo.KINDS if any(k in nucleo.item_kinds(item) for item in self.items)],
                  'field':sorted({f for item in self.items for f in nucleo.conflict_fields(item)},key=lambda f:(f==GEOMETRY,f))}
-        for combo,key,label in ((self.filterClass,'class',str),(self.filterKind,'kind',lambda k:nucleo.KINDS[k]),
+        for combo,key,label in ((self.filterClass,'class',self.class_label),(self.filterKind,'kind',lambda k:nucleo.KINDS[k]),
                                 (self.filterField,'field',base.field_label)):
             chosen=combo.currentData()
             combo.blockSignals(True); combo.clear(); combo.addItem('Todos',None)
@@ -392,18 +732,22 @@ class ConflictDialog(QDialog):
         def count(indices):
             pending=sum(1 for i in indices if nucleo.is_pending(self.items[i]))
             return ' ('+str(pending)+' de '+str(len(indices))+')'
+        try: item_sides=self.resolver.sides()
+        except Exception: item_sides=None
         self.table.blockSignals(True); self.table.clear()
         bold=QFont(); bold.setBold(True)
-        for dataset in sorted(groups):
+        for dataset in sorted(groups,key=self.class_label):
             kinds=groups[dataset]
-            node=QTreeWidgetItem(self.table,[dataset+count([i for v in kinds.values() for i in v]),''])
+            node=QTreeWidgetItem(self.table,[self.class_label(dataset)+count([i for v in kinds.values() for i in v]),''])
+            node.setToolTip(0,dataset)
             for kind in [k for k in nucleo.KINDS if k in kinds]:
                 kind_node=QTreeWidgetItem(node,[nucleo.KINDS[kind]+count(kinds[kind]),''])
-                for index in sorted(kinds[kind],key=lambda i:str(self.items[i].get('feature_id'))):
+                for index in sorted(kinds[kind]):
                     item=self.items[index]
-                    leaf=QTreeWidgetItem(kind_node,[str(item.get('feature_id')),nucleo.status_text(item)])
+                    leaf=QTreeWidgetItem(kind_node,[self.item_label(item),nucleo.status_text(item)])
                     leaf.setData(0,ROLE,index)
-                    leaf.setToolTip(0,'\n'.join(base.conflict_text(c) for c in item.get('conflicts') or []))
+                    leaf.setToolTip(0,'\n'.join(['Feição '+str(item.get('feature_id'))]+
+                                                [base.conflict_text(c) for c in item.get('conflicts') or []]))
                     if nucleo.is_pending(item): leaf.setFont(1,bold)
                     else: leaf.setForeground(1,QColor(23,110,105))
         self.table.expandAll(); self.table.resizeColumnToContents(0)
@@ -481,29 +825,52 @@ class ConflictDialog(QDialog):
     # Um item -----------------------------------------------------------------------
 
     def clear_item(self):
-        self.shown=None; self.rows=[]; self.combos={}; self.row_differs=[]; self.extra=[]; self.successors=[]
+        self.shown=None; self.rows=[]; self.sources={}; self.row_differs=[]; self.extra=[]; self.successors=[]; self.locked=False
         self.fields.blockSignals(True); self.fields.setRowCount(0); self.fields.blockSignals(False)
         self.reasons.clear(); self.preview.clear(); self.show_problems([])
         self.delete.blockSignals(True); self.delete.setChecked(False); self.delete.blockSignals(False)
         self.clear_special()
-        for button in (self.mine,self.theirs,self.edit): button.setVisible(not self.somenteLeitura)
+        self.edit.setVisible(not self.somenteLeitura)
+        for button in self.use_buttons(): button.setVisible(not self.somenteLeitura)
         self.deprecation.setVisible(False); self.change.setVisible(False)
         self.fields.setVisible(True); self.delete.setVisible(True); self.onlyConflicting.setVisible(True)
+
+    def item_label(self,item):
+        """O rótulo estável do item, o mesmo na lista, no aviso, na camada de edição e no mapa:
+        o número da lista e o nome original (`nucleo.feature_label`)."""
+        number=self.numbers.get(nucleo.item_key(item))
+        return (str(number)+'. ' if number else '')+nucleo.feature_label(item,self.resolver.sides())
+
+    def decided_source(self,item,name):
+        """A origem de um campo no resultado GRAVADO do item decidido: o lado que tem o mesmo
+        valor (a minha, a outra, o original) ou 'edit' (o valor digitado, a geometria
+        redesenhada). Antes, o lado igual dos dois vencia, e a geometria redesenhada voltava
+        como a minha na prévia (rodada de ponta a ponta de 2026-12-11)."""
+        value=versioning.state_value(item.get('result'),name)
+        for side in ('mine','theirs','base'):
+            state=self.side_state(side,item)
+            if state is not None and versioning.same_value(versioning.state_value(state,name),value): return side
+        return 'edit'
 
     def decided_locked(self,item):
         return item.get('status')=='resolved' and nucleo.item_key(item) not in self.unlocked
 
-    def show_item(self,item):
+    def show_item(self,item,zoom=True):
         # Item grande: as geometrias que a página adiou, lidas agora (teto de vértices).
         hydrate=getattr(self.resolver,'hydrate',None)
         if callable(hydrate): hydrate(item)
         self.clear_item(); self.shown=item
         item_sides=self.resolver.sides()
         self.labels=nucleo.side_labels(item,item_sides)
-        self.fields.setHorizontalHeaderLabels(['Campo','Original','Minha edição',self.labels['theirs'],'Escolha','Resultado'])
+        headers=['Campo','Resultado','Minha edição',nucleo.header_lines(self.labels['theirs']),'Original']
+        self.fields.setHorizontalHeaderLabels(headers)
+        header=self.fields.horizontalHeaderItem(THEIRS)
+        if header is not None: header.setToolTip(self.labels['theirs'])
         kinds=nucleo.item_kinds(item); kind=kinds[0]; absent=bool(item.get('only_absent'))
         decided=self.decided_locked(item); locked=absent or decided or self.somenteLeitura
-        lines=['Tipo: '+', '.join(nucleo.KINDS[k] for k in kinds)]+['Conflito · '+base.conflict_text(c) for c in item.get('conflicts') or []]
+        self.locked=locked
+        lines=[self.item_label(item)+' · '+self.class_label(item.get('dataset')),
+               'Tipo: '+', '.join(nucleo.KINDS[k] for k in kinds)]+['Conflito · '+base.conflict_text(c) for c in item.get('conflicts') or []]
         if absent:
             lines.append('A depreciação não se desfaz por resolução: o único resultado aceito é a feição ausente. '
                          'Refaça a alteração nas feições sucessoras.')
@@ -512,9 +879,10 @@ class ConflictDialog(QDialog):
                          ('' if self.somenteLeitura else ' "Mudar decisão" refaz a escolha enquanto a sessão não for aplicada.'))
         self.reasons.setText('\n'.join(lines))
         grid=kind not in nucleo.PANEL_KINDS
-        for button in (self.mine,self.theirs,self.edit):
-            button.setVisible(not absent and kind not in ('exclusao','inclusao') and not self.somenteLeitura)
-            button.setEnabled(not decided)
+        self.edit.setVisible(not absent and kind not in ('exclusao','inclusao') and not self.somenteLeitura)
+        self.edit.setEnabled(not decided)
+        for button in self.use_buttons():
+            button.setVisible(grid and not absent and not self.somenteLeitura); button.setEnabled(not locked)
         self.deprecation.setVisible(absent and not self.somenteLeitura); self.deprecation.setEnabled(not decided)
         self.change.setVisible(item.get('status')=='resolved' and not self.somenteLeitura); self.change.setEnabled(decided)
         self.delete.setEnabled(not locked)
@@ -523,22 +891,36 @@ class ConflictDialog(QDialog):
         self.build_special(item,kind,locked)
         self.fill_review(item)
         spec=self.resolver.spec(item['dataset']) or {}
-        self.editMap.setEnabled(not locked and bool(spec.get('geometry_type')) and not item.get('only_absent'))
+        self.editMap.setEnabled(not locked and bool(spec.get('geometry_type')) and not item.get('only_absent') and self.map_edit is None)
         direction=nucleo.direction_protected_class(item['dataset']) or 'sentido' in kinds
         self.arrows.blockSignals(True); self.arrows.setChecked(direction); self.arrows.blockSignals(False)
         self.preview.set_arrows(direction)
         self.update_legend()
-        self.update_preview(True)
+        self.update_preview(zoom)
         self.focus_first_conflict()
+        self.update_reason_stub()
+        self.fit_heights()
 
     def update_legend(self):
         other=self.labels.get('theirs','Outra edição')
-        text=('No mapa: minha edição em azul tracejado; '+other.lower()[:1]+other[1:]+' em laranja pontilhado; '
-              'resultado em verde contínuo.')
+        text=('No mapa principal: minha edição em azul tracejado; '+other.lower()[:1]+other[1:]+' em laranja pontilhado; '
+              'resultado em verde contínuo; a moldura da UT em preto tracejado; os conflitos numerados como na lista; '
+              'o que mudou no lote ao redor em roxo (o antes em cinza).')
         if self.mode.currentData()=='vertices':
             text+=' Vértices: '+'; '.join(style[1] for style in mapa.VERTEX_STYLES.values())+'.'
-        if self.extra: text+=' Sucessoras da linhagem em roxo.'
+        if self.extra: text+=' Sucessoras da linhagem em roxo tracejado.'
         self.legend.setText(text)
+
+    def side_state(self,side,item=None):
+        item=item if item is not None else self.shown
+        if item is None: return None
+        mine,theirs=self.resolver.sides()
+        return item.get({'mine':mine,'theirs':theirs,'base':'base'}[side])
+
+    def side_code(self,side,name):
+        state=self.side_state(side)
+        if state is None: return None
+        return base.edit_text(versioning.state_value(state,name))
 
     def fill_fields(self,item,item_sides,locked=False):
         mine,theirs=item_sides
@@ -546,43 +928,123 @@ class ConflictDialog(QDialog):
         ours,others,original=item.get(mine),item.get(theirs),item.get('base')
         conflicted={c.get('field') for c in item.get('conflicts') or []}
         key=nucleo.item_key(item)
-        self.rows=base.field_names(item,item_sides)+[GEOMETRY]; self.combos={}; self.row_differs=[]
+        recorded=item.get('status')=='resolved' and isinstance(item.get('result'),dict)
+        self.rows=base.field_names(item,item_sides)+[GEOMETRY]; self.sources={}; self.row_differs=[]
         bold=QFont(); bold.setBold(True)
-        self.fields.blockSignals(True); self.fields.setRowCount(len(self.rows))
-        for row,name in enumerate(self.rows):
-            geometry=name==GEOMETRY
-            def shown(state,absent,name=name,geometry=geometry):
-                if state is None: return absent
-                value=versioning.state_value(state,name)
-                return base.geometry_text(value) if geometry else model_rules.shown_value(rules,name,value)
-            differs=ours is None or others is None or not versioning.same_value(
-                versioning.state_value(ours,name),versioning.state_value(others,name))
-            marked=name in conflicted or ('$feature' in conflicted and differs) or ('$existence' in conflicted and differs)
-            self.row_differs.append(differs or marked)
-            texts=[('Geometria' if geometry else name)+(' (conflito)' if marked else ''),shown(original,'(sem original)'),
-                   shown(ours,'(feição ausente)'),shown(others,'(feição ausente)')]
-            for column,text in enumerate(texts):
-                cell=QTableWidgetItem(text); cell.setToolTip(text); cell.setFlags(cell.flags()&~Qt.ItemFlag.ItemIsEditable)
-                if differs: cell.setBackground(QColor(*base.DIFFERENT))
-                if marked: cell.setFont(bold)
-                self.fields.setItem(row,column,cell)
-            combo=QComboBox(); combo.setObjectName('choice:'+name); combo.setAccessibleName('Escolha de '+base.field_label(name))
-            for choice,text in (base.GEOMETRY_CHOICES if geometry else base.CHOICES): combo.addItem(text,choice)
-            if geometry and key in self.overrides: combo.addItem(base.GEOMETRY_EDITED[1],base.GEOMETRY_EDITED[0])
-            for choice,state in (('mine',ours),('theirs',others),('base',original)):
-                index=combo.findData(choice)
-                if state is None and index>=0: combo.model().item(index).setEnabled(False)
-            initial='edit' if geometry and key in self.overrides else base.default_choice(item,item_sides,name)
-            combo.setCurrentIndex(max(0,combo.findData(initial)))
-            combo.setEnabled(not locked and (differs or not geometry or key in self.overrides))
-            combo.currentIndexChanged.connect(lambda _index,row=row:self.guard(lambda:self.choice_changed(row)))
-            self.fields.setCellWidget(row,4,combo); self.combos[name]=combo
-            self.fields.setItem(row,5,QTableWidgetItem())
-            self.result_cell(row,item,item_sides,rules)
-        self.fields.blockSignals(False)
-        self.fields.resizeColumnsToContents()
-        for column in range(4): self.fields.setColumnWidth(column,min(self.fields.columnWidth(column),160))
+        self.filling=True; self.fields.blockSignals(True); self.fields.setRowCount(len(self.rows))
+        try:
+            for row,name in enumerate(self.rows):
+                geometry=name==GEOMETRY
+                def shown(state,absent,name=name,geometry=geometry):
+                    if state is None: return absent
+                    value=versioning.state_value(state,name)
+                    return base.geometry_text(value) if geometry else model_rules.shown_value(rules,name,value)
+                differs=ours is None or others is None or not versioning.same_value(
+                    versioning.state_value(ours,name),versioning.state_value(others,name))
+                marked=name in conflicted or ('$feature' in conflicted and differs) or ('$existence' in conflicted and differs)
+                self.row_differs.append(differs or marked)
+                label=QTableWidgetItem(('Geometria' if geometry else name)+(' (conflito)' if marked else ''))
+                label.setFlags(label.flags()&~Qt.ItemFlag.ItemIsEditable)
+                if marked: label.setFont(bold)
+                if differs: label.setBackground(QColor(*base.DIFFERENT))
+                self.fields.setItem(row,FIELD,label)
+                for side,state,absent in (('mine',ours,'(feição ausente)'),('theirs',others,'(feição ausente)'),
+                                          ('base',original,'(sem original)')):
+                    text=shown(state,absent); cell=QTableWidgetItem(text)
+                    cell.setToolTip(text+('' if locked or state is None else '\nDois cliques: usar este valor no resultado.'))
+                    cell.setFlags(cell.flags()&~Qt.ItemFlag.ItemIsEditable)
+                    if marked: cell.setFont(bold)
+                    self.fields.setItem(row,SIDE_COLUMNS[side],cell)
+                if geometry and key in self.overrides: source='edit'
+                elif recorded:
+                    # O item decidido mostra o que foi GRAVADO, e a prévia segue a geometria gravada.
+                    source=self.decided_source(item,name)
+                    if geometry and source=='edit': self.overrides[key]=copy.deepcopy(item['result'].get('geometry'))
+                else: source=base.default_choice(item,item_sides,name)
+                result=QTableWidgetItem()
+                if source=='edit' and not geometry:
+                    start=item.get('result') if item.get('result') is not None else (ours or others)
+                    result.setData(CODE,base.edit_text(versioning.state_value(start,name)))
+                self.fields.setItem(row,RESULT,result)
+                self.sources[name]=source
+                self.render_row(row)
+        finally:
+            self.fields.blockSignals(False); self.filling=False
+        self.size_columns()
         self.apply_row_filter()
+
+    def size_columns(self):
+        self.fields.resizeColumnsToContents()
+        widths={FIELD:150,RESULT:190,MINE:150,THEIRS:150,BASE:150}
+        for column,limit in widths.items(): self.fields.setColumnWidth(column,min(max(self.fields.columnWidth(column),90),limit))
+        self.fields.resizeRowsToContents()
+
+    def typed_display(self,item,name,code,rules):
+        try: value=base.typed_value(self.resolver.field_spec(item['dataset'],name),name,code)
+        except ValueError: return code+' (não confere com o tipo do campo)'
+        return model_rules.shown_value(rules,name,value)
+
+    def render_row(self,row):
+        """Desenha a célula do Resultado de um campo pela origem (`sources`) e marca, nos lados,
+        de onde ele veio."""
+        item=self.shown; name=self.rows[row]; source=self.sources[name]; geometry=name==GEOMETRY
+        cell=self.fields.item(row,RESULT)
+        if cell is None or item is None: return
+        blocked=self.fields.blockSignals(True)
+        try:
+            rules=self.resolver.rules(item['dataset'])
+            editable=not self.locked and not geometry and not self.delete.isChecked()
+            if geometry:
+                if source=='edit':
+                    text=base.geometry_text(self.overrides.get(nucleo.item_key(item)))+' (redesenhada)'
+                else:
+                    state=self.side_state(source)
+                    text=base.geometry_text(state.get('geometry')) if state is not None else '(feição ausente)'
+            elif source=='edit':
+                text=self.typed_display(item,name,str(cell.data(CODE) or ''),rules)
+            else:
+                state=self.side_state(source)
+                value=versioning.state_value(state,name) if state is not None else None
+                cell.setData(CODE,base.edit_text(value))
+                text=model_rules.shown_value(rules,name,value) if state is not None else '(feição ausente)'
+            cell.setText(text)
+            cell.setFlags((cell.flags()|Qt.ItemFlag.ItemIsEditable) if editable else (cell.flags()&~Qt.ItemFlag.ItemIsEditable))
+            cell.setBackground(QColor(*(TYPED_BACKGROUND if source=='edit' else RESULT_BACKGROUND)))
+            font=QFont(); font.setBold(True); cell.setFont(font)
+            cell.setToolTip(text+'\nVem de: '+SOURCE_TEXTS[source]+'.'+
+                            (' Dois cliques (ou F2) para digitar o valor guardado: o código do domínio, o número ou o texto; '
+                             'vazio é sem valor.' if editable else
+                             ' A geometria se refaz por "Editar no mapa".' if geometry and not self.locked else ''))
+            differs=self.row_differs[row] if row<len(self.row_differs) else False
+            for side,column in SIDE_COLUMNS.items():
+                side_cell=self.fields.item(row,column)
+                if side_cell is None: continue
+                chosen=side==source
+                side_cell.setBackground(QColor(*(SOURCE_BACKGROUND if chosen else base.DIFFERENT if differs else (255,255,255))))
+        finally:
+            self.fields.blockSignals(blocked)
+
+    def render_rows(self):
+        for row in range(len(self.rows)): self.render_row(row)
+
+    def result_changed(self,cell):
+        """O operador digitou no Resultado: o valor que bate com um lado volta a ser dele; o
+        resto fica como valor digitado ('edit')."""
+        if self.filling or cell is None or cell.column()!=RESULT or self.shown is None: return
+        row=cell.row()
+        if not 0<=row<len(self.rows) or self.rows[row]==GEOMETRY: return
+        name=self.rows[row]; code=str(cell.data(CODE) if cell.data(CODE) is not None else '')
+        current=self.sources.get(name); source='edit'
+        for side in ([current] if current in SIDE_COLUMNS else [])+['mine','theirs','base']:
+            if self.side_code(side,name)==code: source=side; break
+        self.sources[name]=source
+        self.render_row(row)
+        self.after_change()
+
+    def after_change(self):
+        self.update_preview(False)
+        self.update_reason_stub()
+        self.fit_heights()
 
     def apply_row_filter(self):
         only=self.onlyConflicting.isChecked()
@@ -591,92 +1053,113 @@ class ConflictDialog(QDialog):
     def focus_first_conflict(self):
         if not self.rows: return
         row=next((r for r,d in enumerate(self.row_differs) if d),0)
-        self.fields.setCurrentCell(row,4)
-
-    def result_cell(self,row,item,item_sides,rules):
-        """A célula "Resultado" do campo: o valor do lado escolhido, a geometria editada, ou a célula editável em "Editar"."""
-        name=self.rows[row]; choice=self.combos[name].currentData(); cell=self.fields.item(row,5)
-        mine,theirs=item_sides
-        if choice=='edit' and name==GEOMETRY:
-            text=base.geometry_text(self.overrides.get(nucleo.item_key(item)))+' (editada)'
-            cell.setText(text); cell.setToolTip(text); cell.setFlags(cell.flags()&~Qt.ItemFlag.ItemIsEditable)
-            cell.setBackground(QColor(226,244,230)); return
-        if choice=='edit':
-            start=item.get('result') if item.get('result') is not None else item.get(mine) or item.get(theirs)
-            cell.setText(base.edit_text(versioning.state_value(start,name)))
-            cell.setFlags(cell.flags()|Qt.ItemFlag.ItemIsEditable)
-            cell.setBackground(QColor(232,244,255))
-            cell.setToolTip('Digite o valor guardado (o código do domínio, o número ou o texto); vazio é sem valor.')
-            return
-        state=item.get({'mine':mine,'theirs':theirs,'base':'base'}.get(choice,mine))
-        if state is None: text='(feição ausente)'
-        else:
-            value=versioning.state_value(state,name)
-            text=base.geometry_text(value) if name==GEOMETRY else model_rules.shown_value(rules,name,value)
-        cell.setText(text); cell.setToolTip(text); cell.setFlags(cell.flags()&~Qt.ItemFlag.ItemIsEditable)
-        cell.setBackground(QColor(255,255,255))
-
-    def choice_changed(self,row):
-        item=self.shown
-        if item is None: return
-        self.fields.blockSignals(True)
-        try: self.result_cell(row,item,self.resolver.sides(),self.resolver.rules(item['dataset']))
-        finally: self.fields.blockSignals(False)
-        self.update_preview(False)
+        self.fields.setCurrentCell(row,RESULT)
 
     def delete_toggled(self,checked):
         self.fields.setEnabled(not checked)
-        self.update_preview(False)
+        self.render_rows()
+        self.after_change()
 
     def choices(self):
-        return {name:combo.currentData() for name,combo in self.combos.items()}
+        """A origem de cada campo do resultado ('mine', 'theirs', 'base' ou 'edit')."""
+        return dict(self.sources)
+
+    def result_editable(self,name):
+        cell=self.fields.item(self.rows.index(name),RESULT)
+        return cell is not None and bool(cell.flags()&Qt.ItemFlag.ItemIsEditable)
+
+    def refuse_locked(self):
+        self.refuse_read_only()
+        if self.shown is not None and self.decided_locked(self.shown): raise ValueError(DECIDED)
+        if self.shown is not None and self.shown.get('only_absent'): raise ValueError(PANEL_ONLY)
+
+    def set_source(self,row,source):
+        """Preenche o Resultado de um campo com `source` ('mine', 'theirs' ou 'base')."""
+        self.refuse_locked()
+        name=self.rows[row]; label=base.field_label(name)
+        if source=='base' and (self.shown or {}).get('base') is None:
+            raise ValueError(label+': não há original, a feição não existia antes das duas edições.')
+        if self.side_state(source) is None:
+            raise ValueError(label+': '+{'mine':'a minha','theirs':'a outra','base':'o original'}[source]+
+                             ' não está disponível neste campo (o lado excluiu a feição).')
+        self.sources[name]=source
+        self.render_row(row)
+        self.after_change()
 
     def set_choice(self,name,choice):
-        """Escolhe `choice` ('mine', 'theirs', 'base' ou 'edit') para o campo `name` ('$geometry' para a geometria)."""
-        combo=self.combos[name]; index=combo.findData(choice)
-        if index<0: raise ValueError(base.field_label(name)+': escolha indisponível.')
-        combo.setCurrentIndex(index)
+        """Põe no resultado do campo `name` ('$geometry' para a geometria) o valor de `choice`
+        ('mine', 'theirs' ou 'base'); 'edit' marca o valor atual como digitado (na geometria,
+        a redesenhada no mapa)."""
+        row=self.rows.index(name)
+        if choice=='edit':
+            self.refuse_locked()
+            if name==GEOMETRY and nucleo.item_key(self.shown) not in self.overrides:
+                raise ValueError('A geometria se refaz por "Editar no mapa" (ou "Inverter o resultado").')
+            self.sources[name]='edit'; self.render_row(row); self.after_change(); return
+        if choice not in SIDE_COLUMNS: raise ValueError(base.field_label(name)+': escolha indisponível.')
+        self.set_source(row,choice)
 
     def set_typed(self,name,text):
-        """Digita `text` no resultado do campo `name` (que precisa estar em "Editar")."""
-        self.fields.item(self.rows.index(name),5).setText(str(text))
+        """Digita `text` no Resultado do campo `name` (como o operador, pela célula)."""
+        cell=self.fields.item(self.rows.index(name),RESULT)
+        if not self.result_editable(name): raise ValueError(base.field_label(name)+': o resultado deste campo não se digita aqui.')
+        cell.setData(CODE,str(text))
+
+    def cell_used(self,row,column):
+        """Dois cliques na célula de um lado: o valor dela vai ao Resultado."""
+        side=next((side for side,c in SIDE_COLUMNS.items() if c==column),None)
+        if side is None or self.shown is None or self.somenteLeitura: return
+        self.set_source(row,side)
 
     def choose_focused(self,choice):
-        """1, 2 e 3: Minha, Outra e Original no campo em foco da grade."""
+        """1, 2 e 3 (e "Neste campo"): a minha, a outra e o original no campo em foco da grade."""
         self.refuse_read_only()
         if self.shown is not None and nucleo.item_kind(self.shown) in nucleo.PANEL_KINDS: raise ValueError(PANEL_ONLY)
         if not self.rows: raise ValueError('Selecione uma feição na lista de conflitos.')
         row=self.fields.currentRow()
         if row<0: row=next((r for r,d in enumerate(self.row_differs) if d),0)
-        name=self.rows[row]; combo=self.combos[name]
-        index=combo.findData(choice)
-        if not combo.isEnabled() or index<0 or not combo.model().item(index).isEnabled():
-            raise ValueError(base.field_label(name)+': '+{'mine':'a minha','theirs':'a outra','base':'o original'}[choice]+
-                             ' não está disponível neste campo.')
-        combo.setCurrentIndex(index)
+        self.set_source(row,choice)
         following=next((r for r in range(row+1,len(self.rows)) if self.row_differs[r] and not self.fields.isRowHidden(r)),row)
-        self.fields.setCurrentCell(following,4)
+        self.fields.setCurrentCell(following,RESULT)
+
+    def use_all(self,source):
+        """"Em todos os campos": o resultado inteiro a partir de um lado (ou do original); ainda
+        não grava, o operador confere e grava."""
+        self.refuse_locked()
+        item=self.current()
+        if nucleo.item_kind(item) in nucleo.PANEL_KINDS: raise ValueError(PANEL_ONLY)
+        if source=='base' and item.get('base') is None:
+            raise ValueError('Não há original: a feição não existia antes das duas edições.')
+        if self.side_state(source,item) is None:
+            raise ValueError({'mine':'A minha edição','theirs':'A outra edição'}.get(source,'O original')+' excluiu a feição: '
+                             'marque "Excluir a feição no resultado" para ficar com a exclusão.')
+        for name in self.rows: self.sources[name]=source
+        self.render_rows()
+        self.after_change()
+        self.message('Resultado preenchido com '+SOURCE_TEXTS[source]+' em todos os campos. Confira e grave (Enter).')
 
     def result_geometry(self,item):
-        """A geometria do resultado pela escolha da grade (None com a exclusão)."""
-        if self.delete.isChecked() or GEOMETRY not in self.combos: return None
-        mine,theirs=self.resolver.sides(); choice=self.combos[GEOMETRY].currentData()
-        if choice=='edit': return self.overrides.get(nucleo.item_key(item))
-        state=item.get({'mine':mine,'theirs':theirs,'base':'base'}.get(choice,mine))
-        return (state or {}).get('geometry')
+        """A geometria do resultado pela origem da linha da geometria (None com a exclusão)."""
+        if self.delete.isChecked() or GEOMETRY not in self.sources: return None
+        source=self.sources[GEOMETRY]
+        if source=='edit': return self.overrides.get(nucleo.item_key(item))
+        return (self.side_state(source,item) or {}).get('geometry')
 
-    def composition(self):
-        """(resultado, exclui, decisão, resumo) do item mostrado, pelas escolhas da tabela."""
-        item=self.current()
-        if self.shown is None or nucleo.item_key(self.shown)!=nucleo.item_key(item): self.show_item(item)
+    def _compose(self,item):
         choices=self.choices(); typed={}
         for row,name in enumerate(self.rows):
+            if choices.get(name)!='edit': continue
             if name==GEOMETRY:
-                if choices.get(name)=='edit': typed[GEOMETRY]=self.overrides.get(nucleo.item_key(item))
-                continue
-            if choices.get(name)=='edit':
-                typed[name]=base.typed_value(self.resolver.field_spec(item['dataset'],name),name,self.fields.item(row,5).text())
+                typed[GEOMETRY]=self.overrides.get(nucleo.item_key(item)); continue
+            code=self.fields.item(row,RESULT).data(CODE)
+            typed[name]=base.typed_value(self.resolver.field_spec(item['dataset'],name),name,'' if code is None else str(code))
         return base.compose(item,self.resolver.sides(),choices,typed,self.delete.isChecked(),[n for n in self.rows if n!=GEOMETRY])
+
+    def composition(self):
+        """(resultado, exclui, decisão, resumo) do item mostrado, pelo Resultado da grade."""
+        item=self.current()
+        if self.shown is None or nucleo.item_key(self.shown)!=nucleo.item_key(item): self.show_item(item)
+        return self._compose(item)
 
     def update_preview(self,zoom=True):
         item=self.shown
@@ -685,14 +1168,16 @@ class ConflictDialog(QDialog):
         states={'mine':(item.get(mine) or {}).get('geometry'),'theirs':(item.get(theirs) or {}).get('geometry'),
                 'base':(item.get('base') or {}).get('geometry'),'result':self.result_geometry(item)}
         spec=self.resolver.spec(item['dataset']) or {}
-        return self.preview.show(states,spec.get('srid'),spec.get('z'),zoom,self.extra)
+        drawn=self.preview.show(states,spec.get('srid'),spec.get('z'),zoom,self.extra)
+        if zoom and self.mirror.isChecked(): self.preview.zoom_main()
+        return drawn
 
     def mode_changed(self):
         mode=self.mode.currentData() or 'overlay'
         self.preview.set_mode(mode)
         self.opacity.setVisible(mode=='overlay'); self.swipe.setVisible(mode=='swipe'); self.vertexPair.setVisible(mode=='vertices')
         if mode=='swipe' and self.preview.view.tool is not None:
-            # A linha arrastada no mapa da tela acompanha o controle (e o espelho).
+            # A linha arrastada na lupa acompanha o controle (e o mapa principal).
             self.preview.view.tool.moved=lambda fraction:self.swipe.setValue(int(round(fraction*100)))
         if self.shown is not None: self.update_legend()
 
@@ -709,6 +1194,41 @@ class ConflictDialog(QDialog):
         from .. import values
         found=rules.check(item['feature_id'],{name:values.plain(value) for name,value in (result.get('properties') or {}).items()})
         if found: raise ValueError(model_rules.refusal_text(found,'\n'))
+
+    # Justificativa pré-preenchida ---------------------------------------------------------
+
+    def stub_parts(self):
+        parts=[]
+        for row,name in enumerate(self.rows):
+            if row>=len(self.row_differs) or not self.row_differs[row]: continue
+            source=self.sources.get(name); label=base.field_label(name)
+            if source=='edit':
+                parts.append('geometria redesenhada no mapa' if name==GEOMETRY else label+' = '+self.fields.item(row,RESULT).text()[:60])
+            elif source in SIDE_COLUMNS:
+                parts.append(label+' '+{'mine':'da minha','theirs':'da outra','base':'do original'}[source])
+        return parts
+
+    def update_reason_stub(self):
+        """Pré-preenche a justificativa pela escolha do resultado; o que o operador escreveu
+        depois do começo sugerido fica, e o texto que ele trocou não é tocado."""
+        item=self.shown
+        if item is None or self.somenteLeitura or self.locked or nucleo.item_kind(item) in nucleo.PANEL_KINDS: return
+        try: _,delete,kind,_=self._compose(item)
+        except Exception: return
+        differing=[self.sources.get(name) for row,name in enumerate(self.rows) if row<len(self.row_differs) and self.row_differs[row]]
+        stub=nucleo.reason_stub(kind,delete,self.stub_parts(),self.parent_name,bool(differing) and all(s=='base' for s in differing))
+        old=self.reason_stub; text=self.reason.text()
+        if not text.strip() or (old and text.strip()==old.strip()): self.reason.setText(stub)
+        elif old and text.startswith(old): self.reason.setText(stub+text[len(old):])
+        elif old and text.startswith(old.rstrip()): self.reason.setText(stub.rstrip()+text[len(old.rstrip()):])
+        self.reason_stub=stub
+
+    def reason_to_send(self,required):
+        """A justificativa como vai ao serviço: o começo sugerido sem complemento conta como
+        em branco quando ela é obrigatória (descarta a edição do outro, ou valor digitado)."""
+        text=self.reason.text().strip()
+        if required and self.reason_stub and not nucleo.reason_completion(text,self.reason_stub): return ''
+        return text
 
     # Painéis próprios -------------------------------------------------------------------
 
@@ -803,12 +1323,10 @@ class ConflictDialog(QDialog):
 
     def set_override(self,item,geojson):
         key=nucleo.item_key(item); self.overrides[key]=geojson
-        combo=self.combos.get(GEOMETRY)
-        if combo is None: return
-        if combo.findData('edit')<0: combo.addItem(base.GEOMETRY_EDITED[1],base.GEOMETRY_EDITED[0])
-        combo.setEnabled(True)
-        if combo.currentData()=='edit': self.choice_changed(self.rows.index(GEOMETRY))
-        else: combo.setCurrentIndex(combo.findData('edit'))
+        if GEOMETRY in self.sources and self.shown is not None and nucleo.item_key(self.shown)==key:
+            self.sources[GEOMETRY]='edit'
+            self.render_row(self.rows.index(GEOMETRY))
+            self.after_change()
         spec=self.resolver.spec(item['dataset']) or {}
         self.show_problems(nucleo.validate_result(item['dataset'],spec,{'geometry':geojson},item.get('base')))
 
@@ -830,8 +1348,8 @@ class ConflictDialog(QDialog):
         iface=self.iface or self._iface()
         try: iface.setActiveLayer(found)
         except Exception: pass
-        self.message('Sucessora '+str(identity)+' selecionada no mapa principal. Feche esta tela (a sessão continua pendente) '
-                     'para refazer a edição nela.')
+        self.message('Sucessora '+str(identity)+' selecionada no mapa principal: refaça a edição nela com o painel aberto '
+                     '(a sessão continua pendente).')
         return found
 
     def _iface(self):
@@ -881,6 +1399,9 @@ class ConflictDialog(QDialog):
     # Editar no mapa -----------------------------------------------------------------------
 
     def edit_on_map(self):
+        """A geometria do resultado numa camada temporária do mapa principal, em edição e com
+        snapping; o painel fica aberto, e "Usar esta geometria" (no painel ou na barra de
+        mensagens) traz o desenho ao resultado."""
         self.refuse_read_only()
         item=self.current()
         if self.decided_locked(item): raise ValueError(DECIDED)
@@ -889,11 +1410,11 @@ class ConflictDialog(QDialog):
         if not spec.get('geometry_type'): raise ValueError('A classe não tem geometria.')
         geometry=self.result_geometry(item) or (item.get(self.resolver.sides()[0]) or item.get(self.resolver.sides()[1]) or {}).get('geometry')
         layers=base.repo_layers(self.resolver.client.url,self.resolver.home)
-        self.map_edit=mapa.MapEdit(self.iface or self._iface(),spec,geometry,item['feature_id'],layers)
+        self.map_edit=mapa.MapEdit(self.iface or self._iface(),spec,geometry,self.item_label(item),layers)
         self.map_edit.finished.connect(self.finish_map_edit)
-        self.message('Edite a geometria na camada "'+self.map_edit.layer.name()+'" e clique em "Usar esta geometria" na barra '
-                     'de mensagens do QGIS.')
-        if self.isVisible() and self.isModal(): self.done(EDIT_ON_MAP)
+        self.editMap.setEnabled(False); self.mapUse.setVisible(True); self.mapCancel.setVisible(True)
+        self.message('Edite a geometria na camada "'+self.map_edit.layer.name()+'" no mapa principal e clique em "Usar esta '
+                     'geometria" (aqui ou na barra de mensagens do QGIS).')
         return self.map_edit
 
     def finish_map_edit(self,use=True):
@@ -901,12 +1422,14 @@ class ConflictDialog(QDialog):
         edit=self.map_edit
         if edit is None: return None
         self.map_edit=None
+        self.mapUse.setVisible(False); self.mapCancel.setVisible(False)
+        self.editMap.setEnabled(self.shown is not None and not self.locked)
         try:
             if use:
                 item=self.shown
                 geojson=edit.result()
                 self.set_override(item,geojson)
-                self.message('Geometria editada no resultado (verde). Grave com a justificativa.')
+                self.message('Geometria redesenhada no resultado (verde). Grave com a justificativa.')
                 return geojson
             self.message('Edição no mapa cancelada; o resultado ficou como estava.')
             return None
@@ -933,11 +1456,12 @@ class ConflictDialog(QDialog):
     def decide(self,choice,reason=None,edited=None,ask=True):
         """Grava a decisão do item selecionado. 'mine' e 'theirs' mandam um lado inteiro;
         'edit' com `edited` manda esse estado (None exclui); 'edit' sem ele, pela tela,
-        é a composição da tabela (`decide_composed`). A justificativa vem do campo da tela
-        (ou do formulário da depreciação); em branco, `resolution_reason` decide."""
+        é o Resultado da grade (`decide_composed`). A justificativa vem do campo da tela
+        (ou do formulário da depreciação); o começo sugerido sem complemento conta como em
+        branco, e em branco `resolution_reason` decide."""
         self.refuse_read_only()
         item=self.current()
-        if reason is None and ask: reason=self.reason.text()
+        if reason is None and ask: reason=self.reason_to_send(True)
         if item.get('only_absent'):
             why=' '.join(c.get('message') or base.conflict_text(c) for c in item.get('conflicts') or [])
             if self.decided_locked(item): raise ValueError(DECIDED)
@@ -959,12 +1483,14 @@ class ConflictDialog(QDialog):
         return self.submit(item,choice,reason,edited,edited is None)
 
     def decide_composed(self,reason=None):
-        """Grava o resultado composto campo a campo na tabela do item selecionado."""
+        """Grava o Resultado da grade do item selecionado."""
         self.refuse_read_only()
         item=self.current()
         if item.get('only_absent'): return self.decide('absent',reason)
-        if reason is None: reason=self.reason.text()
         result,delete,kind,summary=self.composition()
+        if reason is None:
+            discards=nucleo.discarded_fields(item,self.resolver.sides(),result,delete)
+            reason=self.reason_to_send(kind=='edit' or bool(discards))
         if kind=='edit' and not str(reason or '').strip(): raise ValueError(base.EDIT_REASON_REQUIRED)
         if kind=='edit': self.check_model(item,result)
         return self.submit(item,kind,reason,result,delete,summary)
@@ -983,11 +1509,11 @@ class ConflictDialog(QDialog):
         item=self.current()
         if item.get('status')!='resolved': raise ValueError('Só um item já decidido muda de decisão.')
         self.unlocked.add(nucleo.item_key(item))
-        self.show_item(item)
+        self.show_item(item,False)
         self.message('Refaça a escolha e grave: a decisão nova fica no histórico junto da anterior.')
 
     def decided(self,item,answer=None):
-        self.reason.clear()
+        self.reason.clear(); self.reason_stub=''
         key=nucleo.item_key(item); self.unlocked.discard(key); self.overrides.pop(key,None)
         self.load(keep=key)
         advanced=False
@@ -995,10 +1521,10 @@ class ConflictDialog(QDialog):
             leaves=self.table.leaves()
             if any(nucleo.is_pending(self.items[leaf.data(0,ROLE)]) for leaf in leaves):
                 advanced=self.next_pending(from_key=key)
-        text='Decisão gravada para '+str(item['feature_id'])+'.'
+        text='Decisão gravada para '+self.item_label(item)+'.'
         renumbered=(answer or {}).get('renumbered') if isinstance(answer,dict) else None
         text+=nucleo.renumbered_text(renumbered,self.resolver.sides(),item['feature_id'])
-        if not self.pending: text+=' Nenhum conflito pendente: repita a finalização (ou a atualização).'
+        if not self.pending: text+=' Nenhum conflito pendente: '+final_hint(self.action)
         else: text+=' Faltam '+plural(self.pending,'pendente','pendentes')+('; aberto o próximo.' if advanced else '.')
         self.message(text)
 

@@ -16,7 +16,7 @@ import gzip
 import io
 import zlib
 from urllib.error import HTTPError
-from urllib.parse import urlencode,urlsplit
+from urllib.parse import quote,urlencode,urlsplit
 from urllib.request import Request,urlopen
 
 # Rota do repasse no SAP (contrato-sap.md, seção 5).
@@ -129,14 +129,47 @@ class Client:
         try: return bool(self._reauth())
         except Exception: return False
 
-    def request_text(self,path,body_text=None,method=None,timeout=None):
+    def sap_base(self):
+        """Base das rotas do SAP (`<servidor SAP>/api`), tirada do endereço do repasse: as
+        rotas da atividade e do lote no SAP aceitam o mesmo token."""
+        if not self.url.endswith(SERVICE_ROUTE):
+            raise ServiceError('O endereço do repasse não termina em '+SERVICE_ROUTE+': as rotas do SAP ficam fora do alcance.',404)
+        return self.url[:-len(SERVICE_ROUTE)]+'/api'
+
+    def sap_get(self,path):
+        """GET numa rota do SAP (`path` depois de `/api`), com o `dados` do envelope."""
+        answer=json.loads(self.request_text(path,base=self.sap_base()))
+        if isinstance(answer,dict) and 'dados' in answer: return answer['dados']
+        return answer
+
+    def divergence_features(self,activity_id,bbox=None,srid=4326,limit=None):
+        """O que o lote mudou ao redor da atividade desde a última atualização do clone
+        (`GET /api/versionamento/atividade/:id/divergencia/feicoes`, contrato da obra da
+        tela de conflito de 2026-12-11): `{since_seq, parent_seq, mudancas: [{dataset,
+        feature_id, operacao, antes, depois, autor, quando}], truncado}`, geometria em
+        GeoJSON 4326. Sem `bbox`, o SAP usa a caixa da UT da atividade. Os erros do
+        contrato (404 sem clone vivo ou rota ausente, 409 clone sem pai, 503 serviço
+        fora) saem como ServiceError com o status."""
+        params={}
+        if bbox is not None:
+            params['bbox']=','.join(repr(float(value)) for value in bbox); params['srid']=int(srid or 4326)
+        if limit: params['limite']=int(limit)
+        path='/versionamento/atividade/'+quote(str(activity_id),safe='')+'/divergencia/feicoes'
+        return self.sap_get(path+(query(**params) if params else ''))
+
+    def lot_presence(self,lot_id):
+        """As UTs do lote com edição não integrada (`GET /api/versionamento/lote/:id/presenca`, GeoJSON 4326)."""
+        return self.sap_get('/versionamento/lote/'+quote(str(lot_id),safe='')+'/presenca')
+
+    def request_text(self,path,body_text=None,method=None,timeout=None,base=None):
         """Manda `body_text` (JSON já serializado) e devolve o texto da resposta.
-        Sem `timeout`, o POST espera WRITE_TIMEOUT e o resto, READ_TIMEOUT (D7)."""
+        Sem `timeout`, o POST espera WRITE_TIMEOUT e o resto, READ_TIMEOUT (D7).
+        `base` troca o endereço do repasse por outro do mesmo servidor (o das rotas do SAP)."""
         data=None if body_text is None else body_text.encode('utf-8')
         verb=method or ('GET' if data is None else 'POST')
         if timeout is None: timeout=WRITE_TIMEOUT if verb.upper()=='POST' else READ_TIMEOUT
         for attempt in (0,1):
-            request=Request(self.url+path,data=data,method=verb,
+            request=Request((base or self.url)+path,data=data,method=verb,
                             headers=self._headers({'Content-Type':'application/json'}))
             try:
                 with urlopen(request,timeout=timeout) as response:
