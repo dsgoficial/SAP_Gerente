@@ -57,6 +57,19 @@ KIND_OF={
     'concurrent_hole_insert':'furo','hole_delete_update':'furo',
     'concurrent_geometry_update':'geometria','point_position_conflict':'geometria','overlapping_segment_edits':'geometria',
     'geometry_type_conflict':'geometria','no_common_anchor':'geometria','ambiguous_orientation':'geometria',
+    # O merge complementar (trechos dos dois lados, sempre ligado no SAP desde 2026-12-11): cada
+    # recusa dele vira o motivo do conflito da geometria (nucleo/src/lib.rs, `merge_geometry`;
+    # geometry.rs e polygon.rs). A composição que repetiria um vértice ou cruzaria a linha chega
+    # como `invalid_result_geometry:<código>`, pelo prefixo acima.
+    'unsupported_complementary_geometry':'geometria','simplicity_budget_exceeded':'geometria',
+    'vertex_budget_exceeded':'geometria','request_budget_exceeded':'geometria',
+    'no_common_ring_anchor':'geometria','insufficient_orientation_anchors':'geometria',
+    'non_monotone_alignment':'geometria','repeated_coordinate_ambiguity':'geometria',
+    'ambiguous_hole_pairing':'furo','hole_overlap_budget_exceeded':'furo','hole_pair_budget_exceeded':'furo',
+    'invalid_coordinates':'invalida','invalid_polygon_coordinates':'invalida','invalid_ring_coordinates':'invalida',
+    'invalid_ring_closure':'invalida','invalid_ring_area':'invalida','too_few_vertices':'invalida',
+    'too_few_ring_vertices':'invalida','empty_ring':'invalida','empty_polygon':'invalida','invalid_position':'invalida',
+    'invalid_ordinate':'invalida','invalid_dimension':'invalida','mixed_dimension':'invalida',
     'parent_left_selection':'selecao','merge_left_selection':'selecao',
     'core_error':'nucleo',
 }

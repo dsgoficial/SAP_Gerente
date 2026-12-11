@@ -2601,6 +2601,13 @@ NAO = QtWidgets.QMessageBox.StandardButton.No
 TELA_WEB = '#/producao/versoes_minimas'
 
 
+def _versaoAberta():
+    # A versão deste Gerente, lida do `config.py` do plugin testado: o texto da pergunta
+    # cita a versão aberta, e a fumaça fixava a 2.6.0, que reprovava a partir da 2.7.0.
+    with open(os.path.join(PLUGIN, 'config.py'), encoding='utf-8') as f:
+        return re.search(r"VERSION = '([^']+)'", f.read()).group(1)
+
+
 @cenario
 def piso_do_sap_fg_no_gerenciador_com_confirmacao():
     """"Gerenciador Plugins" mostra e edita a lista do SAP Gerente (`sap_fg`) e pede confirmação explícita antes de gravar um piso acima da versão deste Gerente (decisão do chefe, 2026-12-05): o SAP 3.0 cobra do Gerente a lista dele, e o piso alto demais o tranca fora do QGIS. A pergunta diz que o gerente pode se trancar fora e que a correção é pela tela web (`#/producao/versoes_minimas`); negada, nada vai ao servidor; o piso na versão aberta grava sem pergunta. Reprova a 2.5.0 sem esta mudança: o combo não tem o `sap_fg`."""
@@ -2635,7 +2642,7 @@ def piso_do_sap_fg_no_gerenciador_com_confirmacao():
     assert not chamadas('PUT', rota, desde), 'gravou com a confirmação negada'
     perguntas = textos('question', inicio)
     assert perguntas, 'gravou o piso acima da versão aberta sem perguntar'
-    for trecho in ('SAP_Gerente 9.0.0', 'versão aberta nesta máquina é a 2.6.0', 'se trancar fora do QGIS', TELA_WEB):
+    for trecho in ('SAP_Gerente 9.0.0', 'versão aberta nesta máquina é a ' + _versaoAberta(), 'se trancar fora do QGIS', TELA_WEB):
         assert trecho in perguntas[-1], (trecho, perguntas[-1])
     vistos.append('9.0.0 negado')
 

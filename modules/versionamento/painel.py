@@ -209,9 +209,24 @@ def conflict_text(conflict):
         return str(field)+': validade da geometria não verificada, acima do limite de vértices. Decida pela resolução.'
     if reason.startswith('core_error:'):
         return str(field)+': o núcleo de merge não compôs esta feição ('+reason[11:]+'). Decida pela resolução.'
-    text=KIND_TEXTS.get(str(conflict.get('kind') or reason.split(':',1)[0]))
+    # A composição por trechos recusada pela conferência dela (nucleo/src/geometry.rs,
+    # `check_composition`): `invalid_result_geometry:<código>`, sem o lado e sem o texto da GEOS.
+    if len(parts)==2 and parts[0]=='invalid_result_geometry':
+        return str(field)+': '+COMPOSITION_REASONS.get(parts[1],'a composição dos trechos deixaria a geometria inválida ('+
+                                                       parts[1]+')')+'. Decida pela resolução.'
+    text=KIND_TEXTS.get(str(reason.split(':',1)[0])) or KIND_TEXTS.get(str(conflict.get('kind') or ''))
     if text: return str(field)+': '+text+'.'
+    if conflict.get('field')==GEOMETRY:
+        # Motivo da geometria que esta versão não conhece: em português, com o código do serviço.
+        return (str(field)+': as duas edições mudaram a geometria, e o serviço não a compôs sozinho (motivo '+reason+
+                '). Decida pela resolução.')
     return str(field)+': '+reason
+
+
+COMPOSITION_REASONS={
+    'repeated_vertex':'a composição dos trechos repetiria um vértice',
+    'not_simple':'a composição dos trechos faria a linha se cruzar',
+}
 
 
 # O `kind` dos conflitos do serviço (o `reason` até o primeiro ':') em português.
@@ -226,7 +241,33 @@ KIND_TEXTS={
     'concurrent_hole_insert':'as duas edições incluíram furos no mesmo polígono',
     'hole_delete_update':'uma edição removeu um furo que a outra alterou',
     'no_common_anchor':'as edições da geometria não têm vértice comum para compor',
+    'unsupported_complementary_geometry':('as duas edições mudaram a geometria, e a composição por trechos não se aplica a '
+                                          'este tipo (multiparte)'),
     'ambiguous_orientation':'não foi possível decidir a orientação para compor a geometria',
+    # As demais recusas do merge complementar (2026-12-11).
+    'simplicity_budget_exceeded':'as duas edições mudaram a geometria, e a edição é grande demais para compor sozinho',
+    'vertex_budget_exceeded':'as duas edições mudaram a geometria, e ela passa do limite de vértices para compor sozinho',
+    'request_budget_exceeded':'as duas edições mudaram a geometria, e ela é grande demais para compor sozinho',
+    'no_common_ring_anchor':'as edições do anel não têm vértice comum para compor',
+    'insufficient_orientation_anchors':'as edições não deixam vértices comuns suficientes para decidir a orientação',
+    'non_monotone_alignment':'os trechos das duas edições não se alinham na mesma ordem para compor',
+    'repeated_coordinate_ambiguity':'a geometria repete uma coordenada, e a composição por trechos ficaria ambígua',
+    'ambiguous_hole_pairing':'não foi possível casar os furos das duas edições',
+    'hole_overlap_budget_exceeded':'os furos das duas edições são numerosos demais para compor sozinho',
+    'hole_pair_budget_exceeded':'os furos das duas edições são numerosos demais para compor sozinho',
+    'invalid_coordinates':'a geometria tem coordenadas inválidas e não foi composta',
+    'invalid_polygon_coordinates':'o polígono tem coordenadas inválidas e não foi composto',
+    'invalid_ring_coordinates':'um anel tem coordenadas inválidas e não foi composto',
+    'invalid_ring_closure':'um anel não fecha e não foi composto',
+    'invalid_ring_area':'um anel tem área nula e não foi composto',
+    'too_few_vertices':'a linha tem vértices de menos e não foi composta',
+    'too_few_ring_vertices':'um anel tem vértices de menos e não foi composto',
+    'empty_ring':'um anel está vazio e não foi composto',
+    'empty_polygon':'o polígono está vazio e não foi composto',
+    'invalid_position':'um vértice tem posição inválida e não foi composto',
+    'invalid_ordinate':'um vértice tem coordenada inválida e não foi composto',
+    'invalid_dimension':'os vértices têm dimensão inválida e não foram compostos',
+    'mixed_dimension':'os vértices misturam 2D e 3D e não foram compostos',
     'deprecate_update':'a feição foi depreciada (dividida ou fundida) numa edição e alterada na outra',
     'deprecate_delete':'a feição foi depreciada numa edição e excluída na outra',
     'concurrent_deprecation':'as duas edições depreciaram a feição de formas diferentes',
@@ -391,6 +432,8 @@ class SessionResolver:
         self.client=client; self.repo=repo; self.session=session; self.home=home or repo; self.sap=sap
         self.attempts={}; self.rules_cache={}; self.model=None; self._sides=None; self._described=None; self._specs=None
         self.unsupported=set()
+        # As composições automáticas da última leitura (`all_items`).
+        self.merged=[]
 
     def mode(self):
         """`mode` da sessão ('pull' ou 'push'), lido uma vez."""
@@ -465,14 +508,19 @@ class SessionResolver:
 
     def all_items(self,limit=500):
         """(itens com conflito, pendentes ou já decididos, contadores da sessão, truncado):
-        todas as páginas, sem as composições automáticas. A sessão é a de uma unidade
-        de trabalho (ou de um lote); acima de `MAX_ITEMS` a leitura para e avisa."""
-        items=[]; cursor=None; counts={}; truncated=False; read=0
+        todas as páginas. As composições automáticas (status `merged`) não entram na lista
+        de decisão: ficam em `self.merged`, para a janela "Composto automaticamente" depois
+        do Atualizar e do Finalizar (obra de acompanhamento de 2026-12-11; antes eram
+        descartadas). A sessão é a de uma unidade de trabalho (ou de um lote); acima de
+        `MAX_ITEMS` a leitura para e avisa."""
+        items=[]; merged=[]; cursor=None; counts={}; truncated=False; read=0
         while True:
             page=self.items(False,cursor,limit)
             counts=page.get('counts') or counts
             rows=page.get('items') or []; read+=len(rows)
             items.extend(item for item in rows if item.get('status') in ('conflict','resolved'))
+            merged.extend(item for item in rows if item.get('status')=='merged')
+            self.merged=merged
             cursor=page.get('next')
             if not cursor or not rows: break
             if read>=self.MAX_ITEMS: truncated=True; break
@@ -1327,15 +1375,18 @@ class VersioningPanel(QDialog):
 
     `divergence()` (opcional) lê do SAP quantas feições o lote mudou na área da
     atividade desde a última atualização do clone: o aviso aparece ao abrir o
-    painel, com "Atualizar" ao lado. `presence()` (opcional) lê as UTs do lote
-    com edição não integrada (GeoJSON 4326), mostradas na camada "Presença no
-    lote", só leitura, com o nome do operador."""
+    painel, com a contagem por classe e "Atualizar" ao lado. `changed()`
+    (opcional) desenha "Mudou no lote ao redor" no mapa principal, sem conflito
+    nenhum, e devolve a frase do resumo: o botão "Ver no mapa" do aviso.
+    `presence()` (opcional) lê as UTs do lote com edição não integrada (GeoJSON
+    4326), mostradas na camada "Presença no lote", só leitura, com o nome do
+    operador."""
     def __init__(self,parent,iface,serviceBase,versionamento,conflicts=None,somenteLeitura=False,pull=None,
-                 divergence=None,presence=None):
+                 divergence=None,presence=None,changed=None):
         super().__init__(parent)
         self.iface=iface; self.serviceBase=serviceBase; self.versionamento=dict(versionamento or {})
         self.repo=self.versionamento.get('repo_id'); self.conflicts=conflicts; self.pullAction=pull; self.attempts={}
-        self.divergenceAction=divergence; self.presenceAction=presence; self.presenceLayer=None
+        self.divergenceAction=divergence; self.presenceAction=presence; self.presenceLayer=None; self.changedAction=changed
         # De onde vem o pull: 'a base' na integração do lote, 'o lote' nas demais.
         self.pullParent=andamento.pull_parent(self.versionamento)
         # Só para ver ("Abrir Atividade do Operador"): fica só o histórico, que lê.
@@ -1368,8 +1419,10 @@ class VersioningPanel(QDialog):
         row=QHBoxLayout(); layout.addLayout(row)
         self.divergenceNotice=QLabel(); self.divergenceNotice.setWordWrap(True); self.divergenceNotice.setObjectName('versioningDivergence')
         self.divergenceNotice.setStyleSheet('color: #8a5a00;'); row.addWidget(self.divergenceNotice,1)
+        self.divergenceMap=self.button(row,'versioningDivergenceMap','Ver no mapa',self.show_changed)
+        self.divergenceMap.setToolTip('Desenha "Mudou no lote ao redor" no mapa principal, sem abrir conflito.')
         self.divergenceUpdate=self.button(row,'versioningDivergenceUpdate','Atualizar',self.update_from_parent)
-        self.divergenceNotice.setVisible(False); self.divergenceUpdate.setVisible(False)
+        self.divergenceNotice.setVisible(False); self.divergenceUpdate.setVisible(False); self.divergenceMap.setVisible(False)
         self.notice=QLabel(); self.notice.setWordWrap(True); self.notice.setObjectName('versioningNotice'); layout.addWidget(self.notice)
         if callable(divergence) and not self.somenteLeitura: self.guard(self.refresh_divergence)
 
@@ -1388,11 +1441,20 @@ class VersioningPanel(QDialog):
         return answer
 
     def show_divergence(self,answer):
-        """Mostra (ou esconde, sem mudança) "o lote mudou N feições na sua área..."."""
+        """Mostra (ou esconde, sem mudança) "o lote mudou N feições na sua área...", com a
+        contagem por classe (`by_class`) e "Ver no mapa"."""
         from .conflitos.atividade import divergence_text
         text=divergence_text(answer)
         self.divergenceNotice.setText(text); self.divergenceNotice.setVisible(bool(text))
         self.divergenceUpdate.setVisible(bool(text) and callable(self.pullAction) and not self.somenteLeitura)
+        self.divergenceMap.setVisible(bool(text) and callable(self.changedAction))
+
+    def show_changed(self):
+        """"Ver no mapa": "Mudou no lote ao redor" no mapa principal, pela função do controlador."""
+        if not callable(self.changedAction): return None
+        text=self.changedAction()
+        if text: self.message(text)
+        return text
 
     def show_presence(self):
         """"Presença no lote": cria ou atualiza a camada (só leitura) das UTs com edição não integrada."""

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2.8.0
+
+Mudanças de comportamento:
+- Cópia do módulo de versionamento do SAP Operador 4.8.0: o painel de conflito "só para ver" rotula em português os motivos do merge complementar (`invalid_result_geometry:repeated_vertex` e `:not_simple`, `simplicity_budget_exceeded`, `unsupported_complementary_geometry` e as demais recusas do núcleo), nenhum em "Outro conflito", e a leitura da sessão guarda à parte os itens que o serviço compôs sozinho (`merged`), sem mudar a lista de decisão. A janela "Composto automaticamente", a contagem por classe no aviso de divergência e a presença ao iniciar a atividade são do SAP Operador.
+
 ## 2.7.0
 
 Mudanças de comportamento:
