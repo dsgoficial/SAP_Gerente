@@ -21,7 +21,7 @@ from qgis.core import QgsApplication, QgsTask
 
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
-    JOB_TERMINAIS, MODELOS_BANCO_EDICAO, NOME_BANCO_EDICAO, ORIGEM_COM_PERDA, ORIGEM_IMPORTAVEL,
+    JOB_TERMINAIS, NOME_BANCO_EDICAO, TEXTO_TIPO_BANCO_EDICAO, ORIGEM_COM_PERDA, ORIGEM_IMPORTAVEL,
     ORIGEM_REMOVIDA, SIRGAS_UTM_EDICAO, contagensBancoEdicao, ehBaseVersionada, estadoOrigemDoJob,
     fusoDoInom, integracaoDoLote, jobBancoEdicao, jobIdDaResposta, origemComPerdaPendente,
     repositorioComPendencia, resumoIntegracao, resumoJob, resumoPerda, rotuloDadoProducao, rotuloFuso,
@@ -531,10 +531,11 @@ class AcompanharVersionamento(DialogoVersionamento):
 
 class CriarBancoEdicao(DialogoVersionamento):
     # Preparo da base de edição, passo 1 (decisão do chefe, 2026-12-03):
-    # `POST /api/versionamento/banco_edicao {lote_id, mi, srid, modelo, nome?}`.
-    # Os dois modelos são a EDGV Topo 2.0: `edgv_topo_20` (Carta Topográfica) e
-    # `edgv_topo_20_orto` (Carta Ortoimagem, com o mapa de corte); o servidor
-    # recusa o modelo que não é o da linha de produção do lote.
+    # `POST /api/versionamento/banco_edicao {lote_id, mi, srid, nome?}`.
+    # O modelo é sempre a EDGV Topo 2.0, e o tipo do banco sai do LOTE (decisão
+    # do chefe, 2026-12-12, SAP 3.61.0): lote de Carta Ortoimagem leva o corte
+    # do produto, lote de Carta Topográfica não. O plugin não manda `modelo`,
+    # e o servidor recusa a chave.
     # O SERVIDOR cria o banco PostGIS UTM, converte a extração nos MI escolhidos
     # (dsgoficial/modelagens, segment_clip e reproject_to) e o registra como
     # origem de importação; a credencial fica no servidor. A tarefa é do SAP:
@@ -554,9 +555,9 @@ class CriarBancoEdicao(DialogoVersionamento):
         self.todosCkb.setChecked(True)
         self.layoutPrincipal.addWidget(self.todosCkb)
         self.misLw = self.linha('MI:', QtWidgets.QListWidget(self))
-        self.modeloCb = self.linha('Modelo:', QtWidgets.QComboBox(self))
-        for rotulo, valor in MODELOS_BANCO_EDICAO:
-            self.modeloCb.addItem(rotulo, valor)
+        self.tipoLb = QtWidgets.QLabel(TEXTO_TIPO_BANCO_EDICAO, self)
+        self.tipoLb.setWordWrap(True)
+        self.layoutPrincipal.addWidget(self.tipoLb)
         self.sridCb = self.linha('SRID (SIRGAS 2000 UTM):', QtWidgets.QComboBox(self))
         self.sugestaoLb = QtWidgets.QLabel('', self)
         self.sugestaoLb.setWordWrap(True)
@@ -672,7 +673,6 @@ class CriarBancoEdicao(DialogoVersionamento):
     def criar(self):
         loteId = self.lotesCb.itemData(self.lotesCb.currentIndex())
         srid = self.sridCb.itemData(self.sridCb.currentIndex())
-        modelo = self.modeloCb.itemData(self.modeloCb.currentIndex())
         mis = self.misEscolhidos()
         if not loteId:
             self.showError('Aviso', 'Escolha o lote!')
@@ -694,13 +694,14 @@ class CriarBancoEdicao(DialogoVersionamento):
         extracao = self.extracaoCb.itemData(self.extracaoCb.currentIndex())
         if not self.showQuestion(
                 'Atenção',
-                'Criar o banco de edição {0} (EPSG:{1}) do lote "{2}" com {3}? A conversão pode levar minutos.'.format(
-                    self.modeloCb.currentText(), srid, self.lotesCb.currentText(),
+                'Criar o banco de edição (EDGV Topo 2.0, EPSG:{0}) do lote "{1}" com {2}? O tipo de carta sai do lote, '
+                'e a conversão pode levar minutos.'.format(
+                    srid, self.lotesCb.currentText(),
                     'todos os MI do lote' if mis is None else '{0} MI'.format(len(mis))
                 )
             ):
             return
-        resposta = self.sap.criarBancoEdicao(loteId, mis, srid, modelo, nome, extracao)
+        resposta = self.sap.criarBancoEdicao(loteId, mis, srid, nome, extracao)
         if not resposta:
             return
         dados = resposta.get('dados') if isinstance(resposta.get('dados'), dict) else {}

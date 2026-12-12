@@ -562,14 +562,14 @@ def pluginsDoCliente(plugins, cliente):
 # por lote. O fuso sai do INOM da folha (`SF-22-...`: hemisfério S, fuso 22).
 # Os códigos EPSG foram lidos do `proj.db` do QGIS 4.2.1 (03 DEZ 2026): não há
 # fórmula única, porque 23N e 24N (6210, 6211) e 26S (5396) fogem da série.
-# Os dois modelos são a EDGV Topo 2.0 desde 2026-12-07, quando a EDGV Orto 3.0
-# deixou de existir: `edgv_topo_20` é a Carta Topográfica, e `edgv_topo_20_orto`
-# é a Carta Ortoimagem, que nasce pelo mesmo criador e passa pelo mapa de corte
-# da carta ortoimagem. O servidor (MODELOS_EDICAO no schema Joi) recusa outro
-# valor e responde 400 ao modelo que não é o da linha de produção do lote.
-MODELOS_BANCO_EDICAO = (
-    ('EDGV Topo 2.0 (Carta Topográfica)', 'edgv_topo_20'),
-    ('EDGV Topo 2.0, corte da Carta Ortoimagem', 'edgv_topo_20_orto'),
+# O modelo é sempre a EDGV Topo 2.0 (a EDGV Orto 3.0 deixou de existir em
+# 2026-12-07), e desde o SAP 3.61.0 (decisão do chefe, 2026-12-12) o tipo do
+# banco sai do LOTE: o servidor aplica o mapa de corte da carta ortoimagem ao
+# lote de Carta Ortoimagem. O corpo do POST não leva `modelo`, que o servidor
+# recusa, e `modelo` nas respostas é sempre `edgv_topo_20`.
+TEXTO_TIPO_BANCO_EDICAO = (
+    'Modelo: EDGV Topo 2.0. O tipo de carta sai do lote: o lote de Carta Ortoimagem '
+    'recebe o corte do produto, e o de Carta Topográfica, a extração inteira.'
 )
 SIRGAS_UTM = {
     ('N', 11): 31965, ('N', 12): 31966, ('N', 13): 31967, ('N', 14): 31968,

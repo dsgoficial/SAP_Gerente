@@ -76,20 +76,22 @@ PERDA = {
                  'mensagem': 'classe sem par no mapa do corte'}],
 }
 
-# Os modelos que o `POST /versionamento/banco_edicao` aceita (MODELOS_EDICAO do
-# `versionamento_schema.js`, servidor 40594a1): a Carta Topográfica e a Carta
-# Ortoimagem, as duas na EDGV Topo 2.0.
-MODELOS_EDICAO = ('edgv_topo_20', 'edgv_topo_20_orto')
+# Desde o SAP 3.61.0 (decisão do chefe, 2026-12-12) o `POST
+# /versionamento/banco_edicao` não aceita `modelo`: o modelo é sempre a EDGV Topo
+# 2.0, e o servidor tira do lote se aplica o corte da Carta Ortoimagem. Nas
+# respostas, `modelo` é sempre `edgv_topo_20` (a migração da 3.61.0 regrava as
+# origens antigas que diziam `edgv_topo_20_orto`).
+MODELO_EDICAO = 'edgv_topo_20'
 
 # As origens de importação registradas (`GET /versionamento/origens_importacao`,
 # a forma de `be.listar`): a 7 e a 8 prontas, a 9 com perda ainda não aceita e
 # a 6 removida (o diálogo não a mostra).
 ORIGENS_IMPORTACAO = [
-    {'id': 9, 'nome': 'edicao_lote_10_orto', 'srid': 31982, 'modelo': 'edgv_topo_20_orto', 'lote_id': 10,
+    {'id': 9, 'nome': 'edicao_lote_10_orto', 'srid': 31982, 'modelo': 'edgv_topo_20', 'lote_id': 10,
      'mi': None, 'estado': 'com_perda', 'job_id': JOB_ORIGEM_9, 'criado_em': '2026-12-03T23:00:00Z',
      'data_fim': '2026-12-03T23:20:00Z', 'erro': None, 'com_perda': True, 'dado_producao_extracao_id': 4,
      'bases': None},
-    {'id': 8, 'nome': 'origem_sem_base', 'srid': 31983, 'modelo': 'edgv_topo_20_orto', 'lote_id': 10,
+    {'id': 8, 'nome': 'origem_sem_base', 'srid': 31983, 'modelo': 'edgv_topo_20', 'lote_id': 10,
      'mi': ['2966-1-NO'], 'estado': 'pronta', 'job_id': None, 'criado_em': '2026-12-03T22:30:00Z',
      'data_fim': '2026-12-03T22:40:00Z', 'erro': None, 'com_perda': False, 'dado_producao_extracao_id': 4,
      'bases': None},
@@ -473,7 +475,6 @@ class Estado:
         self.versaoQgis = '4.0.0'
         self.leiturasBancoEdicao = {}
         self.criacoesBancoEdicao = 0
-        self.modelosBancoEdicao = {}
         # O lote 10 com duas bases versionadas nas UTs: sem
         # `dado_producao_id_extracao`, o `POST /banco_edicao` dá 400.
         self.loteDuasBases = False
@@ -1183,20 +1184,18 @@ def rotas(estado):
         return 200, envelope(linhas, 'Integrações do lote na base retornadas')
 
     def bancoEdicao(m, c):
-        # `bancoEdicao.criar` do servidor 3.56.0: 202 `{job_id, origem_id}`.
-        # O Joi aceita os dois modelos da Topo 2.0 (MODELOS_EDICAO do
-        # `versionamento_schema.js`) e não conhece campo `produto`.
-        if 'produto' in (c or {}):
-            return recusa(400, '"produto" is not allowed')
-        if (c or {}).get('modelo') not in MODELOS_EDICAO:
-            return recusa(400, '"modelo" must be one of [{0}]'.format(', '.join(MODELOS_EDICAO)))
+        # `bancoEdicao.criar` do servidor 3.61.0: 202 `{job_id, origem_id}`.
+        # O Joi não conhece `produto` nem, desde a 3.61.0, `modelo`: o tipo
+        # do banco sai do lote.
+        for chave in ('produto', 'modelo'):
+            if chave in (c or {}):
+                return recusa(400, '"{0}" is not allowed'.format(chave))
         if estado.loteDuasBases and not (c or {}).get('dado_producao_id_extracao'):
             return recusa(400, 'As unidades de trabalho do lote 10 apontam 2 bases versionadas (4, 6): '
                                'informe dado_producao_id_extracao.')
         estado.criacoesBancoEdicao += 1
         jobId = JOB_BANCO_1 if estado.criacoesBancoEdicao == 1 else JOB_BANCO_2
         estado.leiturasBancoEdicao[jobId] = 0
-        estado.modelosBancoEdicao[jobId] = c['modelo']
         return 202, envelope({'job_id': jobId, 'origem_id': 20 + estado.criacoesBancoEdicao},
                              'Criação do banco de edição iniciada')
 
@@ -1218,7 +1217,7 @@ def rotas(estado):
              'n_origem': 900, 'n_destino': 900},
         ]
         comum = {'job_id': jobId, 'nome': 'edicao_lote_10',
-                 'modelo': estado.modelosBancoEdicao.get(jobId, 'edgv_topo_20'), 'srid': 31982,
+                 'modelo': MODELO_EDICAO, 'srid': 31982,
                  'lote_id': 10, 'mi': None, 'dado_producao_extracao_id': 4, 'avisos': [], 'erro': None,
                  'criado_em': '2026-12-03T22:00:00Z'}
         if n < 3:

@@ -74,17 +74,13 @@ def _corpoIntegracaoLote(corpo, query):
     return None
 
 
-# MODELOS_EDICAO do `versionamento_schema.js` (servidor 40594a1): as duas cartas
-# na EDGV Topo 2.0, a ortoimagem com o mapa de corte.
-MODELOS_BANCO_EDICAO = ('edgv_topo_20', 'edgv_topo_20_orto')
-
-
 def _corpoBancoEdicao(corpo, query):
-    # `criarBancoEdicao` do `versionamento_schema.js` (3.56.0): `{lote_id, mi:
-    # [..] | null, srid (31965 a 31985), modelo, nome?, dado_producao_id_extracao?}`.
-    chaves = {'lote_id', 'mi', 'srid', 'modelo', 'nome', 'dado_producao_id_extracao'}
-    if not (isinstance(corpo, dict) and {'lote_id', 'srid', 'modelo'} <= set(corpo) and set(corpo) <= chaves):
-        return 'corpo deve ser {lote_id, mi?, srid, modelo, nome?, dado_producao_id_extracao?}, veio %r' % (corpo,)
+    # `criarBancoEdicao` do `versionamento_schema.js` (3.61.0): `{lote_id, mi:
+    # [..] | null, srid (31965 a 31985), nome?, dado_producao_id_extracao?}`,
+    # sem `modelo`: o tipo do banco sai do lote (decisão do chefe, 2026-12-12).
+    chaves = {'lote_id', 'mi', 'srid', 'nome', 'dado_producao_id_extracao'}
+    if not (isinstance(corpo, dict) and {'lote_id', 'srid'} <= set(corpo) and set(corpo) <= chaves):
+        return 'corpo deve ser {lote_id, mi?, srid, nome?, dado_producao_id_extracao?}, veio %r' % (corpo,)
     if not (isinstance(corpo['lote_id'], int) and isinstance(corpo['srid'], int)):
         return 'lote_id e srid devem ser inteiros'
     if not 31965 <= corpo['srid'] <= 31985:
@@ -94,8 +90,6 @@ def _corpoBancoEdicao(corpo, query):
     mi = corpo.get('mi')
     if mi is not None and not (isinstance(mi, list) and mi and all(isinstance(m, str) and m for m in mi)):
         return 'mi deve ser null (todos do lote) ou lista de textos não vazia, veio %r' % (mi,)
-    if corpo['modelo'] not in MODELOS_BANCO_EDICAO:
-        return 'modelo fora de %s: %r' % (MODELOS_BANCO_EDICAO, corpo['modelo'])
     if 'nome' in corpo and not (isinstance(corpo['nome'], str) and re.fullmatch(r'[a-z][a-z0-9_]{2,62}', corpo['nome'])):
         return 'nome, quando vai, segue ^[a-z][a-z0-9_]{2,62}$, veio %r' % (corpo['nome'],)
     return None

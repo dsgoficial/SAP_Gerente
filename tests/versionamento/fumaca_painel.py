@@ -2337,7 +2337,7 @@ def item4_acompanhar_mostra_sessao_integracao_e_filtra_pendencia():
 
 @cenario
 def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
-    """"Criar Banco de Edição" (grupo das bases versionadas), contra as formas do servidor 3.56.0: lista os MI do lote (sem repetir a folha de duas versões); oferece só o SRID que o servidor aceita (EPSG:31965 a 31985) e o sugere pelo fuso do INOM (22S: EPSG:31982), exigindo a escolha quando as folhas caem em dois fusos (22S e 23S); oferece no combo Modelo só os dois modelos da EDGV Topo 2.0 que o servidor aceita (`edgv_topo_20`, Carta Topográfica, e `edgv_topo_20_orto`, corte da Carta Ortoimagem), sem a Orto 3.0 e sem campo `produto` no corpo; recusa o nome fora do padrão do banco; oferece a base de extração (as bases versionadas de `GET /producao/dado_producao`, mais "Automática"), e o lote com duas bases mostra a recusa 400 do servidor até a escolha, que vai em `dado_producao_id_extracao`; acompanha `GET /banco_edicao/job/:id` (id UUID) com o progresso PERCENTUAL até 100%, mostra as contagens por classe e, quando a origem termina `com_perda`, avisa como erro com o relatório por classe. Reprova a 2.5.0 sem esta função (a ação não existe no painel) e a primeira versão dela (SRID 6210 e 5396 no combo, sem a base de extração, `feito` lido como contagem e a perda calada)."""
+    """"Criar Banco de Edição" (grupo das bases versionadas), contra as formas do servidor 3.56.0: lista os MI do lote (sem repetir a folha de duas versões); oferece só o SRID que o servidor aceita (EPSG:31965 a 31985) e o sugere pelo fuso do INOM (22S: EPSG:31982), exigindo a escolha quando as folhas caem em dois fusos (22S e 23S); não oferece escolha de modelo (desde o SAP 3.61.0 o tipo do banco sai do lote: nem combo de modelo, nem de produto, e o corpo não leva `modelo` nem `produto`) e diz na tela que o modelo é a EDGV Topo 2.0 e o tipo de carta sai do lote; recusa o nome fora do padrão do banco; oferece a base de extração (as bases versionadas de `GET /producao/dado_producao`, mais "Automática"), e o lote com duas bases mostra a recusa 400 do servidor até a escolha, que vai em `dado_producao_id_extracao`; acompanha `GET /banco_edicao/job/:id` (id UUID) com o progresso PERCENTUAL até 100%, mostra as contagens por classe e, quando a origem termina `com_perda`, avisa como erro com o relatório por classe. Reprova a 2.5.0 sem esta função (a ação não existe no painel), a primeira versão dela (SRID 6210 e 5396 no combo, sem a base de extração, `feito` lido como contagem e a perda calada) e a 2.8.1 (combo Modelo, e o `modelo` no corpo, que o servidor 3.61.0 recusa)."""
     if moduloVersionamento is not None:
         moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.3
     cenario_falso(loteDuasBases=True, segundaBase=True, criacoesBancoEdicao=0, leiturasBancoEdicao={})
@@ -2367,13 +2367,10 @@ def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
         APP.processEvents()
         assert w.sridCb.itemData(w.sridCb.currentIndex()) == 31982, 'SRID sugerido: {0!r} ({1})'.format(
             w.sridCb.itemData(w.sridCb.currentIndex()), w.sugestaoLb.text())
-        # Os dois modelos da Topo 2.0 (MODELOS_EDICAO do servidor), sem a Orto
-        # 3.0 e sem o combo de produto do desenho descartado.
-        modelos = [w.modeloCb.itemData(i) for i in range(w.modeloCb.count())]
-        assert modelos == ['edgv_topo_20', 'edgv_topo_20_orto'], 'modelos oferecidos: {0}'.format(modelos)
-        rotulos = [w.modeloCb.itemText(i) for i in range(w.modeloCb.count())]
-        assert not any('Orto 3.0' in r for r in rotulos) and not hasattr(w, 'produtoCb'), rotulos
-        w.modeloCb.setCurrentIndex(w.modeloCb.findData('edgv_topo_20'))
+        # Sem escolha de modelo nem de produto (SAP 3.61.0): o tipo sai do lote,
+        # e a tela diz isso.
+        assert not hasattr(w, 'modeloCb') and not hasattr(w, 'produtoCb'), 'o diálogo ainda oferece modelo'
+        assert 'Topo 2.0' in w.tipoLb.text() and 'sai do lote' in w.tipoLb.text(), w.tipoLb.text()
         # Nome fora do padrão do banco: recusado antes do servidor.
         w.nomeLe.setText('Edição Lote 10')
         inicio = len(MENSAGENS)
@@ -2397,7 +2394,7 @@ def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
         posts = chamadas('POST', '/api/versionamento/banco_edicao', desde)
         assert posts, 'não pediu o banco de edição'
         assert posts[-1]['corpo'] == {'lote_id': 10, 'mi': ['2965-2-NE', '2965-2-NO'], 'srid': 31982,
-                                      'modelo': 'edgv_topo_20', 'dado_producao_id_extracao': 4}, posts[-1]['corpo']
+                                      'dado_producao_id_extracao': 4}, posts[-1]['corpo']
         assert esperar(lambda: 'succeeded' in w.statusLb.text(), 20), 'a tarefa não terminou: {0!r}'.format(
             w.statusLb.text())
         assert '(100%)' in w.statusLb.text(), 'o progresso não saiu percentual: {0!r}'.format(w.statusLb.text())
@@ -2406,19 +2403,16 @@ def item6_criar_banco_de_edicao_com_tarefa_e_contagens():
         contagens = [[w.contagensTb.item(i, c).text() for c in range(4)] for i in range(w.contagensTb.rowCount())]
         assert ['elemnat_curva_nivel_l', 'elemnat_curva_nivel_l', '900', '900'] in contagens, contagens
         assert ['cobter_area_construida_a', 'cobter_area_construida_a', '120', '118'] in contagens, contagens
-        # Todos os MI do lote com o SRID escolhido à mão (`mi` nulo), no modelo
-        # da Carta Ortoimagem (o registro da fumaça leva os DOIS modelos ao Joi
-        # real pelo conferir_chamadas); a origem termina com perda, e o aviso
-        # traz o relatório por classe.
+        # Todos os MI do lote com o SRID escolhido à mão (`mi` nulo); a origem
+        # termina com perda, e o aviso traz o relatório por classe.
         w.todosCkb.setChecked(True)
         w.sridCb.setCurrentIndex(w.sridCb.findData(31983))
-        w.modeloCb.setCurrentIndex(w.modeloCb.findData('edgv_topo_20_orto'))
         inicio = len(MENSAGENS)
         desde = len(ESTADO.chamadas)
         w.okBtn.click()
         corpo = chamadas('POST', '/api/versionamento/banco_edicao', desde)[-1]['corpo']
         assert corpo['mi'] is None and corpo['srid'] == 31983, corpo
-        assert corpo['modelo'] == 'edgv_topo_20_orto' and 'produto' not in corpo, corpo
+        assert 'modelo' not in corpo and 'produto' not in corpo, corpo
         assert esperar(lambda: any('COM PERDA' in t for t in textos('critical', inicio)), 20), \
             'a perda não foi avisada: {0}'.format(textos(None, inicio))
         aviso = [t for t in textos('critical', inicio) if 'COM PERDA' in t][-1]

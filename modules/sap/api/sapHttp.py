@@ -2222,23 +2222,6 @@ class SapHttp:
     def deletaImagensCartaOrtoimagem(self, ids):
         return self._apiDelete('metadados/imagens_carta_ortoimagem', 'imagens_carta_ortoimagem_ids', ids)
 
-    def getClassesComplementaresOrto(self):
-        return self._apiGet('metadados/classes_complementares_orto')
-
-    def criaClassesComplementaresOrto(self, data):
-        return self._apiCreate('metadados/classes_complementares_orto', 'classes_complementares_orto', data)
-
-    def getPerfilClassesComplementaresOrto(self):
-        return self._apiGet('metadados/perfil_classes_complementares_orto')
-
-    def criaPerfilClassesComplementaresOrto(self, data):
-        return self._apiCreate('metadados/perfil_classes_complementares_orto', 'perfil_classes_complementares_orto', data)
-
-    def atualizaPerfilClassesComplementaresOrto(self, data):
-        return self._apiUpdate('metadados/perfil_classes_complementares_orto', 'perfil_classes_complementares_orto', data)
-
-    def deletaPerfilClassesComplementaresOrto(self, ids):
-        return self._apiDelete('metadados/perfil_classes_complementares_orto', 'perfil_classes_complementares_orto_ids', ids)
 
     def getCreditosQpt(self):
         return self._apiGet('metadados/creditos_qpt')
@@ -2461,18 +2444,16 @@ class SapHttp:
     # origem de importação; credencial só no servidor) e IMPORTAR COMO BASE
     # (`POST /base` com a origem, que no fim cadastra o dado tipo 4).
 
-    def criarBancoEdicao(self, loteId, mis, srid, modelo, nome=None, dadoProducaoIdExtracao=None):
+    def criarBancoEdicao(self, loteId, mis, srid, nome=None, dadoProducaoIdExtracao=None):
         # 202 `{job_id, origem_id}`. `mi` nulo é "todos os MI do lote". Sem
         # `dado_producao_id_extracao` vale a única base versionada das UTs do
         # lote; com duas ou nenhuma o servidor responde 400 pedindo a escolha.
-        # `modelo` é `edgv_topo_20` (Carta Topográfica) ou `edgv_topo_20_orto`
-        # (Carta Ortoimagem, com o mapa de corte), e tem de ser o da linha de
-        # produção do lote.
+        # Sem `modelo` (SAP 3.61.0): o modelo é a EDGV Topo 2.0, e o servidor
+        # tira do lote se aplica o corte da Carta Ortoimagem.
         corpo = {
             'lote_id': int(loteId),
             'mi': [str(m) for m in mis] if mis is not None else None,
-            'srid': int(srid),
-            'modelo': modelo
+            'srid': int(srid)
         }
         if nome:
             corpo['nome'] = nome

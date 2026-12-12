@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2.9.0
+
+A carta ortoimagem passa a ter um padrão único de classes, o da EDGV Topo 2.0, fixo no Ferramentas de Edição (decisão do chefe da DGEO, 2026-12-12). Requer o SAP 3.61.0, que recusa no login o SAP Gerente abaixo da 2.9.0.
+
+Mudanças de comportamento:
+- Sai a ação "Classes Complementares da Carta Ortoimagem" (widgets/mClassesComplementaresOrto.py), com os métodos do sapHttp.py e o universo de classes de widgets/metadadoHelpers.py: o SAP 3.0 deixou de ter o catálogo de listas e os perfis (`/metadados/classes_complementares_orto` e `/metadados/perfil_classes_complementares_orto`), e o JSON de edição não leva mais `classes_complementares`.
+- "Criar Banco de Edição" perde o combo Modelo: o modelo é sempre a EDGV Topo 2.0, e o SAP 3.0 tira do lote se aplica o corte da Carta Ortoimagem (o valor `edgv_topo_20_orto` deixou de existir). O corpo do `POST /versionamento/banco_edicao` não leva `modelo`, que o servidor 3.61.0 recusa, e a tela diz que o tipo de carta sai do lote. A coluna Modelo de "Importar Banco como Base" mostra sempre `edgv_topo_20`.
+- Fumaça e conferidores (tests/versionamento) seguem o contrato da 3.61.0: o servidor falso recusa `modelo` no corpo, e o conferidor de chamadas não o aceita.
+
 ## 2.8.1
 
 Correção (achada pelo guia "Configurar a produção no SAP 3.0", ensaio de 2026-12-11):
