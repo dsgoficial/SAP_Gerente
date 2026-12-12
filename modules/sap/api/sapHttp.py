@@ -21,6 +21,9 @@ from SAP_Gerente.modules.versionamento import sapcampo
 # A espera do 409 `operacao_em_andamento` com a barra de progresso (cópia do SAP
 # Operador, decisão do chefe de 2026-12-06).
 from SAP_Gerente.modules.versionamento import andamento
+# As recusas do modelo versionado em frase de gente (cópia do SAP Operador, obra
+# "o motor de versionamento versiona o modelo", fase 1).
+from SAP_Gerente.modules.versionamento import evolucao
 
 SSL_VERIFY=False
 
@@ -322,9 +325,17 @@ class SapHttp:
             # rotas, e o gerente precisa das ações do painel.
             if codigoDaRecusa(corpo) == CODIGO_EM_CAMPO:
                 message = mensagemEmCampo(message)
-            # A recusa do serviço (a tarefa recusada) e o 409 de andamento de
-            # outra operação não são erro do plugin: aviso, com a frase dele.
-            if codigoDaRecusa(corpo) in (CODIGO_RECUSA_VERSIONAMENTO, CODIGO_OPERACAO_EM_ANDAMENTO):
+            # As recusas do modelo versionado (`modelo_atrasado`, `modelo_com_perda`,
+            # e as do serviço em `dados.codigo_servico`: `model_behind`, `open_session`,
+            # `field_out`, `phase_unsupported`, ...) dizem o que houve e o que fazer.
+            if isinstance(corpo, dict):
+                message = evolucao.traduzir(codigoDaRecusa(corpo), message,
+                                            corpo.get('dados') if isinstance(corpo.get('dados'), dict) else None)
+            # A recusa do serviço (a tarefa recusada), o 409 de andamento de outra
+            # operação e o lote atrás da base no modelo não são erro do plugin:
+            # aviso, com a frase dele.
+            if codigoDaRecusa(corpo) in (CODIGO_RECUSA_VERSIONAMENTO, CODIGO_OPERACAO_EM_ANDAMENTO,
+                                         evolucao.CODIGO_ATRASADO):
                 self.showWarningMessageBox(self.qgis.getMainWindow(), 'Aviso', message)
                 return False
             self.showErrorMessageBox(self.qgis.getMainWindow(), 'Aviso', message)
@@ -1468,12 +1479,19 @@ class SapHttp:
                 'enviado ao servidor.'.format(nome, registro['atividade_id'])
             )
         corpo = sapcampo.corpoDaFinalizacao(registro)
+        # A revisão do modelo em que o arquivo saiu (2.11.0, obra "o motor de
+        # versionamento versiona o modelo"), lida antes da subida; a do lote vem
+        # na resposta da devolução (`dados.modelo`, SAP 3.63.0).
+        revisaoArquivo = evolucao.revisao_do_arquivo(path)
+        self.ultimoModeloCampo = None
         self._returnFieldFile(path, registro)
         # Gestos de qualidade do campo (2.10.0): entre a subida e a finalização.
         self._enviarGestosDeCampo(path, registro)
         while True:
             try:
-                return self.finishLocalModeVersioned(corpo)
+                mensagem = self.finishLocalModeVersioned(corpo)
+                frase = evolucao.texto_campo_devolvido(revisaoArquivo, self.ultimoModeloCampo)
+                return '{0}\n{1}'.format(mensagem, frase) if mensagem and frase else (mensagem or frase)
             except ErroVersionamento as erro:
                 if (
                         erro.codigo == CODIGO_CONFLITO
@@ -1567,6 +1585,9 @@ class SapHttp:
             self._gravarMarca(caminho, nome, sha256, identidade)
             return
         divergencia = None
+        dadosDevolucao = (resposta or {}).get('dados') if isinstance(resposta, dict) else None
+        if isinstance(dadosDevolucao, dict) and isinstance(dadosDevolucao.get('modelo'), dict):
+            self.ultimoModeloCampo = dadosDevolucao['modelo']
         if identidade:
             # O que a devolução prova: o servidor relê o clone que recebeu e
             # responde `repo_id` e `pending_versions` (as versões capturadas a
@@ -2550,6 +2571,42 @@ class SapHttp:
         # erro sobe como exceção, sem caixa, e a coluna diz que não leu.
         query = '?lote_id={0}'.format(int(loteId)) if loteId else ''
         return self._apiGetSemCaixa('versionamento/integracoes_base{0}'.format(query)) or []
+
+    # --- A revisão do modelo (obra "o motor de versionamento versiona o modelo",
+    # fase 1, SAP 3.63.0; contrato da obra, seção 6.3) ----------------------------
+    #
+    # A publicação de revisão nova na base fica só no SAP web (ela pede a leitura
+    # do relatório inteiro); aqui a última publicação só se vê. O lote sobe só por
+    # ordem do gerente, com simulação antes.
+
+    def getModeloBase(self, dadoProducaoId):
+        # `GET /modelo/base/:dado_producao_id`: a revisão da base, as revisões do
+        # serviço e as publicações. Leitura opcional: o erro sobe sem caixa.
+        return self._apiGetSemCaixa('versionamento/modelo/base/{0}'.format(int(dadoProducaoId))) or {}
+
+    def getPublicacaoModelo(self, publicacaoId):
+        return self._apiGetSemCaixa('versionamento/modelo/publicacao/{0}'.format(int(publicacaoId))) or {}
+
+    def atualizarModeloLote(self, loteId, simular, motivo=None, dadoProducaoId=None):
+        # `POST /modelo/lote/:lote_id/atualizar`: 202 `{atualizacao_id, job_id}`.
+        # O aceite da perda vai com o motivo (piso de 10 caracteres no banco).
+        corpo = {'simular': bool(simular), 'aceitar_perda': {'motivo': motivo.strip()} if motivo else None}
+        if dadoProducaoId:
+            corpo['dado_producao_id'] = int(dadoProducaoId)
+        return self._apiPostEnvelope('versionamento/modelo/lote/{0}/atualizar'.format(int(loteId)), corpo)
+
+    def getAtualizacaoModelo(self, atualizacaoId):
+        # A linha de `atualizacao_modelo`, com o andamento: lida na QgsTask, sem caixa.
+        return self._apiGetSemCaixa('versionamento/modelo/atualizacao/{0}'.format(int(atualizacaoId))) or {}
+
+    def getModelosAtrasados(self, loteId=None, dadoProducaoId=None):
+        params = []
+        if loteId:
+            params.append('lote_id={0}'.format(int(loteId)))
+        if dadoProducaoId:
+            params.append('dado_producao_id={0}'.format(int(dadoProducaoId)))
+        query = '?' + '&'.join(params) if params else ''
+        return self._apiGetSemCaixa('versionamento/modelo/atrasados{0}'.format(query)) or []
 
     # --- Preparo da base de edição (decisão do chefe, 2026-12-03) -------------
     #

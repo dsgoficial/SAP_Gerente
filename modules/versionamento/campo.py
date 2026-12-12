@@ -97,7 +97,9 @@ def _modeloDaApi(texto):
 
 
 def lerRepositorio(caminho):
-    """`{meta, classes: {nome: {table, spec}}, modelo}` do GeoPackage do clone."""
+    """`{meta, classes: {nome: {table, spec}}, modelo, revisao}` do GeoPackage do clone.
+    `revisao` é a revisão do modelo em que o arquivo saiu (`evolucao.revisao_do_banco`:
+    a última linha de `dsg_model_revisions`, ou r1 implícita sem a tabela)."""
     try:
         db=_conectar(caminho)
     except sqlite3.Error as error:
@@ -123,7 +125,8 @@ def lerRepositorio(caminho):
             try: modelo=_modeloDaApi(linha[0])
             except (ValueError,KeyError,TypeError) as error:
                 QgsMessageLog.logMessage('Modelo do GeoPackage de campo não lido: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
-        return {'meta':meta,'classes':classes,'modelo':modelo}
+        from . import evolucao
+        return {'meta':meta,'classes':classes,'modelo':modelo,'revisao':evolucao.revisao_do_banco(db)}
     finally:
         db.close()
 

@@ -1407,6 +1407,15 @@ class VersioningPanel(QDialog):
                      '. Desfazer, dividir, fundir, depreciar e mudar de classe são salvamentos no clone e valem enquanto '
                      'ele vive. O dividir e o fundir do QGIS ficam desligados nas camadas versionadas.'))
         info.setWordWrap(True); info.setObjectName('versioningInfo'); layout.addWidget(info)
+        # A revisão do modelo do clone, do lote e da base (obra "o motor de versionamento
+        # versiona o modelo", fase 1, 2026-12-12: "tem que estar claro na UI a versão do
+        # modelo de cada clone e da base"), sempre visível, também só para ver; o atrasado
+        # leva o selo e a frase do que fazer (`evolucao.linhas_painel`).
+        self.modelInfo=None
+        self.modelNotice=QLabel(); self.modelNotice.setWordWrap(True); self.modelNotice.setObjectName('versioningModel')
+        self.modelNotice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self.modelNotice)
+        self.refresh_model()
         row=QHBoxLayout(); layout.addLayout(row)
         self.undoButton=self.button(row,'versioningUndo','Desfazer último salvamento',self.undo)
         self.queryButton=self.button(row,'versioningQuery','Consulta da feição',self.query)
@@ -1444,6 +1453,24 @@ class VersioningPanel(QDialog):
         self.divergenceNotice.setVisible(False); self.divergenceUpdate.setVisible(False); self.divergenceMap.setVisible(False)
         self.notice=QLabel(); self.notice.setWordWrap(True); self.notice.setObjectName('versioningNotice'); layout.addWidget(self.notice)
         if callable(divergence) and not self.somenteLeitura: self.guard(self.refresh_divergence)
+
+    def refresh_model(self):
+        """Relê a revisão do modelo do clone, do lote e da base e a mostra (falha de leitura
+        vira aviso na própria linha, nunca exceção). Devolve o que leu."""
+        from . import evolucao
+        try:
+            info=evolucao.ler_revisoes(self.client,self.repo,self.versionamento)
+        except Exception as error:
+            info={'papel':self.versionamento.get('papel'),'clone':{},'lote':{},'base':{},
+                  'avisos':['Revisão do modelo não lida: '+str(error)]}
+        self.modelInfo=info
+        self.modelNotice.setText(evolucao.texto_painel(info))
+        # A cor de alerta é do clone desta tela (P7): o lote atrás da base não a acende
+        # na atividade em dia com ele, que leva só a nota.
+        late=evolucao.clone_atrasado(info)
+        self.modelNotice.setProperty('atrasado',late)
+        self.modelNotice.setStyleSheet('color: #a23434; font-weight: bold;' if late else 'color: #2b4a6f;')
+        return info
 
     def refresh_divergence(self):
         """Pede a divergência ao SAP e mostra o aviso (rota ausente: o aviso fica calado)."""
@@ -1629,10 +1656,86 @@ class VersioningPanel(QDialog):
 
     def settle(self,answer,layers):
         answer=answer if isinstance(answer,dict) else {}
+        text=answer.get('mensagem')
         if answer.get('atualizado'):
             reload_layers(layers if layers is not None else repo_layers(self.serviceBase,self.repo))
-        if answer.get('mensagem'): self.message(answer['mensagem'],bool(answer.get('erro')),bool(answer.get('aviso')))
+            # A revisão do modelo também se relê: o Atualizar sobe o modelo do clone
+            # sozinho (resposta P1), e o operador lê de qual revisão para qual.
+            # Quem pediu e já pôs a frase na mensagem (`modeloFrase`) não a repete; sem
+            # a subida na resposta do SAP, a frase sai das revisões lidas antes e depois.
+            from . import evolucao
+            before=(self.modelInfo or {}).get('clone') or {}
+            after=(self.refresh_model() or {}).get('clone') or {}
+            if not answer.get('modeloFrase'):
+                rise=evolucao.frase_da_resposta(answer.get('dados'),before,after,
+                                               'lote' if self.versionamento.get('papel')=='integracao' else 'clone da atividade')
+                if rise: text=(text+' ' if text else '')+rise
+        if text: self.message(text,bool(answer.get('erro')),bool(answer.get('aviso')))
         return answer
+
+
+# A perda na subida do modelo -----------------------------------------------------
+
+# Quem decide o aceite sem abrir o diálogo (as provas): `decider(dados, acao)`
+# devolve o motivo do aceite ou None (recusado).
+_loss_decider=None
+
+
+def set_loss_decider(decider):
+    global _loss_decider
+    _loss_decider=decider
+
+
+class LossDialog(QDialog):
+    """A perda na subida do modelo do clone (409 `modelo_com_perda`, resposta P2 do chefe):
+    a lista dos valores que se perdem e o motivo do aceite, que fica na trilha, visível ao
+    gerente. Na fase 1 do motor nenhuma revisão perde valor e a lista vem vazia; o
+    diálogo existe para a fase 3 (retirar valor, campo e classe)."""
+    def __init__(self,parent,dados,acao='Atualizar'):
+        super().__init__(parent)
+        from . import evolucao
+        self.setWindowTitle('Perda na atualização do modelo'); self.setObjectName('dsgModelLoss'); self.resize(720,420)
+        self.losses,self.total,self.updateId=evolucao.perdas_da_recusa(dados)
+        layout=QVBoxLayout(self)
+        head=QLabel(evolucao.texto_perdas(self.total,len(self.losses),acao,any(l.get('resumo') for l in self.losses)))
+        head.setWordWrap(True)
+        head.setObjectName('modelLossHeader'); layout.addWidget(head)
+        self.table=QTableWidget(len(self.losses),6); self.table.setObjectName('modelLossTable')
+        self.table.setHorizontalHeaderLabels(['Classe','Feição','Campo','Antes','Depois','Edição'])
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        for row,loss in enumerate(self.losses):
+            for column,text in enumerate(evolucao.linha_perda(loss)):
+                self.table.setItem(row,column,QTableWidgetItem(text))
+        self.table.resizeColumnsToContents(); layout.addWidget(self.table,1)
+        layout.addWidget(QLabel('Motivo do aceite (pelo menos '+str(evolucao.MOTIVO_MINIMO)+' caracteres):'))
+        self.reason=QPlainTextEdit(); self.reason.setObjectName('modelLossReason'); self.reason.setMaximumHeight(90)
+        layout.addWidget(self.reason)
+        self.problem=QLabel(); self.problem.setObjectName('modelLossProblem'); self.problem.setWordWrap(True)
+        self.problem.setStyleSheet('color: #a23434;'); self.problem.hide(); layout.addWidget(self.problem)
+        buttons=QDialogButtonBox(); buttons.setObjectName('dialogButtons')
+        self.acceptButton=buttons.addButton('Aceitar a perda e seguir',QDialogButtonBox.ButtonRole.AcceptRole)
+        self.acceptButton.setObjectName('modelLossAccept')
+        buttons.addButton('Não aceitar (nada muda)',QDialogButtonBox.ButtonRole.RejectRole).setObjectName('modelLossReject')
+        buttons.accepted.connect(self.accept); buttons.rejected.connect(self.reject); layout.addWidget(buttons)
+
+    def accept(self):
+        from . import evolucao
+        try: evolucao.corpo_aceite(self.reason.toPlainText())
+        except ValueError as error:
+            self.problem.setText(str(error)); self.problem.show()
+            return
+        super().accept()
+
+    def motivo(self):
+        return self.reason.toPlainText().strip()
+
+
+def ask_loss_acceptance(parent,dados,acao='Atualizar'):
+    """O motivo do aceite da perda (o operador aceitou) ou None (não aceitou: nada muda)."""
+    if callable(_loss_decider): return _loss_decider(dados,acao)
+    dialog=LossDialog(parent,dados,acao)
+    if dialog.exec()!=QDialog.DialogCode.Accepted: return None
+    return dialog.motivo()
 
 
 # Avisos de salvamento do provedor ------------------------------------------------

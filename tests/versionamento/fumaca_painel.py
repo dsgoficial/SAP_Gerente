@@ -425,6 +425,103 @@ def item4_acompanhar_e_descartar():
 
 
 @cenario
+def modelo_acompanhar_coluna_e_atualizar_lote():
+    """"Acompanhar Versionamento" (2.11.0, obra "o motor de versionamento versiona o modelo", fase 1): a coluna Modelo diz a revisão de cada repositório e, no atrasado, a do pai, em vermelho e com o que fazer; a base em dia não leva selo; a última publicação aparece só para ver; "Atualizar modelo do lote" simula (nada muda), mostra o que muda, confirma e aplica, e o lote sobe; com perda, pede o motivo e o manda em aceitar_perda. Reprova a 2.10.0 (sem a coluna, sem o botão e sem a leitura da base)."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.2
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 0
+    ESTADO.atualizacoesModelo = {}
+    desde = len(ESTADO.chamadas)
+    w = abrir('Acompanhar Versionamento')
+    cabecalhos = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())]
+    assert 'Modelo' in cabecalhos, cabecalhos
+    col = cabecalhos.index('Modelo')
+    linhas = {w.tabela.item(i, 2).text(): w.tabela.item(i, col) for i in range(w.tabela.rowCount())}
+    assert linhas['lote-10'].text() == 'r1, atrasado: pai em r2', linhas['lote-10'].text()
+    # O atraso é só do lote (chefe, 2026-12-12, P7): a atividade na revisão do lote está em
+    # dia, com a nota discreta e SEM a cor de alerta, mesmo com o lote atrás da base.
+    assert linhas['atividade-90'].text() == 'r1, em dia com o lote (lote atrás da base)', linhas['atividade-90'].text()
+    assert 'atrasado' not in linhas['atividade-90'].text().lower(), linhas['atividade-90'].text()
+    assert linhas['atividade-90'].toolTip() == 'O lote está atrás da base; o gerente atualiza o lote.', linhas['atividade-90'].toolTip()
+    assert linhas['atividade-90'].foreground().color().name() != '#a23434', linhas['atividade-90'].foreground().color().name()
+    assert 'gerente' in linhas['lote-10'].toolTip(), linhas['lote-10'].toolTip()
+    assert linhas['lote-10'].foreground().color().name() == '#a23434', linhas['lote-10'].foreground().color().name()
+    assert chamadas('GET', '/api/versionamento/modelo/base/4', desde), 'não leu a revisão da base'
+    texto = w.modeloLb.text()
+    assert 'Base em r2, EDGV Topo 2.0 0.21.0.' in texto and 'pedida em 12/12/2026 10:30' in texto and 'SAP web' in texto, texto
+    assert 'ATRASADO: lote-10 (lote)' in texto and 'atividade-90' not in texto, texto
+    # Simula, confirma (a caixa de pergunta responde Sim) e aplica.
+    w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+    inicio = len(MENSAGENS)
+    desde = len(ESTADO.chamadas)
+    w.atualizarModeloBtn.click()
+    assert esperar(lambda: ESTADO.revLote == 2 and not w.acompanhador.emAndamento(), 20), \
+        (ESTADO.revLote, w.statusLb.text(), textos(None, inicio))
+    esperar(lambda: any('subiu de r1 para r2' in t for t in textos('information', inicio)), 5)
+    posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+    assert [p['corpo'] for p in posts] == [{'simular': True, 'aceitar_perda': None, 'dado_producao_id': 4},
+                                           {'simular': False, 'aceitar_perda': None, 'dado_producao_id': 4}], posts
+    assert all(p['caminho'] == '/api/versionamento/modelo/lote/10/atualizar' for p in posts), posts
+    perguntas = textos('question', inicio)
+    assert perguntas and 'De r1 para r2 (simulação: nada mudou).' in perguntas[-1] and \
+        '1 valor novo de domínio e 1 rótulo de valor trocado' in perguntas[-1], perguntas
+    infos = textos('information', inicio)
+    assert any('O modelo do lote subiu de r1 para r2' in t and 'Atualizar ou Finalizar' in t for t in infos), infos
+    esperar(lambda: w.tabela.rowCount() and 'atrasado' not in w.tabela.item(0, col).text(), 5)
+    assert w.tabela.item(0, col).text() == 'r2' and w.tabela.item(1, col).text() == 'r1, atrasado: pai em r2', \
+        [w.tabela.item(i, col).text() for i in range(w.tabela.rowCount())]
+    # Agora a atividade é que está atrás do PRÓPRIO lote: o selo e a cor de alerta voltam para ela.
+    assert w.tabela.item(1, col).foreground().color().name() == '#a23434' and \
+        'Atualizar ou Finalizar' in w.tabela.item(1, col).toolTip(), w.tabela.item(1, col).toolTip()
+    # Com perda: o motivo vai em aceitar_perda.
+    ESTADO.revBase, ESTADO.perdasModelo = 3, 2
+    respostaAntes = dict(RESPOSTA_INPUT)
+    RESPOSTA_INPUT.update(texto=' A EDGV nova retira o valor do domínio ', ok=True)
+    w.atualizar()
+    w.tabela.selectRow(0)
+    desde = len(ESTADO.chamadas)
+    w.atualizarModeloBtn.click()
+    assert esperar(lambda: ESTADO.revLote == 3 and not w.acompanhador.emAndamento(), 20), (ESTADO.revLote, w.statusLb.text())
+    posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+    assert [p['corpo'].get('aceitar_perda') for p in posts] == [None, {'motivo': 'A EDGV nova retira o valor do domínio'}], posts
+    w.close()
+    RESPOSTA_INPUT.update(respostaAntes)
+    ESTADO.revBase, ESTADO.revLote, ESTADO.perdasModelo = 2, 1, 0
+    return 'lote de r1 a r2 com confirmação e de r2 a r3 com aceite de perda'
+
+
+@cenario
+def modelo_sap_anterior_sem_coluna_quebrada():
+    """Com o SAP anterior à 3.63.0 (sem as colunas e sem as rotas do modelo), "Acompanhar Versionamento" abre sem caixa de erro, a coluna diz "não informada" e a linha da base diz que não leu."""
+    cenario_falso(modeloServidor=False)
+    try:
+        inicio = len(MENSAGENS)
+        w = abrir('Acompanhar Versionamento')
+        cabecalhos = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())]
+        col = cabecalhos.index('Modelo')
+        valores = {w.tabela.item(i, col).text() for i in range(w.tabela.rowCount())}
+        assert valores == {'não informada'}, valores
+        assert 'revisão do modelo não lida' in w.modeloLb.text(), w.modeloLb.text()
+        assert not textos('critical', inicio), textos('critical', inicio)
+        w.close()
+    finally:
+        cenario_falso(modeloServidor=True)
+    return 'não informada'
+
+
+@cenario
+def modelo_devolver_campo_com_lote_a_frente():
+    """Devolver campo com o lote à frente do arquivo (`dados.modelo` da devolução, SAP 3.63.0): a mensagem diz a revisão em que o arquivo voltou e que o clone do servidor se atualiza na finalização."""
+    ESTADO.revArquivoCampo, ESTADO.revLoteCampo = 1, 2
+    arquivo = _prepararCampo()
+    vistas = _devolverCampo(arquivo)
+    infos = [m['texto'] for m in vistas if m['tipo'] == 'information']
+    assert any('O arquivo voltou na revisão r1 do modelo, e o lote está em r2: o clone do servidor se atualiza na finalização' in t
+               for t in infos), vistas
+    return infos[-1]
+
+
+@cenario
 def item5_tipo_etapa_e_padroes_vem_do_servidor():
     """Etapa 6 'Integração': o combo de tipo de etapa e os padrões de etapas vêm do servidor."""
     w = abrir('Criar Etapas Padrão')

@@ -47,9 +47,12 @@ REQUEST_REUSED_TEXT=('O serviço recusou o pedido porque o identificador dele j�
 
 def refusal_message(error):
     """Texto de uma recusa do serviço para o operador: o do `request_reused`
-    tem frase própria, o resto vai como o serviço disse."""
+    e as recusas do modelo versionado (`model_behind`, `open_session`,
+    `field_out`, ..., e as do SAP: `modelo_atrasado`, `modelo_com_perda`;
+    `evolucao.RECUSAS`) têm frase própria, o resto vai como o serviço disse."""
     if getattr(error,'code',None)==REQUEST_REUSED: return REQUEST_REUSED_TEXT
-    return str(error)
+    from . import evolucao
+    return evolucao.frase_do_erro(error) or str(error)
 
 
 class ServiceError(ValueError):

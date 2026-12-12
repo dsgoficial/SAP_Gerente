@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 2.11.0
+
+A revisão do modelo de cada repositório fica clara na tela (obra "o motor de versionamento versiona o modelo", fase 1, decisão do chefe da DGEO de 2026-12-12). Requer o SAP 3.63.0 (colunas `modelo_rev`, `pai_modelo_rev` e `modelo_atrasado` em `GET /versionamento/repositorios`, rotas `/versionamento/modelo/*` e `dados.modelo` na devolução de campo). Contra um SAP anterior, a coluna Modelo diz "não informada", a linha da base diz que não leu e o resto segue como na 2.10.0.
+
+Novas funcionalidades:
+- "Acompanhar Versionamento" ganha a coluna Modelo ("r2", ou "r1, atrasado: pai em r2", em vermelho, com o que fazer na dica; a atividade na revisão do lote dela diz "em dia com o lote (lote atrás da base)" quando o lote está atrás, sem cor de alerta, porque o atraso é só do lote, decisão do chefe de 2026-12-12), a linha da base com a revisão corrente e a última publicação (só para ver: publicar revisão nova é só no SAP web, que mostra o relatório inteiro) e a lista dos atrasados.
+- "Atualizar modelo do lote", por ordem do gerente: simula (nada muda), mostra de qual revisão para qual, o que muda e as perdas, e só aplica com a confirmação; com perda, pede o motivo do aceite (pelo menos 10 caracteres), que fica na trilha. As atividades do lote sobem sozinhas no próximo Atualizar ou Finalizar.
+- "Preparar campo" diz em que revisão do modelo o arquivo sai; "Devolver campo" diz em que revisão ele voltou e, com o lote à frente, que o clone do servidor se atualiza na finalização.
+
+Mudanças de comportamento:
+- Cópia do módulo de versionamento do SAP Operador 4.10.0.
+- As recusas do modelo versionado (do SAP e do serviço) saem em frase com o que fazer; o `modelo_atrasado` é aviso.
+
 ## 2.10.0
 
 O metadado de qualidade sai da feição e passa a morar no SAP (obra de 2026-12-12). Requer o SAP 3.62.0 (rotas `/api/qualidade`). Contra um SAP anterior, as três telas novas respondem 404 na janela e a devolução do arquivo de campo com gestos para antes de finalizar; o resto segue como na 2.9.0.

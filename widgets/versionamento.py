@@ -29,6 +29,9 @@ from SAP_Gerente.modules.sap.api.contrato import (
     IDADE_ALERTA_DIAS, decisoesDaResposta, horaBrasilia, linhaDecisao, nomeOperador, resumoConflitos,
     rotuloIdade, rotuloLadoDaEdicao, rotuloTipoConflito, tipoDoConflito
 )
+# A revisão do modelo de cada repositório (cópia do SAP Operador; obra "o motor de
+# versionamento versiona o modelo", fase 1, SAP 3.63.0).
+from SAP_Gerente.modules.versionamento import evolucao
 
 try:
     from qgis.PyQt import sip
@@ -338,10 +341,15 @@ class AcompanharVersionamento(DialogoVersionamento):
     # repositório (`sessao_id`) e, na linha do lote, a integração dele na base
     # (`GET /versionamento/integracoes_base`, a trilha do portão). A coluna
     # Bloco e o filtro por bloco saíram na 2.6.0 (o bloco saiu do SAP 3.0).
+    # A coluna Modelo (2.11.0, obra "o motor de versionamento versiona o modelo"):
+    # a revisão do modelo de cada repositório e, no atrasado, a do pai, com a
+    # frase do que fazer na dica.
     COLUNAS = ['Id', 'Papel', 'Repositório', 'Lote', 'Atividade', 'Estado', 'Tarefa',
-               'Sessão de conflito', 'Integração na base']
+               'Sessão de conflito', 'Integração na base', 'Modelo']
     COLUNA_SESSAO = 7
     COLUNA_INTEGRACAO = 8
+    COLUNA_MODELO = 9
+    COR_ATRASADO = QtGui.QColor('#a23434')
 
     def __init__(self, controller, sap):
         super(AcompanharVersionamento, self).__init__(controller, sap)
@@ -375,6 +383,22 @@ class AcompanharVersionamento(DialogoVersionamento):
         for botao in (self.verSessaoBtn, self.historicoBtn, self.conflitosBtn):
             conflitos.addWidget(botao)
         self.layoutPrincipal.addLayout(conflitos)
+        # O modelo (2.11.0): subir o lote à revisão da base, por ordem do gerente,
+        # com simulação e confirmação; a última publicação na base só para ver
+        # (publicar revisão nova é só no SAP web).
+        modelo = QtWidgets.QHBoxLayout()
+        self.atualizarModeloBtn = QtWidgets.QPushButton('Atualizar modelo do lote', self)
+        self.atualizarModeloBtn.setToolTip('Simula a subida do lote à revisão do modelo da base, mostra o que muda '
+                                           'e as perdas, e só aplica com a sua confirmação.')
+        modelo.addWidget(self.atualizarModeloBtn)
+        modelo.addStretch(1)
+        self.layoutPrincipal.addLayout(modelo)
+        self.modeloLb = QtWidgets.QLabel('', self)
+        self.modeloLb.setObjectName('acompanharModelo')
+        self.modeloLb.setWordWrap(True)
+        self.layoutPrincipal.addWidget(self.modeloLb)
+        self.modeloPedido = None
+        self.atualizarModeloBtn.clicked.connect(self.atualizarModeloLote)
         self.ultimoDialogo = None
         self.atualizarBtn.clicked.connect(self.atualizar)
         self.acompanharBtn.clicked.connect(self.acompanhar)
@@ -417,7 +441,28 @@ class AcompanharVersionamento(DialogoVersionamento):
         except Exception as e:
             self.integracoes = []
             self.erroIntegracoes = str(e) or 'falha na leitura'
+        self.lerModeloDasBases()
         self.preencher()
+
+    def lerModeloDasBases(self):
+        # A revisão de cada base dos repositórios listados e a última publicação
+        # nela (`GET /modelo/base/:dado_producao_id`), só para ver. Leitura
+        # opcional: o SAP anterior à 3.63.0 não tem a rota, e a linha diz isso.
+        linhas = []
+        for dado in sorted({r.get('dado_producao_id') for r in self.repositorios if r.get('dado_producao_id')}):
+            try:
+                texto = evolucao.texto_publicacao(self.sap.getModeloBase(dado))
+            except Exception as e:
+                texto = 'revisão do modelo não lida ({0}).'.format(str(e) or 'falha na leitura')
+            linhas.append('Base do dado de produção {0}: {1}'.format(dado, texto))
+        atrasados = [r for r in self.repositorios if evolucao.linha_atrasada(r)]
+        if atrasados:
+            linhas.append('{0}: {1}.'.format(
+                evolucao.SELO_ATRASADO,
+                '; '.join('{0} ({1}): {2}'.format(r.get('repo_id') or r.get('id'), r.get('papel'),
+                                                 evolucao.o_que_fazer(r).rstrip('.')) for r in atrasados)))
+        self.modeloLb.setText('\n'.join(linhas))
+        self.modeloLb.setStyleSheet('color: #a23434;' if atrasados else '')
 
     def integracaoDaLinha(self, repo):
         if repo.get('papel') != 'lote':
@@ -443,11 +488,23 @@ class AcompanharVersionamento(DialogoVersionamento):
                 repo.get('id'), repo.get('papel'), repo.get('repo_id'),
                 repo.get('lote_id'), repo.get('atividade_id'),
                 repo.get('estado'), self.tarefaDaLinha(repo),
-                repo.get('sessao_id'), textoIntegracao
+                repo.get('sessao_id'), textoIntegracao, evolucao.coluna_modelo(repo, self.paiDaLinha(repo))
             ]
             for col, valor in enumerate(valores):
                 self.tabela.setItem(idx, col, QtWidgets.QTableWidgetItem('' if valor is None else str(valor)))
+            if evolucao.linha_atrasada(repo):
+                item = self.tabela.item(idx, self.COLUNA_MODELO)
+                item.setForeground(QtGui.QBrush(self.COR_ATRASADO))
+                item.setToolTip(evolucao.o_que_fazer(repo))
+            else:
+                # Em dia com o lote, e o lote atrás da base (P7): só a nota, sem cor de alerta.
+                nota = evolucao.nota_do_lote(repo, self.paiDaLinha(repo))
+                if nota:
+                    self.tabela.item(idx, self.COLUNA_MODELO).setToolTip(nota)
         self.tabela.resizeColumnsToContents()
+
+    def paiDaLinha(self, repo):
+        return next((r for r in self.repositorios if r.get('id') == repo.get('pai_id')), None)
 
     def selecionado(self):
         linhas = self.tabela.selectionModel().selectedRows()
@@ -466,8 +523,103 @@ class AcompanharVersionamento(DialogoVersionamento):
         self.acompanhador.iniciar(repo['job_id'])
 
     def tarefaTerminou(self, job):
+        pedido = self.modeloPedido
+        self.modeloPedido = None
+        if pedido is not None:
+            return self.modeloTerminou(pedido, job)
         super(AcompanharVersionamento, self).tarefaTerminou(job)
         self.atualizar()
+
+    # "Atualizar modelo do lote" (2.11.0) ------------------------------------------
+
+    def loteDaLinha(self):
+        # O lote da linha escolhida: a própria linha do lote, ou o pai da linha da
+        # atividade (o lote é quem sobe; a atividade acompanha depois).
+        repo = self.selecionado()
+        if not repo:
+            return None
+        if repo.get('papel') != 'lote':
+            repo = next((r for r in self.repositorios if r.get('id') == repo.get('pai_id')
+                         and r.get('papel') == 'lote'), None)
+            if repo is None:
+                self.showError('Aviso', 'Escolha a linha de um lote (ou de uma atividade dele).')
+                return None
+        if not repo.get('lote_id'):
+            self.showError('Aviso', 'A linha do lote não traz o lote_id.')
+            return None
+        return repo
+
+    def atualizarModeloLote(self):
+        # 1) simula (nada muda), 2) mostra o que muda e as perdas, 3) com a
+        # confirmação (e o motivo, havendo perda), aplica; cada passo é tarefa
+        # longa no serviço, lida por `GET /modelo/atualizacao/:id`.
+        repo = self.loteDaLinha()
+        if not repo:
+            return None
+        return self.pedirAtualizacaoModelo(repo, simular=True)
+
+    def pedirAtualizacaoModelo(self, repo, simular, motivo=None):
+        resposta = self.sap.atualizarModeloLote(repo['lote_id'], simular, motivo, repo.get('dado_producao_id'))
+        if not resposta:
+            return None
+        dados = resposta.get('dados') if isinstance(resposta.get('dados'), dict) else {}
+        atualizacaoId = dados.get('atualizacao_id')
+        if not atualizacaoId:
+            self.showInfo('Aviso', resposta.get('message') or 'Pedido aceito.')
+            self.atualizar()
+            return None
+        self.modeloPedido = {'repo': repo, 'simular': simular, 'atualizacao_id': atualizacaoId}
+        self.statusLb.setText('{0} do modelo do lote {1}...'.format('Simulação' if simular else 'Atualização',
+                                                                    repo.get('repo_id')))
+        self.acompanhador.iniciar(atualizacaoId, ler=self.sap.getAtualizacaoModelo,
+                                  normalizar=evolucao.job_da_atualizacao)
+        return atualizacaoId
+
+    def modeloTerminou(self, pedido, job):
+        repo = pedido['repo']
+        linha = job.get('linha') if isinstance(job.get('linha'), dict) else {}
+        if job.get('erro_leitura'):
+            self.showError('Aviso', 'O acompanhamento parou: {0}'.format(job['erro_leitura']))
+            return None
+        if job.get('state') != 'succeeded':
+            # Com o código da recusa na linha (`codigo`, pedido da WEB nos Desvios), a
+            # frase dele; sem, o `erro` como o SAP gravou.
+            erro = (evolucao.frase_da_recusa(linha.get('codigo'), linha.get('erro'),
+                                             linha.get('detalhe') if isinstance(linha.get('detalhe'), dict) else None)
+                    or linha.get('erro') or job.get('error') or resumoJob(job))
+            self.showError('Aviso', 'A {0} do modelo do lote terminou em {1}: {2}'.format(
+                'simulação' if pedido['simular'] else 'atualização', linha.get('estado') or job.get('state'), erro))
+            self.atualizar()
+            return None
+        relatorio = linha.get('relatorio') if isinstance(linha.get('relatorio'), dict) else {}
+        if not pedido['simular']:
+            frase = evolucao.frase_subida(linha.get('modelo_rev_de'), linha.get('modelo_rev_para'), None,
+                                          relatorio, 'lote') or 'O modelo do lote já estava na revisão da base.'
+            self.showInfo('Aviso', '{0} As atividades do lote sobem sozinhas no próximo Atualizar ou Finalizar.'.format(frase))
+            self.atualizar()
+            return linha
+        resumo = '\n'.join(evolucao.resumo_relatorio(relatorio, linha.get('modelo_rev_de'), linha.get('modelo_rev_para')))
+        if evolucao.rev_int(linha.get('modelo_rev_de')) == evolucao.rev_int(linha.get('modelo_rev_para')):
+            self.showInfo('Aviso', 'O lote {0} já está na revisão do modelo da base.\n{1}'.format(repo.get('repo_id'), resumo))
+            return linha
+        perdas = evolucao.total_perdas(relatorio)
+        motivo = None
+        if perdas:
+            texto, ok = QtWidgets.QInputDialog.getMultiLineText(
+                self, 'Atualizar modelo do lote',
+                '{0}\n\nA atualização perde valores. Para aplicar, escreva o motivo do aceite '
+                '(pelo menos {1} caracteres; fica na trilha):'.format(resumo, evolucao.MOTIVO_MINIMO))
+            if not ok:
+                return linha
+            try:
+                motivo = evolucao.corpo_aceite(texto)['motivo']
+            except ValueError as e:
+                self.showError('Aviso', str(e))
+                return linha
+        elif not self.showQuestion('Atualizar modelo do lote', '{0}\n\nAplicar no lote {1}?'.format(resumo, repo.get('repo_id'))):
+            return linha
+        self.pedirAtualizacaoModelo(repo, simular=False, motivo=motivo)
+        return linha
 
     def descartar(self):
         repo = self.selecionado()

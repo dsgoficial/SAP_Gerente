@@ -459,6 +459,24 @@ class Estado:
         # conflito aberta (o merge da atividade) e a integração dele na base
         # em conflito, e uma linha de atividade sem pendência nenhuma.
         self.repositoriosComPendencia = False
+        # A revisão do modelo (obra "o motor de versionamento versiona o modelo",
+        # fase 1, SAP 3.63.0; contrato da obra, seção 6.3): a da base, a do lote
+        # 10 e a do clone da atividade 90. `modeloServidor` False é o SAP
+        # anterior (sem as colunas e 404 nas rotas do modelo). A atualização do
+        # lote pelo gerente (`atualizacoesModelo`, por id) simula e aplica em
+        # tarefa lida por `GET /modelo/atualizacao/:id` (`leiturasModelo` leituras
+        # em andamento antes do fim); `perdasModelo` > 0 faz a aplicação sem
+        # aceite terminar `recusada`. `revArquivoCampo` e `revLoteCampo` vão em
+        # `dados.modelo` da devolução de campo.
+        self.modeloServidor = True
+        self.revBase = 2
+        self.revLote = 1
+        self.revAtividade = 1
+        self.perdasModelo = 0
+        self.leiturasModelo = 1
+        self.atualizacoesModelo = {}
+        self.revArquivoCampo = 1
+        self.revLoteCampo = 2
         # Preparo da base de edição (2.5.0): as origens de importação, a
         # leitura da tarefa do banco de edição e a base importada.
         self.origens = [dict(o) for o in ORIGENS_IMPORTACAO]
@@ -946,8 +964,12 @@ def rotas(estado):
             estado.geracaoClone[atividade] = relido['generation']
         estado.devolucao[atividade] = {'at': DEVOLVIDO_EM, 'versions': relido['pending_versions'],
                                        'actor': 'gerente'}
-        return 200, envelope({'repo_id': relido['repo_id'], 'head': 5,
-                              'pending_versions': relido['pending_versions']}, 'Arquivo de campo recebido')
+        dados = {'repo_id': relido['repo_id'], 'head': 5, 'pending_versions': relido['pending_versions']}
+        if estado.modeloServidor:
+            # `campo.js devolver` (contrato da obra do modelo, seção 6.2).
+            dados['modelo'] = {'rev_arquivo': estado.revArquivoCampo, 'rev_lote': estado.revLoteCampo,
+                               'atrasado': estado.revArquivoCampo < estado.revLoteCampo}
+        return 200, envelope(dados, 'Arquivo de campo recebido')
 
     def cancelarCampo(m, corpo):
         # `campo.cancelar` do servidor: gerente, `{motivo}` de 3 a 1000
@@ -1216,7 +1238,81 @@ def rotas(estado):
                            'dado_producao_id': DADO_IMPORTADO['id'], 'lote_id': None,
                            'atividade_id': None, 'estado': 'vivo', 'job_id': 'job-import-7',
                            'sessao_id': None, 'tarefa': None})
-        return 200, envelope(linhas)
+        return 200, envelope(modeloDasLinhas(linhas))
+
+    def modeloDasLinhas(linhas):
+        if not estado.modeloServidor:
+            return linhas
+        for linha in linhas:
+            if linha.get('papel') == 'lote':
+                rev, pai = estado.revLote, estado.revBase
+            elif linha.get('papel') == 'atividade':
+                rev, pai = estado.revAtividade, estado.revLote
+            else:
+                rev, pai = estado.revBase, None
+            linha.update(modelo_rev=rev, pai_modelo_rev=pai, modelo_atrasado=pai is not None and rev < pai)
+        return linhas
+
+    ROTULOS = {1: 'EDGV Topo 2.0 0.20.0', 2: 'EDGV Topo 2.0 0.21.0', 3: 'EDGV Topo 2.0 0.22.0'}
+
+    def modeloBase(m, c):
+        if not estado.modeloServidor:
+            return 404, {'message': 'Rota ausente no servidor falso.'}
+        return 200, envelope({
+            'base': {'repositorio_id': 9, 'repo_id': 'base-4', 'modelo_rev': estado.revBase,
+                     'rotulo': ROTULOS.get(estado.revBase), 'digest': 'e' * 64},
+            'revisoes': [{'model_rev': n, 'label': ROTULOS.get(n)} for n in range(1, estado.revBase + 1)],
+            'publicacoes': [{'id': 1, 'repositorio_id': 9, 'modelo_rev_de': 1, 'modelo_rev_para': 2,
+                             'rotulo_para': ROTULOS[2], 'simulacao': False, 'estado': 'publicada',
+                             'pedida_em': '2026-12-12T13:30:00Z'}],
+            'criador': {'rotulo': ROTULOS.get(estado.revBase), 'roteiro_arquivo': None, 'roteiro_sha256': None}})
+
+    def atualizarModeloLote(m, c):
+        # `POST /modelo/lote/:lote_id/atualizar` (gerente): 202 com a trilha.
+        if not estado.modeloServidor:
+            return 404, {'message': 'Rota ausente no servidor falso.'}
+        c = c or {}
+        if set(c) - {'dado_producao_id', 'simular', 'aceitar_perda'} or not isinstance(c.get('simular'), bool):
+            return recusa(400, 'corpo fora do contrato')
+        aceite = c.get('aceitar_perda')
+        if aceite is not None and len(str((aceite or {}).get('motivo') or '').strip()) < 10:
+            return recusa(400, 'O motivo do aceite precisa de pelo menos 10 caracteres.')
+        novo = len(estado.atualizacoesModelo) + 1
+        de, para = estado.revLote, estado.revBase
+        estado.atualizacoesModelo[novo] = {'corpo': c, 'leituras': 0, 'linha': {
+            'id': novo, 'repositorio_id': 1, 'modelo_rev_de': de, 'modelo_rev_para': para, 'origem': 'gerente',
+            'simulacao': c['simular'], 'perdas_nao_integradas': 0, 'estado': 'andamento', 'job_id': 'job-modelo-{0}'.format(novo),
+            'erro': None, 'relatorio': None}}
+        return 202, envelope({'atualizacao_id': novo, 'job_id': 'job-modelo-{0}'.format(novo)}, 'Atualização do modelo do lote pedida')
+
+    def atualizacaoModelo(m, c):
+        registro = estado.atualizacoesModelo.get(int(m.group(1)))
+        if registro is None:
+            return recusa(404, 'Atualização não encontrada.')
+        registro['leituras'] += 1
+        linha = registro['linha']
+        if linha['estado'] == 'andamento' and registro['leituras'] > estado.leiturasModelo:
+            corpo = registro['corpo']
+            relatorio = {'from_rev': linha['modelo_rev_de'], 'to_rev': linha['modelo_rev_para'], 'phase': 1,
+                         'dry_run': corpo['simular'],
+                         'changes': [{'kind': 'value_added', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None},
+                                     {'kind': 'label_changed', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None}],
+                         'losses': {'total': estado.perdasModelo, 'unintegrated': 0, 'by_class': {}},
+                         'accepted_loss': corpo.get('aceitar_perda'), 'warnings': []}
+            linha['relatorio'] = relatorio
+            if corpo['simular']:
+                linha['estado'] = 'simulada'
+            elif estado.perdasModelo and not corpo.get('aceitar_perda'):
+                linha.update(estado='recusada', erro='A atualização perde valores e a perda não foi aceita [model_loss_unaccepted].')
+            else:
+                linha['estado'] = 'atualizado'
+                estado.revLote = linha['modelo_rev_para']
+        return 200, envelope(dict(linha))
+
+    def modelosAtrasados(m, c):
+        if not estado.modeloServidor:
+            return 404, {'message': 'Rota ausente no servidor falso.'}
+        return 200, envelope([l for l in modeloDasLinhas(repositorios(m, c)[1]['dados']) if l.get('modelo_atrasado')])
 
     def integracoesBase(m, c):
         # `portao.listarIntegracoes`: as mais novas primeiro.
@@ -1364,6 +1460,10 @@ def rotas(estado):
         (U, r'/api/gerencia_producao/plugins', atualizarPlugins),
         (D, r'/api/gerencia_producao/plugins', apagarPlugins),
         (G, r'/api/versionamento/integracoes_base', integracoesBase),
+        (G, r'/api/versionamento/modelo/base/(\d+)', modeloBase),
+        (P, r'/api/versionamento/modelo/lote/(\d+)/atualizar', atualizarModeloLote),
+        (G, r'/api/versionamento/modelo/atualizacao/(\d+)', atualizacaoModelo),
+        (G, r'/api/versionamento/modelo/atrasados', modelosAtrasados),
         (P, r'/api/versionamento/banco_edicao', bancoEdicao),
         (G, r'/api/versionamento/banco_edicao/job/([^/]+)', jobBancoEdicao),
         (G, r'/api/versionamento/origens_importacao', lambda m, c: (200, envelope(estado.origens))),

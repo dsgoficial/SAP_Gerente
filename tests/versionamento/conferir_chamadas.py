@@ -193,6 +193,28 @@ def _corpoQualidadeInsumo(corpo, query):
     return None
 
 
+def _corpoAtualizarModeloLote(corpo, query):
+    # `{dado_producao_id?, simular: bool, aceitar_perda: {motivo} | null}`; o motivo
+    # com pelo menos 10 caracteres depois de aparar (CHECK do banco).
+    if not (isinstance(corpo, dict) and set(corpo) <= {'dado_producao_id', 'simular', 'aceitar_perda'}
+            and 'simular' in corpo and isinstance(corpo['simular'], bool)):
+        return 'corpo deve ser {dado_producao_id?, simular, aceitar_perda}, veio %r' % (corpo,)
+    if 'dado_producao_id' in corpo and not isinstance(corpo['dado_producao_id'], int):
+        return 'dado_producao_id deve ser inteiro'
+    aceite = corpo.get('aceitar_perda')
+    if aceite is not None and not (isinstance(aceite, dict) and set(aceite) == {'motivo'}
+                                   and isinstance(aceite['motivo'], str) and len(aceite['motivo'].strip()) >= 10):
+        return 'aceitar_perda deve ser null ou {motivo} com 10 caracteres ou mais, veio %r' % (aceite,)
+    return None
+
+
+def _queryAtrasados(corpo, query):
+    chaves = {par.split('=')[0] for par in (query or '').split('&') if par}
+    if not chaves <= {'lote_id', 'dado_producao_id'}:
+        return 'query fora do contrato: %s' % sorted(chaves)
+    return None
+
+
 # Seção 5 e 9.2 do contrato, e as rotas do preparo da base de edição (contrato
 # da obra SAP 3.0, 03 DEZ 2026). (método, caminho, conferência, aviso)
 CONTRATO = [
@@ -229,6 +251,13 @@ CONTRATO = [
     ('GET', r'/api/qualidade/insumo/\d+', _semCorpo, None),
     ('PUT', r'/api/qualidade/insumo/\d+', _corpoQualidadeInsumo, None),
     ('GET', r'/api/qualidade/dominios', _semCorpo, None),
+    # A revisão do modelo (2.11.0, SAP 3.63.0; contrato da obra "o motor de
+    # versionamento versiona o modelo", seção 6.3): valem pelo contrato enquanto o
+    # servidor apontado não tem `server/src/versionamento/modelo.js`.
+    ('GET', r'/api/versionamento/modelo/base/\d+', _semCorpo, None),
+    ('POST', r'/api/versionamento/modelo/lote/\d+/atualizar', _corpoAtualizarModeloLote, None),
+    ('GET', r'/api/versionamento/modelo/atualizacao/\d+', _semCorpo, None),
+    ('GET', r'/api/versionamento/modelo/atrasados', _queryAtrasados, None),
 ]
 
 

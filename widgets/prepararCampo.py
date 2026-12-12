@@ -3,6 +3,7 @@ from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 from qgis import gui
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import ErroVersionamento, mensagemErroCampo
+from SAP_Gerente.modules.versionamento import evolucao
 
 
 class PrepararCampo(QtWidgets.QDialog):
@@ -68,10 +69,15 @@ class PrepararCampo(QtWidgets.QDialog):
             # `None` é recusa do `iniciar_modo_local`, já mostrada por `checkError`.
             if preparado is None:
                 return
+            # A revisão do modelo em que o arquivo sai (2.11.0): a do lote; o
+            # clone do servidor fica nela até a devolução.
+            revisao = evolucao.texto_campo_preparado(evolucao.revisao_do_arquivo(preparado.get('caminho'))
+                                                     if preparado.get('caminho') else None)
             self.showInfo(
                 'Aviso',
                 'Arquivo de campo pronto: {0}\nLeve junto o {0}.sha256 (SHA-256 {1}), que o SAP Operador '
-                'confere ao abrir.'.format(preparado['arquivo'], preparado['sha256'])
+                'confere ao abrir.'.format(preparado['arquivo'], preparado['sha256']) +
+                ('\n' + revisao if revisao else '')
             )
         except Exception as e:
             QtWidgets.QApplication.restoreOverrideCursor()

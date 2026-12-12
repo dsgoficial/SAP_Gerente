@@ -2,10 +2,16 @@
 
 A repository may carry a model (`GET /repos/{id}/model`, capability
 `repository_model`): domains with labels and, per class, the rules a save
-must respect. The model is immutable and identified by its digest; a root
-and all its clones share it, so `Models` downloads each digest once and
-asks the service only whether the digest it knows is still the installed
-one (`?known=`).
+must respect. Each document is immutable and identified by its digest, but
+since the model is versioned inside the engine (obra "o motor de
+versionamento versiona o modelo", 2026-12-12) a root and its clones no
+longer share it: each repository has its own model revision (`model_rev`),
+and a clone behind its parent keeps the older document until it is
+upgraded. So `Models` still downloads each digest once, but remembers the
+digest it knows PER REPOSITORY and asks the service, for that repository,
+only whether it is still the installed one (`?known=`). The answer also
+carries the revision (`model_rev`, `label`, `behind`), kept per repository
+in `revision(repo)`.
 
 `ClassRules.check` applies the rules the service applies at save time
 (`Model::check` in backend/storage-gpkg/src/model.rs), with the same codes
@@ -388,15 +394,35 @@ class Models:
     def __init__(self):
         self.lock=threading.Lock()
         self.documents={}
-        self.last=None
+        # The digest each repository had installed at its last answer.
+        self.last={}
+        self.recent=None
+        # The model revision of each repository at its last answer:
+        # {'rev', 'rotulo', 'atrasado'} (None values from a service that does not say).
+        self.revisions={}
         # Full documents downloaded (the `?known=` answers are not counted).
         self.downloads=0
 
+    def revision(self,repo):
+        """The model revision `repo` answered last ({'rev', 'rotulo', 'atrasado'}), or None."""
+        with self.lock:
+            found=self.revisions.get(str(repo))
+            return dict(found) if found else None
+
     def repository(self,client,repo):
         """(model document or None, required fields per class) of `repo`."""
+        key=str(repo)
         with self.lock:
-            known=self.last if self.last in self.documents else None
+            # A repository asked for the first time offers the digest downloaded
+            # last for any repository: the service answers `unchanged` only when
+            # it is the one installed there, so a clone in the same revision as
+            # its parent still costs no download.
+            known=self.last.get(key,self.recent)
+            if known not in self.documents: known=None
             answer=client.request('/repos/'+str(repo)+'/model'+('?known='+quote(known,safe='') if known else ''))
+            rev=answer.get('model_rev')
+            self.revisions[key]={'rev':rev if isinstance(rev,int) and not isinstance(rev,bool) and rev>=1 else None,
+                                 'rotulo':answer.get('label'),'atrasado':bool(answer.get('behind'))}
             document=answer.get('model')
             if document is None: return None,{}
             digest=document.get('digest')
@@ -410,7 +436,7 @@ class Models:
                     digest=document.get('digest')
                 if len(self.documents)>=CACHE_MAX: self.documents.clear()
                 self.documents[digest]=document; self.downloads+=1
-            self.last=digest
+            self.last[key]=digest; self.recent=digest
             return document,answer.get('required') or {}
 
     def rules(self,client,repo,spec):
