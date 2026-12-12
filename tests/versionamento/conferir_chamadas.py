@@ -133,6 +133,66 @@ def _corpoBaseDeOrigem(corpo, query):
     return None
 
 
+_UUID_CANONICO = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+
+def _queryConsultaFeicao(corpo, query):
+    # `GET /qualidade/feicao/:classe/:geocodigo?repo_id=` (repo_id opcional, nada mais).
+    if corpo:
+        return 'consulta sem corpo, veio %r' % (corpo,)
+    chaves = {par.split('=')[0] for par in (query or '').split('&') if par}
+    if not chaves <= {'repo_id'}:
+        return 'consulta só aceita repo_id, veio %r' % (query,)
+    return None
+
+
+def _corpoGestos(corpo, query):
+    # `POST /qualidade/gestos` `{gestos: [{classe, geocodigo, tipo, atividade_id, motivo?, ocorrido_em}]}`.
+    if not (isinstance(corpo, dict) and set(corpo) == {'gestos'} and isinstance(corpo['gestos'], list) and corpo['gestos']):
+        return 'corpo deve ser {gestos: [..]} não vazio, veio %r' % (corpo,)
+    for gesto in corpo['gestos']:
+        chaves = {'classe', 'geocodigo', 'tipo', 'atividade_id', 'ocorrido_em'}
+        if not (isinstance(gesto, dict) and chaves <= set(gesto) <= chaves | {'motivo'}):
+            return 'gesto deve ser {classe, geocodigo, tipo, atividade_id, motivo?, ocorrido_em}, veio %r' % (gesto,)
+        if gesto['tipo'] not in ('duvida', 'duvida_resolvida', 'confirmada'):
+            return 'tipo de gesto fora do contrato: %r' % (gesto['tipo'],)
+        if not re.fullmatch(_UUID_CANONICO, str(gesto['geocodigo'])):
+            return 'geocodigo fora do UUID canônico: %r' % (gesto['geocodigo'],)
+        if not isinstance(gesto['atividade_id'], int):
+            return 'atividade_id deve ser inteiro'
+        if gesto['tipo'] == 'duvida' and not (isinstance(gesto.get('motivo'), str) and gesto['motivo'].strip()):
+            return 'a dúvida exige motivo'
+    return None
+
+
+def _querySubfase(corpo, query):
+    chaves = {par.split('=')[0] for par in (query or '').split('&') if par}
+    return None if chaves <= {'subfase_id'} and not corpo else 'só subfase_id na consulta, veio %r' % (query,)
+
+
+def _corpoRegrasSubfase(corpo, query):
+    # `PUT /qualidade/regras_subfase` `{subfase_id, regras: [{tipo_etapa_id, validacao,
+    # confirmacao_geometria, confirmacao_atributos}]}` (Desvios, frente SERVIDOR).
+    if not (isinstance(corpo, dict) and set(corpo) == {'subfase_id', 'regras'} and isinstance(corpo['subfase_id'], int)
+            and isinstance(corpo['regras'], list)):
+        return 'corpo deve ser {subfase_id, regras: [..]}, veio %r' % (corpo,)
+    for regra in corpo['regras']:
+        if not (isinstance(regra, dict) and set(regra) == {'tipo_etapa_id', 'validacao', 'confirmacao_geometria',
+                                                          'confirmacao_atributos'}):
+            return 'regra deve ser {tipo_etapa_id, validacao, confirmacao_geometria, confirmacao_atributos}, veio %r' % (regra,)
+        if not all(regra[c] is None or isinstance(regra[c], int) for c in regra):
+            return 'níveis são inteiros ou nulos, veio %r' % (regra,)
+    return None
+
+
+def _corpoQualidadeInsumo(corpo, query):
+    # `PUT /qualidade/insumo/:id` com os CINCO campos (nulo apaga).
+    campos = {'acuracia_planimetrica', 'acuracia_altimetrica', 'escala_denominador', 'data_referencia', 'fonte_descricao'}
+    if not (isinstance(corpo, dict) and set(corpo) == campos):
+        return 'corpo deve ter os cinco campos de qualidade do insumo, veio %r' % (corpo,)
+    return None
+
+
 # Seção 5 e 9.2 do contrato, e as rotas do preparo da base de edição (contrato
 # da obra SAP 3.0, 03 DEZ 2026). (método, caminho, conferência, aviso)
 CONTRATO = [
@@ -159,6 +219,16 @@ CONTRATO = [
     # servidor 3.56.0 as tem (`versionamento_route.js`, `conflitos.js`), e a
     # chamada vale pelo roteador e pelo Joi reais; sem a rota no servidor, ela
     # reprova como fora do contrato.
+    # Metadado de qualidade (2.10.0, SAP 3.62.0; contrato da obra de 2026-12-12,
+    # seção 6, e Desvios da frente SERVIDOR): valem pelo contrato enquanto o
+    # servidor apontado não tem `server/src/qualidade`.
+    ('GET', r'/api/qualidade/feicao/[^/]+/[^/]+', _queryConsultaFeicao, None),
+    ('POST', r'/api/qualidade/gestos', _corpoGestos, None),
+    ('GET', r'/api/qualidade/regras_subfase', _querySubfase, None),
+    ('PUT', r'/api/qualidade/regras_subfase', _corpoRegrasSubfase, None),
+    ('GET', r'/api/qualidade/insumo/\d+', _semCorpo, None),
+    ('PUT', r'/api/qualidade/insumo/\d+', _corpoQualidadeInsumo, None),
+    ('GET', r'/api/qualidade/dominios', _semCorpo, None),
 ]
 
 
@@ -221,7 +291,7 @@ def _rotaAceita(c):
         return bool(aviso), 'repasse recusa (403)'
     if c.get('rota'):
         return True, 'servidor'
-    if c['caminho'].startswith('/api/versionamento/'):
+    if c['caminho'].startswith(('/api/versionamento/', '/api/qualidade/')):
         padrao, erro, aviso = conferirContrato(c)
         return padrao is not None, 'contrato ' + (padrao or '?')
     return False, 'SEM ROTA'
@@ -313,7 +383,7 @@ def main():
         if not c.get('autorizacao'):
             problema = 'sem authorization'
         problema = problema or conferirSempre(c)
-        versionamento = c['caminho'].startswith('/api/versionamento/')
+        versionamento = c['caminho'].startswith(('/api/versionamento/', '/api/qualidade/'))
         if c.get('rota') and 'repasse' in c:
             # O repasse do servidor: a lista dele diz o nível (livre, gerente,
             # repositorio) ou recusa (null = 403).

@@ -1469,6 +1469,8 @@ class SapHttp:
             )
         corpo = sapcampo.corpoDaFinalizacao(registro)
         self._returnFieldFile(path, registro)
+        # Gestos de qualidade do campo (2.10.0): entre a subida e a finalização.
+        self._enviarGestosDeCampo(path, registro)
         while True:
             try:
                 return self.finishLocalModeVersioned(corpo)
@@ -1824,6 +1826,118 @@ class SapHttp:
             codigo=codigoDaRecusa(corpo),
             dados=corpo.get('dados') if isinstance(corpo, dict) else None
         )
+
+    # --- Metadado de qualidade (SAP 3.62.0, obra de 2026-12-12) ---------------
+    #
+    # A qualidade saiu da feição e mora no schema `qualidade` do SAP. Rotas do
+    # contrato da obra (seção 6, formatos nos Desvios da frente SERVIDOR), todas
+    # em `/api/qualidade` e no envelope `{message, dados}`. Sem caixa de
+    # mensagem: a recusa sobe como `ErroVersionamento` com a frase do SAP, e a
+    # tela que chamou a mostra.
+
+    def _qualidade(self, method, caminho, corpo=None):
+        # O caminho depois de `/api/qualidade/` (a tela de consulta do módulo copiado).
+        return self._qualidadeUrl(method, '{0}/qualidade/{1}'.format(self.getServer(), caminho), corpo)
+
+    def _qualidadeUrl(self, method, url, corpo=None):
+        response = self._requestSemCaixa(
+            method, url,
+            corpo=None if corpo is None else json.dumps(corpo),
+            headers={'content-type': 'application/json'} if corpo is not None else None
+        )
+        try:
+            if not response.ok:
+                raise self._erroDaResposta(response)
+            resposta = response.json()
+        finally:
+            response.close()
+        return resposta.get('dados') if isinstance(resposta, dict) and 'dados' in resposta else resposta
+
+    def getQualidadeFeicao(self, classe, geocodigo, repoId=None):
+        # `GET /qualidade/feicao/:classe/:geocodigo?repo_id=` (consulta por feição).
+        from urllib.parse import urlencode
+        consulta = '?' + urlencode({'repo_id': repoId}) if repoId not in (None, '') else ''
+        return self._qualidadeUrl('get', '{0}/qualidade/feicao/{1}/{2}{3}'.format(
+            self.getServer(), self._seg(classe), self._seg(str(geocodigo).strip().lower()), consulta))
+
+    def postGestosQualidade(self, corpo):
+        # `POST /qualidade/gestos` `{gestos: [{classe, geocodigo, tipo, atividade_id,
+        # motivo?, ocorrido_em}]}`: os gestos do arquivo de campo, na devolução.
+        # Resposta `{estados: [{classe, geocodigo, estado}]}`.
+        return self._qualidadeUrl('post', '{0}/qualidade/gestos'.format(self.getServer()), corpo)
+
+    def getRegrasQualidadeSubfase(self, subfaseId=None):
+        # `GET /qualidade/regras_subfase[?subfase_id=]`: `[{id, subfase_id, subfase,
+        # tipo_etapa_id, tipo_etapa, validacao, confirmacao_geometria, confirmacao_atributos}]`.
+        consulta = '?subfase_id={0}'.format(int(subfaseId)) if subfaseId is not None else ''
+        dados = self._qualidadeUrl('get', '{0}/qualidade/regras_subfase{1}'.format(self.getServer(), consulta))
+        return dados if isinstance(dados, list) else []
+
+    def putRegrasQualidadeSubfase(self, subfaseId, regras):
+        # `PUT /qualidade/regras_subfase` `{subfase_id, regras: [{tipo_etapa_id, validacao,
+        # confirmacao_geometria, confirmacao_atributos}]}`: a lista INTEIRA da subfase
+        # (a etapa que sai da lista deixa de atestar). Devolve a lista gravada.
+        return self._qualidadeUrl('put', '{0}/qualidade/regras_subfase'.format(self.getServer()),
+                                  {'subfase_id': int(subfaseId), 'regras': list(regras)})
+
+    def getQualidadeInsumo(self, insumoId):
+        # `GET /qualidade/insumo/:id`: `{id, nome, acuracia_planimetrica, acuracia_altimetrica,
+        # escala_denominador, data_referencia, fonte_descricao}`.
+        return self._qualidadeUrl('get', '{0}/qualidade/insumo/{1}'.format(self.getServer(), int(insumoId)))
+
+    def putQualidadeInsumo(self, insumoId, dados):
+        # `PUT /qualidade/insumo/:id` com os CINCO campos (nulo apaga).
+        campos = ('acuracia_planimetrica', 'acuracia_altimetrica', 'escala_denominador', 'data_referencia', 'fonte_descricao')
+        return self._qualidadeUrl('put', '{0}/qualidade/insumo/{1}'.format(self.getServer(), int(insumoId)),
+                                  {c: dados.get(c) for c in campos})
+
+    def getDominiosQualidade(self):
+        # `GET /qualidade/dominios`: `{validacao, confirmacao_geometria, confirmacao_atributos,
+        # nivel_completude, confiabilidade, tipo_evento}`, cada um `[{code, nome}]`.
+        dados = self._qualidadeUrl('get', '{0}/qualidade/dominios'.format(self.getServer()))
+        return dados if isinstance(dados, dict) else {}
+
+    GESTOS_POR_LOTE = 5000
+
+    def _enviarGestosDeCampo(self, caminho, registro):
+        # Os gestos que o operador marcou em campo (tabela `sap_gestos` do arquivo,
+        # contrato `sapcampo` versão 2) vão ao SAP DEPOIS da subida do arquivo e ANTES
+        # da finalização, e cada um aceito ganha a marca de enviado no arquivo (a
+        # devolução repetida não os manda de novo; a marca, como a do envio, muda os
+        # bytes depois da subida, e o servidor não compara a `sap_gestos`). A recusa
+        # para a devolução sem finalizar: finalizar atestaria a feição que o operador
+        # deixou em dúvida.
+        nome = os.path.basename(caminho)
+        try:
+            pendentes = sapcampo.lerGestos(caminho, pendentes=True)
+        except sapcampo.SapCampoError as e:
+            raise ErroVersionamento(
+                'Os gestos de qualidade do arquivo de campo {0} não foram lidos ({1}). A atividade não foi '
+                'finalizada.'.format(nome, e))
+        # Em lotes: o Joi do SAP aceita até 5.000 gestos por corpo
+        # (`qualidade_schema.js`), e cada lote aceito é marcado antes do próximo.
+        for inicio in range(0, len(pendentes), self.GESTOS_POR_LOTE):
+            lote = pendentes[inicio:inicio + self.GESTOS_POR_LOTE]
+            try:
+                corpo = sapcampo.corpoDosGestos(registro['atividade_id'], lote)
+            except sapcampo.SapCampoError as e:
+                raise ErroVersionamento(
+                    'Os gestos de qualidade do arquivo de campo {0} não foram lidos ({1}). A atividade não foi '
+                    'finalizada.'.format(nome, e))
+            try:
+                self.postGestosQualidade(corpo)
+            except ErroVersionamento as erro:
+                raise ErroVersionamento(
+                    'O SAP recusou os gestos de qualidade do arquivo de campo {0} ({1}). O arquivo já foi devolvido; a '
+                    'atividade não foi finalizada, para nenhuma feição em dúvida ser atestada. Corrija e use "Devolver '
+                    'campo" de novo.'.format(nome, erro), status=erro.status, codigo=erro.codigo, dados=erro.dados)
+            try:
+                sapcampo.marcarGestosEnviados(caminho, [g['id'] for g in lote])
+            except sapcampo.SapCampoError as e:
+                raise ErroVersionamento(
+                    'O SAP recebeu os gestos de qualidade do arquivo de campo {0}, mas a marca de enviado não foi '
+                    'gravada nele ({1}). A atividade não foi finalizada: use "Devolver campo" de novo.'.format(nome, e))
+        return len(pendentes)
 
     def _campoUrl(self, activityId):
         return '{0}/versionamento/atividade/{1}/campo'.format(self.getServer(), int(activityId))

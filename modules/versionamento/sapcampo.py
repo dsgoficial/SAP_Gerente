@@ -59,6 +59,32 @@ os objetos de controle que o serviço compara na devolução (`dsg_*`, `v_*` e
 do `controle_acervo`), nem com tabela de classe (`f_<hash>`): o serviço não a
 compara, e uma escrita nela depois do download não vira `field_tampered`.
 
+Gestos do operador em campo (versão 2 do contrato, SAP Operador 4.9.0 e SAP
+Gerente 2.9.0, obra do metadado de qualidade de 2026-12-12): sem rede, o
+"Marcar em dúvida", o "Resolver dúvida" e o "Vista e confirmada" ficam na tabela
+`sap_gestos` do próprio arquivo, uma linha por gesto, e o "Devolver campo" do
+SAP Gerente os manda ao SAP 3.0 (`POST /api/qualidade/gestos`) ANTES de
+finalizar, porque a conclusão da atividade atesta a UT inteira menos o que está
+em dúvida. O gesto é exceção: o arquivo não guarda um gesto por feição.
+
+    coluna       tipo     quem grava  conteúdo
+    id           INTEGER  Operador    chave (rowid; sem AUTOINCREMENT, que criaria a
+                                      `sqlite_sequence` no arquivo)
+    classe       TEXT     Operador    a classe (dataset do repositório)
+    geocodigo    TEXT     Operador    o `dsg_id` da feição (UUID canônico)
+    tipo         TEXT     Operador    'duvida', 'duvida_resolvida' ou 'confirmada'
+    motivo       TEXT     Operador    obrigatório na dúvida
+    ocorrido_em  TEXT     Operador    instante ISO 8601 em UTC
+    enviado_em   TEXT     Gerente     instante em que o SAP 3.0 aceitou o gesto
+
+A `sap_gestos` segue as regras da `sap_campo`: fora do `gpkg_contents` e com
+nome que não casa com `dsg_*`, `v_*` nem `*_dsg_*` (o serviço não a compara, e
+a escrita nela depois do download não vira `field_tampered`; a frente MOTOR da
+obra prova isso no `field_file.rs`). O "Preparar campo" a cria vazia; um
+arquivo da versão 1 (preparado por um SAP Gerente anterior) é lido, e a tabela
+nasce no primeiro gesto. O SAP Gerente anterior à 2.9.0 recusa o arquivo da
+versão 2 ("Atualize o plugin"), e por isso nenhum gesto se perde calado.
+
 Sem dependência do QGIS nem do pacote do plugin (só a biblioteca padrão): o
 módulo é copiado igual para o SAP Gerente, e as provas o usam fora do QGIS.
 """
@@ -72,7 +98,10 @@ import sqlite3
 from pathlib import Path
 
 TABELA='sap_campo'
-VERSAO_CONTRATO=1
+VERSAO_CONTRATO=2
+# As versões do contrato que este plugin lê: a 1 não tem a `sap_gestos`, que
+# nasce no primeiro gesto.
+VERSOES_LIDAS=(1,2)
 SUFIXO_SHA256='.sha256'
 COLUNAS_CONTROLE=('data_inicio','data_fim','nome_usuario','usuario_uuid')
 COLUNAS_ENVIO=('enviado_sha256','enviado_repo_id','enviado_seq','enviado_divergente')
@@ -92,9 +121,25 @@ DDL='''CREATE TABLE sap_campo (
   enviado_seq INTEGER,
   enviado_divergente TEXT
 )'''
+# Os gestos do operador em campo (versão 2 do contrato).
+TABELA_GESTOS='sap_gestos'
+DDL_GESTOS='''CREATE TABLE IF NOT EXISTS sap_gestos (
+  id INTEGER PRIMARY KEY,
+  classe TEXT NOT NULL,
+  geocodigo TEXT NOT NULL,
+  tipo TEXT NOT NULL CHECK (tipo IN ('duvida', 'duvida_resolvida', 'confirmada')),
+  motivo TEXT,
+  ocorrido_em TEXT NOT NULL,
+  enviado_em TEXT
+)'''
+COLUNAS_GESTOS=('id','classe','geocodigo','tipo','motivo','ocorrido_em','enviado_em')
+TIPOS_GESTO=('duvida','duvida_resolvida','confirmada')
+# Teto do motivo, como o da justificativa das outras rotas do SAP 3.0.
+MOTIVO_MAXIMO=1000
 # Os padrões dos objetos de controle que o serviço compara na devolução
 # (`field_file.rs`, CONTROL_SCHEMA). A tabela não pode casar com nenhum.
 PADROES_DE_CONTROLE_DO_SERVICO=('dsg_*','v_*','*_dsg_*')
+_UUID_CANONICO=re.compile('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 # O `usuarioUuid()` do Joi do `finalizar_modo_local` é `guid({ version: 'uuidv4' })`.
 _UUID_V4=re.compile('[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}',re.IGNORECASE)
 _HEX64=re.compile('[0-9a-f]{64}')
@@ -167,6 +212,9 @@ def criar(caminho,atividade_id,pacote,moldura):
         try:
             db.execute('DROP TABLE IF EXISTS '+TABELA)
             db.execute(DDL)
+            # Os gestos de uma ida anterior do mesmo clone não valem nesta.
+            db.execute('DROP TABLE IF EXISTS '+TABELA_GESTOS)
+            db.execute(DDL_GESTOS)
             db.execute('INSERT INTO '+TABELA+' (k, versao_contrato, atividade_id, pacote, moldura) VALUES (1, ?, ?, ?, ?)',
                        (VERSAO_CONTRATO,int(atividade_id),json.dumps(pacote,ensure_ascii=False),moldura.strip()))
             db.execute('COMMIT')
@@ -201,9 +249,10 @@ def ler(caminho):
     if len(linha)!=1:
         raise SapCampoError('A tabela '+TABELA+' do arquivo '+nome+' tem '+str(len(linha))+' linhas, e o contrato diz uma.')
     registro=dict(zip(COLUNAS,linha[0]))
-    if registro['versao_contrato']!=VERSAO_CONTRATO:
+    if registro['versao_contrato'] not in VERSOES_LIDAS:
         raise SapCampoError('A tabela '+TABELA+' do arquivo '+nome+' é da versão '+str(registro['versao_contrato'])+
-                            ' do contrato, e este plugin lê a versão '+str(VERSAO_CONTRATO)+'. Atualize o plugin.')
+                            ' do contrato, e este plugin lê as versões '+', '.join(str(v) for v in VERSOES_LIDAS)+
+                            '. Atualize o plugin.')
     try:
         pacote=json.loads(registro['pacote'])
     except (TypeError,ValueError):
@@ -239,6 +288,28 @@ def instante(texto):
     if valor.tzinfo is None:
         raise SapCampoError('instante sem fuso horário: '+bruto)
     return valor.astimezone(datetime.timezone.utc).replace(microsecond=0).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def instanteDoGesto(texto=None):
+    """O instante de um gesto em UTC COM o milissegundo ('2026-12-03T11:00:00.123Z'; sem fração
+    quando ela é zero), o de agora sem `texto`. O SAP grava os gestos de uma devolução num ato
+    só, com o índice único (ato, classe, geocódigo, tipo, ocorrido_em) e ON CONFLICT DO NOTHING
+    (Desvios do contrato, frente SERVIDOR, (d)): com o segundo truncado, a dúvida marcada de
+    novo no mesmo segundo da anterior seria descartada calada e o estado final mudaria."""
+    if texto in (None,''):
+        valor=datetime.datetime.now(datetime.timezone.utc)
+    else:
+        bruto=str(texto).strip()
+        legivel=bruto[:-1]+'+00:00' if bruto.endswith(('Z','z')) else bruto
+        try:
+            valor=datetime.datetime.fromisoformat(legivel)
+        except ValueError:
+            raise SapCampoError('instante ilegível: '+bruto) from None
+        if valor.tzinfo is None:
+            raise SapCampoError('instante sem fuso horário: '+bruto)
+    valor=valor.astimezone(datetime.timezone.utc)
+    milis=valor.microsecond//1000
+    return valor.strftime('%Y-%m-%dT%H:%M:%S')+('.%03d'%milis if milis else '')+'Z'
 
 
 def segundos(texto):
@@ -319,3 +390,110 @@ def lerSha256(caminho):
         return None
     valor=(texto.split() or [''])[0].lower()
     return valor if _HEX64.fullmatch(valor) else None
+
+
+# Gestos do operador em campo (versão 2 do contrato) ------------------------------
+
+def conferirGesto(classe,geocodigo,tipo,motivo=None):
+    """(classe, geocódigo, tipo, motivo) conferidos; SapCampoError com o motivo da recusa.
+    A dúvida exige o motivo; nos outros dois ele é opcional."""
+    classe=str(classe or '').strip()
+    geocodigo=str(geocodigo or '').strip().lower()
+    if not classe:
+        raise SapCampoError('O gesto precisa da classe da feição.')
+    if not _UUID_CANONICO.fullmatch(geocodigo):
+        raise SapCampoError('O geocódigo da feição ('+str(geocodigo)+') não é um UUID canônico: salve a feição antes do gesto.')
+    if tipo not in TIPOS_GESTO:
+        raise SapCampoError('Gesto desconhecido: '+str(tipo)+'.')
+    texto=str(motivo or '').strip() or None
+    if tipo=='duvida' and not texto:
+        raise SapCampoError('Informe o motivo da dúvida: ele fica registrado e tira a feição da atestação da atividade.')
+    if texto is not None and len(texto)>MOTIVO_MAXIMO:
+        raise SapCampoError('O motivo passa de '+str(MOTIVO_MAXIMO)+' caracteres.')
+    return classe,geocodigo,tipo,texto
+
+
+def gravarGesto(caminho,classe,geocodigo,tipo,motivo=None,ocorrido_em=None):
+    """Grava um gesto na `sap_gestos` (criada aqui no arquivo da versão 1). Devolve a linha gravada."""
+    classe,geocodigo,tipo,texto=conferirGesto(classe,geocodigo,tipo,motivo)
+    quando=instanteDoGesto(ocorrido_em)
+    db=_escrita(caminho)
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        try:
+            if db.execute('SELECT count(*) FROM sqlite_master WHERE type = ? AND name = ?',('table',TABELA)).fetchone()[0]!=1:
+                raise SapCampoError('O arquivo '+_nome(caminho)+' não tem a tabela '+TABELA+': não é um arquivo de campo do SAP.')
+            db.execute(DDL_GESTOS)
+            cursor=db.execute('INSERT INTO '+TABELA_GESTOS+' (classe, geocodigo, tipo, motivo, ocorrido_em) VALUES (?, ?, ?, ?, ?)',
+                              (classe,geocodigo,tipo,texto,quando))
+            identificador=cursor.lastrowid
+            db.execute('COMMIT')
+        except BaseException:
+            db.execute('ROLLBACK')
+            raise
+    except sqlite3.Error as erro:
+        raise SapCampoError('Não foi possível gravar o gesto na tabela '+TABELA_GESTOS+' do arquivo '+_nome(caminho)+': '+str(erro)) from None
+    finally:
+        db.close()
+    return {'id':identificador,'classe':classe,'geocodigo':geocodigo,'tipo':tipo,'motivo':texto,'ocorrido_em':quando,'enviado_em':None}
+
+
+def lerGestos(caminho,pendentes=False):
+    """Os gestos do arquivo, na ordem em que foram gravados; [] sem a tabela (arquivo da versão 1
+    sem gesto). `pendentes`: só os que o SAP 3.0 ainda não aceitou."""
+    if not os.path.isfile(str(caminho)):
+        raise SapCampoError('GeoPackage de campo não encontrado: '+_nome(caminho)+'.')
+    try:
+        db=_leitura(caminho)
+    except sqlite3.Error as erro:
+        raise SapCampoError('O arquivo '+_nome(caminho)+' não abre como GeoPackage: '+str(erro)) from None
+    try:
+        try:
+            existe=db.execute('SELECT count(*) FROM sqlite_master WHERE type = ? AND name = ?',('table',TABELA_GESTOS)).fetchone()[0]
+            if not existe: return []
+            linhas=db.execute('SELECT '+', '.join(COLUNAS_GESTOS)+' FROM '+TABELA_GESTOS+
+                              (' WHERE enviado_em IS NULL' if pendentes else '')+' ORDER BY id').fetchall()
+        except sqlite3.Error as erro:
+            raise SapCampoError('A tabela '+TABELA_GESTOS+' do arquivo '+_nome(caminho)+' não tem as colunas do contrato: '+str(erro)) from None
+    finally:
+        db.close()
+    return [dict(zip(COLUNAS_GESTOS,linha)) for linha in linhas]
+
+
+def estadoDosGestos(gestos):
+    """{(classe, geocódigo): o último gesto}, o que vale para cada feição (a dúvida aberta é a
+    marcada sem resolução depois dela)."""
+    estado={}
+    for gesto in gestos:
+        estado[(gesto['classe'],gesto['geocodigo'])]=gesto
+    return estado
+
+
+def corpoDosGestos(atividade_id,gestos):
+    """O corpo do `POST /api/qualidade/gestos` (contrato da obra, seção 6): um item por gesto,
+    na ordem em que foram feitos, com o instante de cada um."""
+    itens=[]
+    for gesto in gestos:
+        classe,geocodigo,tipo,motivo=conferirGesto(gesto['classe'],gesto['geocodigo'],gesto['tipo'],gesto.get('motivo'))
+        item={'classe':classe,'geocodigo':geocodigo,'tipo':tipo,'atividade_id':int(atividade_id),
+              'ocorrido_em':instanteDoGesto(gesto['ocorrido_em'])}
+        if motivo is not None: item['motivo']=motivo
+        itens.append(item)
+    return {'gestos':itens}
+
+
+def marcarGestosEnviados(caminho,ids,enviado_em=None):
+    """Marca os gestos aceitos pelo SAP 3.0 (SAP Gerente, "Devolver campo"): a devolução repetida
+    não os manda de novo."""
+    ids=[int(i) for i in ids]
+    if not ids: return 0
+    quando=instante(enviado_em) if enviado_em else datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    db=_escrita(caminho)
+    try:
+        cursor=db.execute('UPDATE '+TABELA_GESTOS+' SET enviado_em = ? WHERE enviado_em IS NULL AND id IN ('+
+                          ', '.join('?' for _ in ids)+')',(quando,*ids))
+        return cursor.rowcount
+    except sqlite3.Error as erro:
+        raise SapCampoError('Não foi possível marcar os gestos enviados no arquivo '+_nome(caminho)+': '+str(erro)) from None
+    finally:
+        db.close()

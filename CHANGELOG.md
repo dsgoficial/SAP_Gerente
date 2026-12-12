@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 2.10.0
+
+O metadado de qualidade sai da feição e passa a morar no SAP (obra de 2026-12-12). Requer o SAP 3.62.0 (rotas `/api/qualidade`). Contra um SAP anterior, as três telas novas respondem 404 na janela e a devolução do arquivo de campo com gestos para antes de finalizar; o resto segue como na 2.9.0.
+
+Novas funcionalidades:
+- "Consulta da Feição": a tela de consulta do SAP Operador 4.9.0 (estado de qualidade, eventos, fontes, versões, linhagem e decisões de conflito), pela feição selecionada na camada ativa (clone aberto só para ver ou GeoPackage de campo) ou por classe e geocódigo digitados. Substitui o histórico da feição no painel "só para ver". Sem os gestos: quem marca é o operador.
+- "Regras de Qualidade por Subfase": por subfase e tipo de etapa, o nível de validação, de confirmação da geometria e de confirmação dos atributos que a conclusão da atividade atesta, com os domínios lidos do SAP.
+- "Gerenciador de Insumos" ganha a opção de linha "Qualidade do insumo", com os cinco campos (acurácia planimétrica e altimétrica, denominador da escala, data de referência e fonte).
+
+Mudanças de comportamento:
+- Cópia do módulo de versionamento do SAP Operador 4.9.0.
+- "Devolver campo" lê os gestos de qualidade que o operador marcou no arquivo de campo (tabela `sap_gestos`) e os envia ao SAP (`POST /qualidade/gestos`) antes de finalizar a atividade; se o envio falha, a atividade não é finalizada e a devolução pode ser repetida (os gestos já enviados não vão de novo). O arquivo de campo gerado sai na versão 2 do contrato, que o SAP Operador anterior ao 4.9.0 recusa com "Atualize o plugin".
+- As nove colunas de qualidade somem do formulário das feições sozinhas: os campos vêm do `spec` do repositório.
+
 ## 2.9.0
 
 A carta ortoimagem passa a ter um padrão único de classes, o da EDGV Topo 2.0, fixo no Ferramentas de Edição (decisão do chefe da DGEO, 2026-12-12). Requer o SAP 3.61.0, que recusa no login o SAP Gerente abaixo da 2.9.0.

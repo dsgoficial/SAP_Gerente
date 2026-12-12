@@ -50,6 +50,7 @@ from qgis.core import (Qgis,QgsCoordinateReferenceSystem,QgsCoordinateTransform,
 from . import andamento
 from . import model as model_rules
 from . import provider as versioning
+from . import qualidade as quality
 from . import values
 from .client import ServiceError,query,refusal_message
 from .conflitos import nucleo as conflict_rules
@@ -73,8 +74,8 @@ PULL_UNAVAILABLE_TEMPLATE='A atualização com {0} é pedida pelo SAP: abra o pa
 PULL_UNSAVED=PULL_UNSAVED_TEMPLATE.format('o lote')
 PULL_UNAVAILABLE=PULL_UNAVAILABLE_TEMPLATE.format('o lote')
 
-OPERATIONS={'insert':'Inclusão','update':'Alteração','delete':'Exclusão','deprecate':'Depreciação'}
-LINEAGE_OPERATIONS={'split':'divisão','fuse':'fusão','deprecate':'depreciação','redistribute':'substituição','cancel':'cancelamento'}
+LINEAGE_OPERATIONS={'split':'divisão','fuse':'fusão','deprecate':'depreciação','reclassify':'reclassificação',
+                    'redistribute':'substituição','cancel':'cancelamento'}
 CONFLICT_FIELDS={'$geometry':'Geometria','$feature':'Feição'}
 CONFLICT_SIDES={'base':'da base','ours':'do destino','theirs':'da origem','result':'do resultado composto'}
 GEOMETRY_REASONS={'self_intersection':'autointerseção','ring_self_intersection':'autointerseção de anel',
@@ -141,7 +142,12 @@ def resolution_reason(item,choice,reason,summary=None,discarded=None,other_label
 # versionamento/backend/service/src/lineage_ops.rs, `reason`, e
 # backend/sync/src/lineage.rs, `operate`). Aqui a recusa vem antes do pedido.
 LINEAGE_REASON_REQUIRED={'split':'Informe o motivo da divisão: ele fica registrado na linhagem, porque a feição original deixa de existir.',
-                         'fuse':'Informe o motivo da fusão: ele fica registrado na linhagem, porque as feições originais deixam de existir.'}
+                         'fuse':'Informe o motivo da fusão: ele fica registrado na linhagem, porque as feições originais deixam de existir.',
+                         'deprecate':'Informe o motivo da depreciação: ele fica registrado na linhagem, porque a feição deixa de existir.',
+                         'reclassify':'Informe o motivo da mudança de classe: ele fica registrado na linhagem.'}
+# A reclassificação (obra do metadado de qualidade, contrato M3): o motor grava um
+# evento `other` com o motivo prefixado por isto.
+RECLASSIFY_PREFIX='reclassify: '
 
 
 def lineage_reason(operation,reason):
@@ -168,24 +174,20 @@ def json_text(value):
     return json.dumps(value,ensure_ascii=False,indent=2,allow_nan=False)
 
 
-def operation_label(event):
-    operation=event.get('operation')
-    if operation in OPERATIONS: return OPERATIONS[operation]
-    return 'Inclusão' if event.get('before') is None else 'Exclusão' if event.get('after') is None else 'Alteração'
-
-
 def lineage_text(lineage):
-    """Antecessoras e sucessoras de uma identidade."""
+    """Antecessoras e sucessoras de uma identidade (a reclassificação vem com `kind`)."""
     def members(items):
         return ', '.join(m['id']+('' if m.get('alive') else ' (ausente)') for m in items) or 'nenhuma'
+    def kind(event):
+        operation=event.get('kind') or event['operation']
+        return LINEAGE_OPERATIONS.get(operation,operation)
     lines=[]
     for event in lineage.get('predecessors') or []:
-        lines.append('Antecessoras: '+members(event['predecessors'])+' · '+LINEAGE_OPERATIONS.get(event['operation'],event['operation'])+
+        lines.append('Antecessoras: '+members(event['predecessors'])+' · '+kind(event)+
                      ' por '+event['actor']+' em '+event['at']+' · motivo: '+event['reason'])
     for event in lineage.get('successors') or []:
         lines.append(('Sucessoras: '+members(event['successors']) if event['successors'] else 'Sem sucessoras')+' · '+
-                     LINEAGE_OPERATIONS.get(event['operation'],event['operation'])+
-                     ' por '+event['actor']+' em '+event['at']+' · motivo: '+event['reason'])
+                     kind(event)+' por '+event['actor']+' em '+event['at']+' · motivo: '+event['reason'])
     return '\n'.join(lines) or 'Sem linhagem: a identidade não veio de divisão ou fusão nem foi depreciada.'
 
 
@@ -1190,8 +1192,14 @@ LINEAGE_PENDING_SETTING='productiontools:versionamento:linhagem_sem_resposta'
 LINEAGE_PENDING_LIMIT=50
 
 
+def lineage_originals(operation,body):
+    """As identidades que a operação tira de circulação: a `id` da divisão, da
+    depreciação e da reclassificação, as `ids` da fusão."""
+    return [body['id']] if 'id' in body else list(body.get('ids') or [])
+
+
 def lineage_pending_key(repo,operation,dataset,body):
-    originals=[body['id']] if operation=='split' else sorted(body.get('ids') or [])
+    originals=sorted(lineage_originals(operation,body)) if operation=='fuse' else lineage_originals(operation,body)
     return json.dumps([repo,operation,dataset,originals],ensure_ascii=False)
 
 
@@ -1214,18 +1222,29 @@ def lineage_already_saved(client,repo,operation,dataset,body,reason):
     """A resposta da operação que já estava gravada (como a do serviço, com
     `already_saved`), lida da linhagem das originais, ou None: alguma original
     ainda viva, sem evento desta operação com este motivo, ou a leitura falhou."""
-    originals=[body['id']] if operation=='split' else list(body.get('ids') or [])
+    originals=lineage_originals(operation,body)
     found=None
+    def same(event):
+        # A reclassificação o motor grava como `other`, com o motivo prefixado por
+        # `reclassify: `, e a leitura a devolve com `kind` 'reclassify' (contrato da obra, M3).
+        kind=event.get('kind') or event.get('operation')
+        told=event.get('reason')
+        return kind==operation and (told==reason or told==RECLASSIFY_PREFIX+str(reason))
     for dsg_id in originals:
         try: lineage=client.request('/repos/'+repo+'/lineage'+query(dataset=dataset,id=dsg_id))
         except ServiceError: return None
         if not isinstance(lineage,dict) or lineage.get('alive') is not False: return None
-        event=next((e for e in lineage.get('successors') or [] if e.get('operation')==operation and e.get('reason')==reason),None)
+        event=next((e for e in lineage.get('successors') or [] if same(e)),None)
         if event is None: return None
         successors=[m.get('id') for m in event.get('successors') or []]
         if found is not None and successors!=found: return None
         found=successors
+    if found is None: return None
+    if operation=='deprecate': return {'already_saved':True}
     if not found: return None
+    if operation=='reclassify':
+        return {'successor':{'dataset':body.get('target_dataset'),'id':found[0]},
+                'deprecated':{'dataset':dataset,'id':originals[0]},'already_saved':True}
     return {'parts':found,'already_saved':True} if operation=='split' else {'result':found[0],'already_saved':True}
 
 
@@ -1236,6 +1255,15 @@ def reload_layer(layer):
 def lineage_request(client,layer,parts,operation,body,attempts):
     """Um salvamento de linhagem: geração atual, request_id estável para o mesmo conteúdo, releitura da camada.
     A repetição da operação que caiu depois de gravada volta com `already_saved` (J6)."""
+    answer=lineage_post(client,parts,operation,body,attempts)
+    reload_layer(layer)
+    return answer
+
+
+def lineage_post(client,parts,operation,body,attempts):
+    """O pedido de linhagem sem reler camada nenhuma (o redesenho no salvamento o faz no meio
+    do commit, com o buffer aberto): a geração lida agora vai em `expected_generation`, e a
+    resposta traz `expected_generation` e `generation` para o provedor seguir a geração."""
     repo=parts['repo']
     status=client.request('/repos/'+repo+'/status')
     payload=dict(body,expected_generation=status['generation'],dataset=parts['dataset'])
@@ -1258,9 +1286,10 @@ def lineage_request(client,layer,parts,operation,body,attempts):
             lineage_pending(lambda p:p.pop(pending,None))
             if answer is not None:
                 # A tentativa que caiu gravou: é um salvamento novo, e o próximo
-                # desfazer é o dele, não o alvo de um desfazer sem resposta.
+                # desfazer é o dele, não o alvo de um desfazer sem resposta. A geração
+                # de antes não se sabe (a tentativa que caiu leu outra): sem
+                # `expected_generation`, o redesenho relê o status.
                 versioning.drop_pending_undo(parts['service'],repo)
-                reload_layer(layer)
                 return answer
         # Outra recusa (geração vencida, corpo inválido) ou o 5xx não dizem se a
         # tentativa que caiu gravou: ela continua guardada.
@@ -1269,7 +1298,7 @@ def lineage_request(client,layer,parts,operation,body,attempts):
     if pending in lineage_pending(): lineage_pending(lambda p:p.pop(pending,None))
     # Um salvamento novo: o próximo desfazer é o dele (provider.undo_save).
     versioning.drop_pending_undo(parts['service'],repo)
-    reload_layer(layer)
+    if isinstance(answer,dict): answer=dict(answer,expected_generation=status['generation'])
     return answer
 
 
@@ -1328,39 +1357,11 @@ def fuse(client,layer,prevail,reason,attempts):
     return (LINEAGE_ALREADY_SAVED+' '+text if answer.get('already_saved') else text),answer
 
 
-def history(client,repo,dataset,dsg_id,after=0):
-    """(eventos, linhagem ou None) de uma identidade."""
-    events=client.request('/repos/'+repo+'/history'+query(dataset=dataset,id=dsg_id,after=after,limit=100)).get('events') or []
-    try: lineage=client.request('/repos/'+repo+'/lineage'+query(dataset=dataset,id=dsg_id))
-    except ServiceError: lineage=None
-    return events,lineage
-
-
-class HistoryDialog(QDialog):
-    def __init__(self,parent,title,events,lineage,rules=None):
-        super().__init__(parent)
-        self.events=events; self.rules=rules
-        self.setWindowTitle('Histórico · '+title); self.setObjectName('dsgHistoryDialog'); self.resize(820,520)
-        layout=QVBoxLayout(self)
-        self.table=QTableWidget(len(events),3); self.table.setObjectName('historyEvents')
-        self.table.setHorizontalHeaderLabels(['Operação','Autor','Quando'])
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        for row,event in enumerate(events):
-            for column,text in enumerate((operation_label(event),event.get('actor',''),event.get('occurred_at',''))):
-                self.table.setItem(row,column,QTableWidgetItem(str(text)))
-        self.table.horizontalHeader().setStretchLastSection(True); layout.addWidget(self.table)
-        self.details=QPlainTextEdit(); self.details.setReadOnly(True); layout.addWidget(self.details)
-        self.table.itemSelectionChanged.connect(self.selected)
-        self.lineage=QLabel(lineage_text(lineage) if lineage is not None else 'Linhagem não lida.')
-        self.lineage.setWordWrap(True); self.lineage.setObjectName('historyLineage'); layout.addWidget(self.lineage)
-        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Close); buttons.rejected.connect(self.reject); layout.addWidget(buttons)
-
-    def selected(self):
-        row=self.table.currentRow()
-        if 0<=row<len(self.events):
-            event=self.events[row]
-            self.details.setPlainText('\n'.join(model_rules.change_lines(self.rules,event.get('before'),event.get('after')))+'\n\n'+json_text(event))
+# A consulta por feição (obra do metadado de qualidade, 2026-12-12) substitui o
+# "Histórico da feição" (HistoryDialog), que lia só o histórico do clone, parava
+# em 100 eventos e não mostrava a atividade: a consulta lê do SAP 3.0 o estado de
+# qualidade, os eventos com o contexto de produção, as fontes, as versões, a
+# linhagem navegável e as decisões (`consulta.py`).
 
 
 class VersioningPanel(QDialog):
@@ -1380,11 +1381,17 @@ class VersioningPanel(QDialog):
     nenhum, e devolve a frase do resumo: o botão "Ver no mapa" do aviso.
     `presence()` (opcional) lê as UTs do lote com edição não integrada (GeoJSON
     4326), mostradas na camada "Presença no lote", só leitura, com o nome do
-    operador."""
+    operador.
+
+    `atividade_id` (obra do metadado de qualidade, 2026-12-12) é a atividade em
+    execução: os gestos de exceção ("Marcar em dúvida", "Resolver dúvida" e
+    "Vista e confirmada") a levam ao SAP. Sem ela (só para ver), os gestos não
+    aparecem; a consulta da feição aparece sempre."""
     def __init__(self,parent,iface,serviceBase,versionamento,conflicts=None,somenteLeitura=False,pull=None,
-                 divergence=None,presence=None,changed=None):
+                 divergence=None,presence=None,changed=None,atividade_id=None):
         super().__init__(parent)
         self.iface=iface; self.serviceBase=serviceBase; self.versionamento=dict(versionamento or {})
+        self.atividade_id=atividade_id
         self.repo=self.versionamento.get('repo_id'); self.conflicts=conflicts; self.pullAction=pull; self.attempts={}
         self.divergenceAction=divergence; self.presenceAction=presence; self.presenceLayer=None; self.changedAction=changed
         # De onde vem o pull: 'a base' na integração do lote, 'o lote' nas demais.
@@ -1394,22 +1401,34 @@ class VersioningPanel(QDialog):
         self.setWindowTitle('Versionamento da atividade'); self.setObjectName('dsgVersioningPanel'); self.resize(480,240)
         layout=QVBoxLayout(self)
         info=QLabel('Repositório '+str(self.repo)+' · papel '+str(self.versionamento.get('papel'))+
-                    ('. Aberto só para ver: o histórico lê o clone do operador, e desfazer, dividir e fundir ficam com ele.'
+                    ('. Aberto só para ver: a consulta da feição lê o SAP, e desfazer, dividir, fundir, depreciar e mudar '
+                     'de classe ficam com o operador.'
                      if self.somenteLeitura else
-                     '. Desfazer, dividir e fundir são salvamentos no clone e valem enquanto ele vive.'))
+                     '. Desfazer, dividir, fundir, depreciar e mudar de classe são salvamentos no clone e valem enquanto '
+                     'ele vive. O dividir e o fundir do QGIS ficam desligados nas camadas versionadas.'))
         info.setWordWrap(True); info.setObjectName('versioningInfo'); layout.addWidget(info)
         row=QHBoxLayout(); layout.addLayout(row)
         self.undoButton=self.button(row,'versioningUndo','Desfazer último salvamento',self.undo)
-        self.button(row,'versioningHistory','Histórico da feição',self.history)
+        self.queryButton=self.button(row,'versioningQuery','Consulta da feição',self.query)
         row=QHBoxLayout(); layout.addLayout(row)
         self.splitButton=self.button(row,'versioningSplit','Dividir feição',self.split)
         self.fuseButton=self.button(row,'versioningFuse','Fundir feições',self.fuse)
+        row=QHBoxLayout(); layout.addLayout(row)
+        self.deprecateButton=self.button(row,'versioningDeprecate','Depreciar feição',self.deprecate)
+        self.reclassifyButton=self.button(row,'versioningReclassify','Mudar de classe',self.reclassify)
+        # Gestos de exceção do operador (a conclusão da atividade atesta a UT inteira,
+        # menos o que estiver em dúvida): sobre a feição selecionada, sem percorrer.
+        row=QHBoxLayout(); layout.addLayout(row)
+        self.gestureButtons={}
+        for tipo,name in (('duvida','versioningDoubt'),('duvida_resolvida','versioningDoubtResolved'),('confirmada','versioningConfirmed')):
+            self.gestureButtons[tipo]=self.button(row,name,quality.GESTOS[tipo],lambda tipo=tipo:self.gesture(tipo))
+            self.gestureButtons[tipo].setVisible(not self.somenteLeitura and self.atividade_id is not None)
         row=QHBoxLayout(); layout.addLayout(row)
         self.pull=self.button(row,'versioningPull',andamento.pull_button_text(self.versionamento),self.update_from_parent)
         self.pull.setVisible(callable(pull) and not self.somenteLeitura)
         self.conflictsButton=self.button(row,'versioningConflicts','Conflitos pendentes',self.open_conflicts)
         self.conflictsButton.setVisible(callable(conflicts) and not self.somenteLeitura)
-        for button in (self.undoButton,self.splitButton,self.fuseButton):
+        for button in (self.undoButton,self.splitButton,self.fuseButton,self.deprecateButton,self.reclassifyButton):
             button.setVisible(not self.somenteLeitura)
         row=QHBoxLayout(); layout.addLayout(row)
         self.presenceButton=self.button(row,'versioningPresence','Presença no lote',self.show_presence)
@@ -1537,15 +1556,58 @@ class VersioningPanel(QDialog):
         text,_=fuse(self.client,layer,prevail,reason,self.attempts)
         self.message(text+' Pode ser desfeita enquanto o clone vive.')
 
-    def history(self,show=True):
-        layer=self.active()
-        parts,source,selected=lineage_target(layer)
-        if len(selected)!=1: raise ValueError('Selecione uma feição da camada ativa para ver o histórico.')
-        dsg_id=selected[0][0]
-        events,lineage=history(self.client,parts['repo'],parts['dataset'],dsg_id)
-        dialog=HistoryDialog(self,dsg_id,events,lineage,getattr(source,'rules',None))
-        if show: dialog.exec()
+    def query(self,show=True):
+        """"Consulta da feição": a feição selecionada na camada ativa (do clone, ou do
+        GeoPackage de campo), lida do SAP 3.0 (`consulta.py`), com os gestos quando há
+        atividade em execução."""
+        from . import consulta
+        classe,geocodigo,repo=consulta.selected_target(self.active())
+        dialog=consulta.FeatureQueryDialog(self,self.client,classe,geocodigo,repo or self.repo,
+                                           atividade_id=None if self.somenteLeitura else self.atividade_id)
+        if show: dialog.show()
         return dialog
+
+    def deprecate(self,reason=None):
+        """"Depreciar feição": a feição selecionada deixa de existir sem sucessora (a rota
+        `lineage/deprecate` do serviço, que não tinha botão)."""
+        self.refuseReadOnly()
+        from . import linhagem
+        layer=self.active()
+        if reason is None:
+            dialog=Form(self,'Depreciar feição',[('reason','Motivo da depreciação (obrigatório, fica na linhagem)','multiline','')],
+                        validate=lambda answer:lineage_reason('deprecate',answer['reason']) and None)
+            if dialog.exec()!=QDialog.DialogCode.Accepted: return
+            reason=dialog.values()['reason']
+        text,_=linhagem.deprecate(self.client,layer,reason,self.attempts)
+        self.message(text+' Pode ser desfeita enquanto o clone vive.')
+
+    def reclassify(self,target=None,attributes=None,reason=None):
+        """"Mudar de classe": a feição selecionada passa a outra classe do clone, com
+        geocódigo novo e linhagem (`lineage/reclassify`, contrato da obra, M3)."""
+        self.refuseReadOnly()
+        from . import linhagem
+        layer=self.active()
+        geometry=None
+        if target is None:
+            dialog=linhagem.ReclassifyDialog(self,self.client,layer)
+            if dialog.exec()!=QDialog.DialogCode.Accepted: return
+            target,attributes,reason,geometry=dialog.result_values()
+        text,_=linhagem.reclassify(self.client,layer,target,attributes,reason,self.attempts,geometry_hex_value=geometry)
+        self.message(text+' Pode ser desfeita enquanto o clone vive.')
+
+    def gesture(self,tipo,motivo=None):
+        """Gesto de exceção sobre a feição selecionada (POST /api/qualidade/gesto)."""
+        self.refuseReadOnly()
+        from . import consulta
+        classe,geocodigo,_=consulta.selected_target(self.active())
+        if tipo=='duvida' and motivo is None:
+            dialog=Form(self,quality.GESTOS[tipo],[('motivo','Motivo da dúvida (obrigatório)','multiline','')],
+                        validate=lambda answer:quality.corpo_gesto(classe,geocodigo,tipo,self.atividade_id,answer['motivo']) and None)
+            if dialog.exec()!=QDialog.DialogCode.Accepted: return
+            motivo=dialog.values()['motivo']
+        estado=quality.gestuar(self.client,quality.corpo_gesto(classe,geocodigo,tipo,self.atividade_id,motivo))
+        self.message(consulta.gesture_text(tipo,classe,geocodigo,estado))
+        return estado
 
     def update_from_parent(self):
         """"Atualizar com o lote" ("com a base" na integração do lote): recusa com edição

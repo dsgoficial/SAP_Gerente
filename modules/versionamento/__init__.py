@@ -25,7 +25,7 @@ def registrar(iface=None):
     """Registra o provedor, liga o salvamento em lote das camadas que entram no
     projeto e os avisos de salvamento. Idempotente."""
     from qgis.core import QgsProject
-    from . import provider
+    from . import provider,salvamento
     from .painel import SaveReports
     provider.register_provider()
     if not _state['hooked']:
@@ -33,11 +33,16 @@ def registrar(iface=None):
         _state['hooked']=True
     if _state['reports'] is None:
         _state['reports']=SaveReports(iface)
+    # Obra do metadado de qualidade (2026-12-12): divisão e fusão nativas recusadas no
+    # salvamento e desligadas nas camadas versionadas; redesenho perguntado por par.
+    salvamento.registrar(iface)
     return _state['reports']
 
 
 def desregistrar():
     from qgis.core import QgsProject
+    from . import salvamento
+    salvamento.desregistrar()
     if _state['hooked']:
         try: QgsProject.instance().layersAdded.disconnect(_attach)
         except TypeError: pass

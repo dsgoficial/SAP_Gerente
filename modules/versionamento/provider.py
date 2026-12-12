@@ -358,6 +358,21 @@ def set_overlap_decider(callback):
     _overlap_decider=callback if callable(callback) else None
 
 
+# O que o salvamento confere antes de planejar (obra do metadado de qualidade,
+# 2026-12-12): `callback(provedor, camada)` recusa a divisão e a fusão nativas do
+# QGIS e pergunta o redesenho (`salvamento.guard`), levantando LocalRefusal, ou
+# devolve o ajuste do salvamento desta camada (None, nenhum): `skip_deleted(fid)`
+# (exclusão que não vai), `merged(fid)` (inserida que vira a alteração da apagada
+# de mesma identidade) e `redirected(fid)` ((identidade, estado) da sucessora da
+# reclassificação já gravada: a inserida não vai). Sem gancho, o salvamento é o de antes.
+_save_guard=None
+
+
+def set_save_guard(callback):
+    global _save_guard
+    _save_guard=callback if callable(callback) else None
+
+
 def state_value(state,name):
     """Valor de um campo (ou da geometria, `$geometry`) num estado `{id, properties, geometry}`."""
     if state is None: return None
@@ -1374,6 +1389,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         # serviço também mudou depois de "Recarregar camada" (_overlaps).
         self._edit_bases={}
         self._refusal=None; self._save=None; self.save_log=[]; self._added_ids={}; self._writer=uuid4().hex
+        self._adjust=None
         self.open_stats={}; self._reloading=False
         # Rules of the class in the repository model (None without model), and
         # whether the buffer is checked against them before a save (a test
@@ -1640,7 +1656,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         the save is refused as a whole: every write method then returns
         False and nothing reaches the service. The whole buffer is also sent
         here, in one request."""
-        self._refusal=None; self._violations=[]
+        self._refusal=None; self._violations=[]; self._adjust=None
         self._save=SaveRecord(hooked=True,generation_before=self.generation); self._log_save()
         if self._read_only:
             self._refusal=('local',READ_ONLY_REFUSAL)
@@ -1650,6 +1666,8 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         if buffer is None: return
         try:
             connection=self._connection(); self._save.actor=connection.actor()
+            # Divisão e fusão nativas recusadas, redesenho perguntado (`salvamento.guard`).
+            adjust=self._adjust=_save_guard(self,layer) if _save_guard is not None else None
             problems=[]; found=[]
             planned=[]
             def check(action):
@@ -1662,8 +1680,14 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                 if fid<0 or fid in deleted: continue
                 check(lambda fid=fid:self._plan_change(fid,attributes.get(fid,{}),geometries.get(fid)))
             for fid,feature in sorted(buffer.addedFeatures().items()):
+                if adjust is not None and adjust.redirected(fid) is not None: continue
+                merged=adjust.merged(fid) if adjust is not None else None
+                if merged is not None:
+                    check(lambda feature=feature,merged=merged:self._plan_redraw(merged,feature))
+                    continue
                 check(lambda feature=feature:self._plan_add(feature))
             for fid in sorted(deleted):
+                if adjust is not None and adjust.skip_deleted(fid): continue
                 check(lambda fid=fid:self._plan_delete(fid))
             if problems:
                 raise LocalRefusal('Salvamento recusado antes de enviar; nada foi gravado. '+' '.join(problems[:20])+
@@ -1688,6 +1712,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         """End of a commit (afterCommitChanges/afterRollBack): later direct write calls are their own saves.
         The edit bases of features no longer in the buffer are forgotten."""
         if self._save is not None: self._save.finished=True
+        self._adjust=None
         self._prune_edit_bases(layer)
 
     # Edição sobre geração vencida ----------------------------------------------
@@ -1851,6 +1876,18 @@ class DsgVersioningProvider(QgsVectorDataProvider):
     def _plan_delete(self,fid):
         dsg_id,_=self._current(fid)
         return Operation('delete',dsg_id)
+
+    def _plan_redraw(self,dsg_id,qgs_feature):
+        """Redesenho que o operador disse ser a MESMA feição: a apagada `dsg_id` fica, com os
+        atributos dela e a geometria desenhada (a identidade e o histórico não se perdem)."""
+        row=self._cache.by_id(str(dsg_id)) if self._cache is not None else None
+        if row is None:
+            raise LocalRefusal('Redesenho de '+str(dsg_id)+': a feição apagada não está na leitura atual da camada; recarregue a camada.')
+        feature=values.loads(row[1])
+        label=self._label(dsg_id)
+        geometry=self._geometry_to_api(qgs_feature.geometry(),label) if qgs_feature.hasGeometry() else feature.get('geometry')
+        desired={'id':str(dsg_id),'properties':dict(feature.get('properties') or {}),'geometry':geometry}
+        return Operation('put',str(dsg_id),desired,changed=(GEOMETRY_KEY,))
 
     def _plan_add(self,qgs_feature):
         attributes=qgs_feature.attributes()
@@ -2243,6 +2280,12 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             for feature in features:
                 attributes=feature.attributes()
                 dsg_id=attributes[self._id_index] if len(attributes)>self._id_index and not values.is_null(attributes[self._id_index]) else self._added_ids.get(feature.id())
+                # Redesenho (`salvamento`): a desenhada virou a apagada (mesma feição) ou a
+                # sucessora da reclassificação; o fid é o da identidade que ficou.
+                adjust=self._adjust
+                if adjust is not None:
+                    redirected=adjust.redirected(feature.id())
+                    dsg_id=adjust.merged(feature.id()) or (redirected[0] if redirected is not None else dsg_id)
                 row=self._cache.by_id(str(dsg_id)) if dsg_id is not None else None
                 if row is None:
                     self.pushError('Feição adicionada sem leitura de volta do serviço; recarregue a camada.')

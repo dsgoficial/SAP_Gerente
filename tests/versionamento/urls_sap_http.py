@@ -27,7 +27,9 @@ METODO = {
 }
 # Os helpers que montam a URL a partir do endpoint que recebem: o endpoint é
 # conferido onde o helper é chamado.
-GENERICOS = {"{1}", "api", "versionamento/servico/{1}"}
+# `qualidade/{1}` é o `_qualidade` da tela de consulta copiada (2.10.0): cada
+# rota da qualidade tem o seu endereço explícito no método que a chama.
+GENERICOS = {"{1}", "api", "versionamento/servico/{1}", "qualidade/{1}"}
 SERVICO = 'versionamento/servico/'
 
 

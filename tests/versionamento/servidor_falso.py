@@ -743,6 +743,52 @@ def associarInsumosLote(estado, corpo):
     return 201, envelope({'ids': [1, 2]}, 'Insumos associados com sucesso')
 
 
+# Metadado de qualidade (2.10.0, SAP 3.62.0) -----------------------------------
+DOMINIOS_QUALIDADE = {
+    'validacao': [{'code': 1, 'nome': 'Validada'}, {'code': 2, 'nome': 'Validada com ressalva'}],
+    'confirmacao_geometria': [{'code': 1, 'nome': 'Confirmada em campo'}, {'code': 2, 'nome': 'Confirmada na imagem'}],
+    'confirmacao_atributos': [{'code': 1, 'nome': 'Confirmados em campo'}, {'code': 2, 'nome': 'Confirmados em fonte'}],
+    'nivel_completude': [], 'confiabilidade': [], 'tipo_evento': [],
+}
+CAMPOS_INSUMO = ('acuracia_planimetrica', 'acuracia_altimetrica', 'escala_denominador', 'data_referencia',
+                 'fonte_descricao')
+
+
+def gravarRegrasQualidade(estado, corpo):
+    # O Joi do servidor: `{subfase_id, regras: [{tipo_etapa_id, validacao,
+    # confirmacao_geometria, confirmacao_atributos}]}`, chave a mais é 400.
+    chaves = {'tipo_etapa_id', 'validacao', 'confirmacao_geometria', 'confirmacao_atributos'}
+    if not (isinstance(corpo, dict) and set(corpo) == {'subfase_id', 'regras'} and isinstance(corpo['regras'], list)
+            and all(isinstance(r, dict) and set(r) == chaves for r in corpo['regras'])):
+        return _recusa400('Regras de qualidade inválidas.')
+    subfase = corpo['subfase_id']
+    outras = [r for r in getattr(estado, 'regrasQualidade', []) if r['subfase_id'] != subfase]
+    novas = [dict(r, id=i + 1, subfase_id=subfase, subfase='Subfase {0}'.format(subfase), tipo_etapa='Etapa')
+             for i, r in enumerate(corpo['regras'])]
+    estado.regrasQualidade = outras + novas
+    return 200, envelope(novas, 'Regras de qualidade gravadas')
+
+
+def gravarQualidadeInsumo(estado, insumoId, corpo):
+    if not (isinstance(corpo, dict) and set(corpo) == set(CAMPOS_INSUMO)):
+        return _recusa400('Os cinco campos de qualidade do insumo são obrigatórios.')
+    if not hasattr(estado, 'qualidadeInsumo'):
+        estado.qualidadeInsumo = {}
+    estado.qualidadeInsumo[insumoId] = dict(corpo)
+    return 200, envelope(dict(corpo, id=insumoId), 'Qualidade do insumo gravada')
+
+
+def gravarGestosQualidade(estado, corpo):
+    gestos = (corpo or {}).get('gestos') if isinstance(corpo, dict) else None
+    if not (isinstance(gestos, list) and gestos):
+        return _recusa400('Gestos inválidos.')
+    if not hasattr(estado, 'gestosQualidade'):
+        estado.gestosQualidade = []
+    estado.gestosQualidade.extend(gestos)
+    return 200, envelope({'estados': [{'classe': g.get('classe'), 'geocodigo': g.get('geocodigo'),
+                                       'estado': {'gestos': [g]}} for g in gestos]}, 'Gestos gravados')
+
+
 def rotas(estado):
     def job(m, corpo):
         jobId = m.group(1)
@@ -1384,6 +1430,18 @@ def rotas(estado):
         (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)', descreverSessao),
         (G, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)/items', itensSessao),
         (P, r'/api/versionamento/servico/repos/([^/]+)/sessions/([^/]+)/resolve', resolverSessao),
+        # Metadado de qualidade (2.10.0, SAP 3.62.0): formas dos Desvios da
+        # frente SERVIDOR no contrato da obra de 2026-12-12.
+        (G, r'/api/qualidade/dominios', lambda m, c: (200, envelope(DOMINIOS_QUALIDADE))),
+        (G, r'/api/qualidade/regras_subfase', lambda m, c: (200, envelope(
+            [dict(r) for r in getattr(estado, 'regrasQualidade', [])]))),
+        (U, r'/api/qualidade/regras_subfase', lambda m, c: gravarRegrasQualidade(estado, c)),
+        (G, r'/api/qualidade/insumo/(\d+)', lambda m, c: (200, envelope(
+            dict({'id': int(m.group(1)), 'nome': 'Insumo {0}'.format(m.group(1))},
+                 **getattr(estado, 'qualidadeInsumo', {}).get(int(m.group(1)), dict.fromkeys(CAMPOS_INSUMO)))))),
+        (U, r'/api/qualidade/insumo/(\d+)', lambda m, c: gravarQualidadeInsumo(estado, int(m.group(1)), c)),
+        (G, r'/api/qualidade/feicao/([^/]+)/([^/]+)', lambda m, c: (404, envelope(None, 'Feição desconhecida.'))),
+        (P, r'/api/qualidade/gestos', lambda m, c: gravarGestosQualidade(estado, c)),
         (G, r'/api/producao/dado_producao', dadoProducao),
         (P, r'/api/producao/dado_producao', lambda m, c: (201, envelope(None, 'Dado de produção criado'))),
         (G, r'/api/producao/tipo_dado_producao', lambda m, c: (200, envelope([

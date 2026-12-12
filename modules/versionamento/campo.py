@@ -421,6 +421,50 @@ class GuardaDeCampo(QObject):
             pass
 
 
+# Gestos do operador em campo (obra do metadado de qualidade, 2026-12-12) -------
+# Sem rede, o gesto ("Marcar em dúvida", "Resolver dúvida", "Vista e confirmada")
+# fica na tabela `sap_gestos` do próprio GeoPackage (contrato em `sapcampo.py`,
+# versão 2), e o SAP Gerente o manda ao SAP 3.0 no "Devolver campo".
+
+def caminhoDaCamada(layer):
+    return layer.source().split('|')[0]
+
+
+def alvoDeCampo(layer):
+    """(caminho do GeoPackage, classe, geocódigo) da única feição selecionada na camada de campo ativa."""
+    dados=dadosDeCampo(layer) if layer is not None else None
+    if dados is None or layer.providerType()!='ogr':
+        raise CampoError('Ative uma camada do GeoPackage de campo e selecione nela UMA feição.')
+    selecionadas=layer.selectedFeatures()
+    if len(selecionadas)!=1:
+        raise CampoError('Selecione UMA feição na camada de campo ativa.')
+    feature=selecionadas[0]
+    if feature.id()<0 or (layer.isEditable() and feature.id() in (layer.editBuffer().addedFeatures() if layer.editBuffer() else {})):
+        raise CampoError('A feição selecionada ainda não foi gravada no arquivo: salve a camada antes do gesto.')
+    index=layer.fields().indexOf(ID_FIELD)
+    geocodigo=feature.attribute(index) if index>=0 else None
+    if geocodigo is None or not model_rules.is_canonical_uuid(str(geocodigo)):
+        raise CampoError('A feição selecionada não tem geocódigo (dsg_id) válido: salve a camada antes do gesto.')
+    return caminhoDaCamada(layer),str(dados.get('dataset')),str(geocodigo)
+
+
+def gravarGestoDeCampo(layer,tipo,motivo=None):
+    """Grava o gesto sobre a feição selecionada no próprio GeoPackage; devolve a linha gravada."""
+    from . import sapcampo
+    caminho,classe,geocodigo=alvoDeCampo(layer)
+    try:
+        return sapcampo.gravarGesto(caminho,classe,geocodigo,tipo,motivo)
+    except sapcampo.SapCampoError as erro:
+        raise CampoError(str(erro)) from None
+
+
+def gestoAtual(layer):
+    """O último gesto gravado no arquivo para a feição selecionada, ou None."""
+    from . import sapcampo
+    caminho,classe,geocodigo=alvoDeCampo(layer)
+    return sapcampo.estadoDosGestos(sapcampo.lerGestos(caminho)).get((classe,geocodigo))
+
+
 # Configuração da atividade que o DsgTools casa por `uri().table()` --------------
 # Os algoritmos de apelidos e ações do DsgTools acham a camada pela tabela do
 # endereço, que a camada `ogr` do GeoPackage de campo não tem (é o caminho do

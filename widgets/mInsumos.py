@@ -107,8 +107,25 @@ class MInsumos(MDialog):
                 'tooltip': 'Carregar geometria no QGIS',
                 'iconPath': self.getUploadIconPath(),
                 'callback': lambda b, row=row: self.handleLoad(row)
+            },
+            # Os cinco campos de qualidade do insumo (SAP 3.62.0, obra do metadado de
+            # qualidade): a conclusão da atividade os leva às feições que atesta.
+            {
+                'tooltip': 'Qualidade do insumo',
+                'iconPath': os.path.join(os.path.abspath(os.path.dirname(__file__)), '..', 'icons', 'config.png'),
+                'callback': lambda b, row=row: self.handleQuality(row)
             }
         ]
+
+    def handleQuality(self, row):
+        from SAP_Gerente.widgets.qualidade import QualidadeInsumo
+        try:
+            dialogo = QualidadeInsumo(self.sap, self.getRowData(row)['id'], self)
+        except Exception as e:
+            self.showError('Aviso', str(e))
+            return None
+        dialogo.show()
+        return dialogo
 
     def getRowIndex(self, rowId):
         if not rowId:

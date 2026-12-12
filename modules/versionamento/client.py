@@ -142,6 +142,15 @@ class Client:
         if isinstance(answer,dict) and 'dados' in answer: return answer['dados']
         return answer
 
+    def sap_post(self,path,body,method='POST'):
+        """POST (ou PUT) numa rota do SAP (`path` depois de `/api`) com o corpo JSON, devolvendo
+        o `dados` do envelope (o gesto do operador, obra do metadado de qualidade). A
+        recusa sai como ServiceError com o status e a frase do SAP (`message`)."""
+        text=json.dumps(body,ensure_ascii=False,allow_nan=False)
+        answer=json.loads(self.request_text(path,text,method,base=self.sap_base()))
+        if isinstance(answer,dict) and 'dados' in answer: return answer['dados']
+        return answer
+
     def divergence_features(self,activity_id,bbox=None,srid=4326,limit=None):
         """O que o lote mudou ao redor da atividade desde a última atualização do clone
         (`GET /api/versionamento/atividade/:id/divergencia/feicoes`, contrato da obra da

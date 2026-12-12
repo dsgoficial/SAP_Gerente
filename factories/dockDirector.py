@@ -95,6 +95,7 @@ from SAP_Gerente.widgets.versionamento import (
     VersionarLote, AcompanharVersionamento, CriarIntegracaoLote,
     CriarBancoEdicao, ImportarBancoComoBase, ConflitosVersionamento
 )
+from SAP_Gerente.widgets.qualidade import ConsultaFeicao, RegrasQualidadeSubfase
 
 class DockDirector:
     def constructSapMDock(self, dockSapBuilder, controller, qgis, sap):
@@ -304,6 +305,16 @@ class DockDirector:
                 {
                     "name" : 'Criar Integração do Lote',
                     "widget" : lambda: CriarIntegracaoLote(controller, sap)
+                },
+                # Metadado de qualidade (2.10.0, SAP 3.62.0): a qualidade mora no SAP,
+                # não na feição.
+                {
+                    "name" : 'Consulta da Feição',
+                    "widget" : lambda: ConsultaFeicao(controller, sap)
+                },
+                {
+                    "name" : 'Regras de Qualidade por Subfase',
+                    "widget" : lambda: RegrasQualidadeSubfase(controller, sap)
                 },
                 {
                     "name" : 'Copiar Unidades de Trabalho',
