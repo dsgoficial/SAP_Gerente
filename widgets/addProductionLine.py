@@ -3,6 +3,23 @@ from qgis.PyQt import QtCore, uic, QtWidgets, QtGui
 import json
 from SAP_Gerente.widgets.inputDialogV2  import InputDialogV2
 
+def normalizeProductionLine(linha):
+    """O JSON oficial do configuracoes_producao no contrato do SAP 3.0.
+
+    O arquivo traz `tipo_produto_id` e `versao`, do SAP 2.3.5. No SAP 3.0 o
+    campo é `subtipo_produto_id`, com os mesmos códigos (`fluxo_schema.js` do
+    servidor), e `versao` não existe: o servidor recusa as duas chaves. A
+    conversão evita editar uma cópia do arquivo à mão.
+    """
+    if not isinstance(linha, dict):
+        return linha
+    linha = dict(linha)
+    if 'tipo_produto_id' in linha:
+        tipo = linha.pop('tipo_produto_id')
+        linha.setdefault('subtipo_produto_id', tipo)
+    linha.pop('versao', None)
+    return linha
+
 class AddProductionLine(InputDialogV2):
 
     def __init__(self, controller, qgis, sap, parent=None):
@@ -23,9 +40,11 @@ class AddProductionLine(InputDialogV2):
     def getFileData(self):
         filePath = self.pathFileLe.text()
         data = ''
-        with open(filePath, 'r') as f:
+        # UTF-8 explícito: os JSONs do configuracoes_producao têm acento, e o
+        # padrão do Windows (cp1252) os lia errado.
+        with open(filePath, 'r', encoding='utf-8') as f:
             data = f.read()
-        return json.loads(data)
+        return normalizeProductionLine(json.loads(data))
 
     def getData(self):
         return {
@@ -45,15 +64,12 @@ class AddProductionLine(InputDialogV2):
         if not self.validInput():
             self.showError('Aviso', 'Preencha todos os campos e selecione um arquivo (.json) com a linha de produção!')
             return
-        linha = self.getData()['linha_producao']
-        if isinstance(linha, dict) and 'tipo_produto_id' in linha:
-            # SAP 3.0: o campo é `subtipo_produto_id` (os códigos são os mesmos do
-            # tipo_produto do SAP 2.3.5), e o servidor recusa o nome antigo.
-            self.showError('Aviso', 'O arquivo usa "tipo_produto_id". No SAP 3.0 o campo da linha de produção é "subtipo_produto_id" (mesmos códigos): renomeie no JSON.')
+        try:
+            message = self.sap.createProductLine(self.getData())
+        except Exception as e:
+            # A janela fica aberta com o motivo, para corrigir o arquivo.
+            self.showError('Aviso', str(e))
             return
-        
-        message = self.sap.createProductLine(self.getData())
-
         message and self.showInfo('Aviso', message)
         self.accept()
 

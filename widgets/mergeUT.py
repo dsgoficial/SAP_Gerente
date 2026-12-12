@@ -59,7 +59,7 @@ class MergeUT(QtWidgets.QDialog):
             self.showError('Aviso', "Selecione apenas uma feição de merge!")
             return
         feat = selectedFeatures[0]
-        ewkt = self.qgis.geometryToEwkt( feat.geometry(), layer.crs().authid(), 'EPSG:4326' )
+        ewkt = self.qgis.geometryToEwkt( feat.geometry(), layer.crs().authid(), 'EPSG:4674' )
         self.ewktLe.setText(ewkt)
 
     @QtCore.pyqtSlot(bool)

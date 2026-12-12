@@ -123,7 +123,7 @@ class CreateInputs(DockWidget):
                 if data[field] == '' and field in ['nome', 'caminho']:
                     self.showError('Aviso', 'Os campos "Nome" e "Caminho" da camada deve ser preenchido!')
                     return
-            data['geom'] = self.qgis.geometryToEwkt( feat['geometry'], layer.crs().authid(), 'EPSG:4326' )
+            data['geom'] = self.qgis.geometryToEwkt( feat['geometry'], layer.crs().authid(), 'EPSG:4674' )
             inputs.append(data)
         try:
             message = self.sap.createInputs(

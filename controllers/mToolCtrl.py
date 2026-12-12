@@ -386,7 +386,7 @@ class MToolCtrl(QObject):
                 except Exception:
                     self.showErrorMessageBox(self.dockSap, 'Aviso', f'Tipo do campo ${field} inválido!')
                     return
-            data['geom'] = self.qgis.geometryToEwkt( feat['geometry'], layer.crs().authid(), 'EPSG:4326' )
+            data['geom'] = self.qgis.geometryToEwkt( feat['geometry'], layer.crs().authid(), 'EPSG:4674' )
             if not self.qgis.isValidEpsg(data['epsg']):
                 self.showErrorMessageBox(self.dockSap, 'Aviso', 'Há "EPSG" inválido!')
                 return

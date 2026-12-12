@@ -781,7 +781,9 @@ class SapHttp:
         response = self.httpPostJson(
             url="{0}/producao/unidade_trabalho".format(self.getServer()),
             postData={
-                'lote_id': lotId,
+                # O id do lote chega do servidor como texto (BIGINT no JSON do
+                # node-postgres), e a rota cobra número estrito.
+                'lote_id': int(lotId),
                 'subfase_ids': subphaseIds,
                 'unidades_trabalho': workUnits
             }   
@@ -958,6 +960,8 @@ class SapHttp:
         return self._apiDelete('producao/configuracao/perfil_menu', 'perfil_menu_ids', data)
 
     def createAllActivities(self, data):
+        # O lote como número: ver loadWorkUnit.
+        data = dict(data, lote_id=int(data['lote_id']))
         response = self.httpPostJson(
             url="{0}/producao/atividades/todas".format(self.getServer()),
             postData=data,

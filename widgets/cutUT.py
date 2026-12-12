@@ -60,7 +60,7 @@ class CutUT(QtWidgets.QDialog):
             return
         ewkts = []
         for feat in selectedFeatures:
-            ewkt = self.qgis.geometryToEwkt( feat.geometry(), layer.crs().authid(), 'EPSG:4326' )
+            ewkt = self.qgis.geometryToEwkt( feat.geometry(), layer.crs().authid(), 'EPSG:4674' )
             ewkts.append(ewkt)
         self.ewktLe.setText('|'.join(ewkts))
 

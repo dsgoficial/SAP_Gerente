@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2.8.1
+
+Correção (achada pelo guia "Configurar a produção no SAP 3.0", ensaio de 2026-12-11):
+- "Carregar Unidades de Trabalho", "Cortar", "Fundir" e "Remodelar Unidade de Trabalho" e "Carregar Insumos" mandavam a geometria em EPSG:4326, e o SAP 3.0 exige 4674 (`producao/trabalho_schema.js` e `insumo_schema.js`): o servidor recusava a carga inteira. Agora a geometria vai em 4674, e a feição MultiPolygon de uma parte vai como POLYGON, como a coluna pede; com mais de uma parte, o plugin recusa com o número de partes.
+- "Carregar Unidades de Trabalho" e "Criar Todas as Atividades" mandavam o `lote_id` como texto (o id chega do servidor como texto, BIGINT), e as duas rotas cobram número estrito: o lote vai como número.
+- "Editar Linhas de Produção › Adicionar" aceita o JSON oficial do `configuracoes_producao` como está: `tipo_produto_id` vira `subtipo_produto_id` (mesmos códigos) e `versao` sai, sem cópia editada à mão. O arquivo é lido em UTF-8, e a falha do servidor aparece na janela, que não fecha mais sozinha.
+- "Insumos › Carregar" monta a camada no SRID do EWKT que o servidor devolve (4674), e não em 4326.
+
 ## 2.8.0
 
 Mudanças de comportamento:

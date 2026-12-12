@@ -157,8 +157,10 @@ class MInsumos(MDialog):
         if not ewkt:
             self.showError('Aviso', 'Este insumo não possui geometria cadastrada.')
             return
+        # O SAP 3.0 devolve o EWKT em 4674; o SRID do próprio texto decide a camada.
+        srid = re.match(r'^SRID=(\d+);', ewkt)
         wkt = re.sub(r'^SRID=\d+;', '', ewkt)
-        layer = QgsVectorLayer('Polygon?crs=EPSG:4326', rowData.get('nome', 'insumo'), 'memory')
+        layer = QgsVectorLayer('Polygon?crs=EPSG:{0}'.format(srid.group(1) if srid else '4674'), rowData.get('nome', 'insumo'), 'memory')
         provider = layer.dataProvider()
         feature = QgsFeature()
         feature.setGeometry(QgsGeometry.fromWkt(wkt))
