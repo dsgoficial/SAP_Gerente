@@ -178,9 +178,29 @@ class ResultDelegate(QStyledItemDelegate):
         model.setData(index,text,CODE)
 
 
+# O resultado relido de uma decisão (`result_kind` do serviço, `sync_ops.rs`) que não é um lado.
+RESULT_KINDS={'both':'As duas (identidade nova)','absent':'Exclusão','state':'Resultado editado'}
+
+
+def decision_choice(decision,item_sides=None,labels=None):
+    """A escolha relida de uma decisão em palavras do operador. O serviço diz o lado em
+    `result_kind` (`ours`, `theirs`, `both`, `absent`, `state`), na orientação da SESSÃO: no
+    MERGE `ours` é o LOTE (o destino) e a atividade é `theirs`; no pull, o contrário.
+    `item_sides` é (meu, deles) da sessão (`painel.sides`). O `outcome` (como a decisão foi
+    tomada) só vale sem o `result_kind`."""
+    decision=decision if isinstance(decision,dict) else {}
+    labels=labels or {'mine':'Minha edição','theirs':'Outra edição'}
+    kind=decision.get('result_kind')
+    mine,theirs=tuple(item_sides) if item_sides else ('theirs','ours')
+    if kind and kind==mine: return labels.get('mine','Minha edição')
+    if kind and kind==theirs: return labels.get('theirs','Outra edição')
+    if kind in RESULT_KINDS: return RESULT_KINDS[kind]
+    return str(decision.get('outcome') or decision.get('choice') or kind or '')
+
+
 class DecisionsDialog(QDialog):
     """Histórico de decisões de um item (append-only no serviço), com as datas em Brasília."""
-    def __init__(self,parent,title,rows):
+    def __init__(self,parent,title,rows,item_sides=None,labels=None):
         super().__init__(parent)
         self.setWindowTitle('Histórico de decisões · '+title); self.setObjectName('dsgDecisionsDialog'); self.resize(820,320)
         layout=QVBoxLayout(self)
@@ -189,7 +209,7 @@ class DecisionsDialog(QDialog):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         for row,decision in enumerate(rows):
             renumbered=decision.get('renumbered') or {}
-            outcome=decision.get('outcome') or decision.get('result_kind') or decision.get('choice') or ''
+            outcome=decision_choice(decision,item_sides,labels)
             cells=(nucleo.brasilia_full(decision.get('at')) or str(decision.get('at') or ''),
                    decision.get('nome') or decision.get('actor') or '',str(outcome),decision.get('reason') or '',
                    (str(renumbered.get('from'))+' → '+str(renumbered.get('to'))) if renumbered else '')
@@ -1392,7 +1412,9 @@ class ConflictDialog(QgsDockWidget):
     def show_decisions(self,show=True):
         item=self.current()
         rows=self.resolver.decisions(item)
-        dialog=DecisionsDialog(self,str(item['feature_id']),rows)
+        try: item_sides=self.resolver.sides()
+        except Exception: item_sides=None
+        dialog=DecisionsDialog(self,str(item['feature_id']),rows,item_sides,self.labels)
         if show: dialog.exec()
         return dialog
 

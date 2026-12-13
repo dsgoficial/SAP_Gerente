@@ -324,16 +324,28 @@ def unsaved_layers(layers):
 
 
 def reload_layers(layers):
+    """Relê as camadas do clone. Quando o clone subiu de revisão do modelo, cada camada
+    refaz os campos (o campo novo aparece, com o valor inicial projetado nas feições
+    antigas) sem perder o buffer (`provider.settle_layer_fields`). Devolve
+    {nome da camada: relato da recarga dos campos} das camadas que a fizeram."""
+    refreshed={}
     for layer in layers:
         if not layer.isValid(): continue
+        source=layer.dataProvider()
+        count=getattr(source,'model_refreshes',0)
         if review_marks_pending(layer):
             # Só o provedor relê (geração nova, cache vazio): o buffer da camada,
             # com as marcas, não é tocado e vai ao serviço quando a barra salvar.
-            source=layer.dataProvider()
             if hasattr(source,'reload_from_service'): source.reload_from_service()
+            versioning.settle_layer_fields(layer)
             layer.triggerRepaint()
-            continue
-        layer.reload(); layer.updateExtents(); layer.triggerRepaint()
+        else:
+            layer.reload()
+            versioning.settle_layer_fields(layer)
+            layer.updateExtents(); layer.triggerRepaint()
+        if getattr(source,'model_refreshes',0)!=count and getattr(source,'model_refresh',None):
+            refreshed[layer.name()]=source.model_refresh
+    return refreshed
 
 
 # Conflitos de uma sessão de merge ----------------------------------------------
@@ -1658,18 +1670,21 @@ class VersioningPanel(QDialog):
         answer=answer if isinstance(answer,dict) else {}
         text=answer.get('mensagem')
         if answer.get('atualizado'):
-            reload_layers(layers if layers is not None else repo_layers(self.serviceBase,self.repo))
+            from . import evolucao
+            relidas=reload_layers(layers if layers is not None else repo_layers(self.serviceBase,self.repo))
             # A revisão do modelo também se relê: o Atualizar sobe o modelo do clone
             # sozinho (resposta P1), e o operador lê de qual revisão para qual.
             # Quem pediu e já pôs a frase na mensagem (`modeloFrase`) não a repete; sem
             # a subida na resposta do SAP, a frase sai das revisões lidas antes e depois.
-            from . import evolucao
+            # As camadas que ganharam campo (fase 2) também são ditas, depois da subida.
             before=(self.modelInfo or {}).get('clone') or {}
             after=(self.refresh_model() or {}).get('clone') or {}
             if not answer.get('modeloFrase'):
                 rise=evolucao.frase_da_resposta(answer.get('dados'),before,after,
                                                'lote' if self.versionamento.get('papel')=='integracao' else 'clone da atividade')
                 if rise: text=(text+' ' if text else '')+rise
+            campos=evolucao.texto_campos_relidos(relidas)
+            if campos: text=(text+' ' if text else '')+campos
         if text: self.message(text,bool(answer.get('erro')),bool(answer.get('aviso')))
         return answer
 

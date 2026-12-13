@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 2.12.0
+
+Campo e classe acrescentados numa revisão do modelo (obra "o motor de versionamento versiona o modelo", fase 2, decisão do chefe da DGEO de 2026-12-12). Requer o SAP 3.64.0, que tem migração de banco e sobe o piso do servidor; contra o 3.63.0, segue como na 2.11.0 (a coluna "Classes novas" fica vazia).
+
+Novas funcionalidades:
+- "Atualizar modelo do lote": a simulação lista as classes novas, e a subida diz que a classe nova chega aos operadores quando o gerente a cadastra em "Importar Camadas" (que lê os datasets vivos da base) e a põe nas propriedades de camada da subfase, com o estilo no "Gerenciador de Estilos" e o menu de aquisição no "Gerenciador de Menus".
+- Receber classes no lote (decisão do chefe P12): com o lote em dia e classe cadastrada que o clone dele não tem, "Atualizar modelo do lote" recebe as classes (`receber_classes`), simulando antes (nada muda), mostrando o que o lote recebe e com quantas feições, e aplicando só com a confirmação. Com o lote atrás da base, a mesma atualização sobe e depois recebe, e a pergunta da simulação diz as classes que ele recebe. As atividades do lote recebem a classe no próximo Atualizar (ou no Finalizar), também as já iniciadas.
+- "Acompanhar Versionamento" ganha a coluna "Classes novas" (P10 e P12, o aviso que dura enquanto durar o estado): na linha da base e do lote, a classe do modelo sem camada de subfase ("sem camada") e a cadastrada que o lote ainda não recebeu ("a receber"), em vermelho e com o que fazer na dica; "não se sabe" quando o SAP não conseguiu ler. O quadro do modelo diz, na linha da base, as classes sem camada.
+- "Abrir Atividade do Operador": a camada só para ver ganha o campo novo quando o clone do operador sobe de revisão, sem reabrir a atividade (a recarga dos campos do diretório do versionamento, copiado do SAP Operador 4.11.0).
+- A consulta da feição mostra, na aba Versões, a revisão do modelo de cada versão e se ela é lida projetada.
+
+Mudanças de comportamento:
+- O mapa de valores que vem do modelo do repositório vale sobre o do estilo guardado na camada, também ao trocar de estilo.
+- A recusa `phase_unsupported` diz a fase pedida e, com `max_phase`, até qual fase o repositório aplica; a recusa nova `class_unknown` tem frase própria, e a mudança nova `rule_added` (regra nova para campo ou classe que o repositório já tem) aparece pelo nome no relatório da simulação e da subida. A recusa que o SAP já reescreveu em frase própria (`dados.frase_do_sap`) fica com essa frase, e não com a genérica; o histórico de decisões da ferramenta de conflito diz o lado relido (`result_kind`) na orientação da sessão.
+
 ## 2.11.0
 
 A revisão do modelo de cada repositório fica clara na tela (obra "o motor de versionamento versiona o modelo", fase 1, decisão do chefe da DGEO de 2026-12-12). Requer o SAP 3.63.0 (colunas `modelo_rev`, `pai_modelo_rev` e `modelo_atrasado` em `GET /versionamento/repositorios`, rotas `/versionamento/modelo/*` e `dados.modelo` na devolução de campo). Contra um SAP anterior, a coluna Modelo diz "não informada", a linha da base diz que não leu e o resto segue como na 2.10.0.

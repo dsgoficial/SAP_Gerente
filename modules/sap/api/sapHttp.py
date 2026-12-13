@@ -2595,6 +2595,15 @@ class SapHttp:
             corpo['dado_producao_id'] = int(dadoProducaoId)
         return self._apiPostEnvelope('versionamento/modelo/lote/{0}/atualizar'.format(int(loteId)), corpo)
 
+    def receberClassesLote(self, loteId, simular, dadoProducaoId=None):
+        # `POST /modelo/lote/:lote_id/receber_classes` (SAP 3.64.0, P12): o lote em dia
+        # recebe as classes cadastradas que o clone dele não tem; 202 `{atualizacao_id,
+        # job_id, classes}`, acompanhada como a atualização do modelo.
+        corpo = {'simular': bool(simular)}
+        if dadoProducaoId:
+            corpo['dado_producao_id'] = int(dadoProducaoId)
+        return self._apiPostEnvelope('versionamento/modelo/lote/{0}/receber_classes'.format(int(loteId)), corpo)
+
     def getAtualizacaoModelo(self, atualizacaoId):
         # A linha de `atualizacao_modelo`, com o andamento: lida na QgsTask, sem caixa.
         return self._apiGetSemCaixa('versionamento/modelo/atualizacao/{0}'.format(int(atualizacaoId))) or {}

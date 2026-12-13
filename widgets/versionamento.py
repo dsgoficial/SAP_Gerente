@@ -345,10 +345,13 @@ class AcompanharVersionamento(DialogoVersionamento):
     # a revisão do modelo de cada repositório e, no atrasado, a do pai, com a
     # frase do que fazer na dica.
     COLUNAS = ['Id', 'Papel', 'Repositório', 'Lote', 'Atividade', 'Estado', 'Tarefa',
-               'Sessão de conflito', 'Integração na base', 'Modelo']
+               'Sessão de conflito', 'Integração na base', 'Modelo', 'Classes novas']
     COLUNA_SESSAO = 7
     COLUNA_INTEGRACAO = 8
     COLUNA_MODELO = 9
+    # 2.12.0 (P10 e P12): na linha da base e do lote, a classe nova sem camada de subfase
+    # e a cadastrada que o lote ainda não recebeu, enquanto durar o estado.
+    COLUNA_CLASSES = 10
     COR_ATRASADO = QtGui.QColor('#a23434')
 
     def __init__(self, controller, sap):
@@ -389,7 +392,8 @@ class AcompanharVersionamento(DialogoVersionamento):
         modelo = QtWidgets.QHBoxLayout()
         self.atualizarModeloBtn = QtWidgets.QPushButton('Atualizar modelo do lote', self)
         self.atualizarModeloBtn.setToolTip('Simula a subida do lote à revisão do modelo da base, mostra o que muda '
-                                           'e as perdas, e só aplica com a sua confirmação.')
+                                           'e as perdas, e só aplica com a sua confirmação. Com o lote em dia, recebe '
+                                           'as classes cadastradas que o clone dele não tem, também com simulação.')
         modelo.addWidget(self.atualizarModeloBtn)
         modelo.addStretch(1)
         self.layoutPrincipal.addLayout(modelo)
@@ -488,10 +492,16 @@ class AcompanharVersionamento(DialogoVersionamento):
                 repo.get('id'), repo.get('papel'), repo.get('repo_id'),
                 repo.get('lote_id'), repo.get('atividade_id'),
                 repo.get('estado'), self.tarefaDaLinha(repo),
-                repo.get('sessao_id'), textoIntegracao, evolucao.coluna_modelo(repo, self.paiDaLinha(repo))
+                repo.get('sessao_id'), textoIntegracao, evolucao.coluna_modelo(repo, self.paiDaLinha(repo)),
+                evolucao.coluna_classes(repo)
             ]
             for col, valor in enumerate(valores):
                 self.tabela.setItem(idx, col, QtWidgets.QTableWidgetItem('' if valor is None else str(valor)))
+            dica = evolucao.dica_classes(repo)
+            if dica:
+                self.tabela.item(idx, self.COLUNA_CLASSES).setToolTip(dica)
+            if evolucao.linha_com_classe_pendente(repo):
+                self.tabela.item(idx, self.COLUNA_CLASSES).setForeground(QtGui.QBrush(self.COR_ATRASADO))
             if evolucao.linha_atrasada(repo):
                 item = self.tabela.item(idx, self.COLUNA_MODELO)
                 item.setForeground(QtGui.QBrush(self.COR_ATRASADO))
@@ -556,7 +566,29 @@ class AcompanharVersionamento(DialogoVersionamento):
         repo = self.loteDaLinha()
         if not repo:
             return None
+        # P12 (2.12.0): o lote em dia com classe cadastrada que o clone dele não tem só
+        # recebe as classes ("receber classes"), com a mesma simulação e confirmação; o
+        # lote atrasado sobe e recebe numa só atualização.
+        if not evolucao.linha_atrasada(repo) and evolucao._classes_da_linha(repo, 'classes_a_receber'):
+            return self.pedirRecepcao(repo, simular=True)
         return self.pedirAtualizacaoModelo(repo, simular=True)
+
+    def pedirRecepcao(self, repo, simular):
+        resposta = self.sap.receberClassesLote(repo['lote_id'], simular, repo.get('dado_producao_id'))
+        if not resposta:
+            return None
+        dados = resposta.get('dados') if isinstance(resposta.get('dados'), dict) else {}
+        atualizacaoId = dados.get('atualizacao_id')
+        if not atualizacaoId:
+            self.showInfo('Aviso', resposta.get('message') or 'Pedido aceito.')
+            self.atualizar()
+            return None
+        self.modeloPedido = {'repo': repo, 'simular': simular, 'atualizacao_id': atualizacaoId, 'receber': True}
+        self.statusLb.setText('{0} das classes no lote {1}...'.format('Simulação do recebimento' if simular else 'Recebimento',
+                                                                     repo.get('repo_id')))
+        self.acompanhador.iniciar(atualizacaoId, ler=self.sap.getAtualizacaoModelo,
+                                  normalizar=evolucao.job_da_atualizacao)
+        return atualizacaoId
 
     def pedirAtualizacaoModelo(self, repo, simular, motivo=None):
         resposta = self.sap.atualizarModeloLote(repo['lote_id'], simular, motivo, repo.get('dado_producao_id'))
@@ -587,18 +619,37 @@ class AcompanharVersionamento(DialogoVersionamento):
             erro = (evolucao.frase_da_recusa(linha.get('codigo'), linha.get('erro'),
                                              linha.get('detalhe') if isinstance(linha.get('detalhe'), dict) else None)
                     or linha.get('erro') or job.get('error') or resumoJob(job))
-            self.showError('Aviso', 'A {0} do modelo do lote terminou em {1}: {2}'.format(
-                'simulação' if pedido['simular'] else 'atualização', linha.get('estado') or job.get('state'), erro))
+            self.showError('Aviso', 'A {0} {1} terminou em {2}: {3}'.format(
+                'simulação' if pedido['simular'] else ('recepção' if pedido.get('receber') else 'atualização'),
+                'das classes no lote' if pedido.get('receber') else 'do modelo do lote',
+                linha.get('estado') or job.get('state'), erro))
             self.atualizar()
             return None
+        if pedido.get('receber'):
+            return self.recepcaoTerminou(pedido, linha)
         relatorio = linha.get('relatorio') if isinstance(linha.get('relatorio'), dict) else {}
         if not pedido['simular']:
             frase = evolucao.frase_subida(linha.get('modelo_rev_de'), linha.get('modelo_rev_para'), None,
                                           relatorio, 'lote') or 'O modelo do lote já estava na revisão da base.'
-            self.showInfo('Aviso', '{0} As atividades do lote sobem sozinhas no próximo Atualizar ou Finalizar.'.format(frase))
+            # Fase 2: a classe nova chega aos operadores pela subfase, que o gerente configura.
+            classes = evolucao.texto_classes_novas(evolucao.classes_novas(relatorio), gerente=True)
+            # P12: a subida que pediu classes as recebe em seguida (etapa da ampliação).
+            pedidas, _, _ = evolucao.classes_da_atualizacao(linha)
+            recepcao = evolucao.texto_recepcao(linha, False, repo.get('repo_id')) if pedidas else ''
+            texto = '{0} As atividades do lote sobem sozinhas no próximo Atualizar ou Finalizar.{1}{2}'.format(
+                frase, ' ' + recepcao if recepcao else '', ' ' + classes if classes else '')
+            if linha.get('erro'):
+                # A revisão subiu e a ampliação falhou: aviso, com o que o SAP gravou.
+                self.showError('Aviso', '{0}\n\n{1}'.format(texto, linha['erro']))
+            else:
+                self.showInfo('Aviso', texto)
             self.atualizar()
             return linha
         resumo = '\n'.join(evolucao.resumo_relatorio(relatorio, linha.get('modelo_rev_de'), linha.get('modelo_rev_para')))
+        pedidas, _, _ = evolucao.classes_da_atualizacao(linha)
+        if pedidas:
+            resumo += '\nDepois de subir, o lote recebe {0}: {1}.'.format(
+                'a classe cadastrada' if len(pedidas) == 1 else 'as classes cadastradas', ', '.join(pedidas))
         if evolucao.rev_int(linha.get('modelo_rev_de')) == evolucao.rev_int(linha.get('modelo_rev_para')):
             self.showInfo('Aviso', 'O lote {0} já está na revisão do modelo da base.\n{1}'.format(repo.get('repo_id'), resumo))
             return linha
@@ -619,6 +670,20 @@ class AcompanharVersionamento(DialogoVersionamento):
         elif not self.showQuestion('Atualizar modelo do lote', '{0}\n\nAplicar no lote {1}?'.format(resumo, repo.get('repo_id'))):
             return linha
         self.pedirAtualizacaoModelo(repo, simular=False, motivo=motivo)
+        return linha
+
+    def recepcaoTerminou(self, pedido, linha):
+        # O "receber classes" (P12): simulada, mostra o que o lote recebe e pede a
+        # confirmação; aplicada, diz o que recebeu.
+        repo = pedido['repo']
+        texto = evolucao.texto_recepcao(linha, pedido['simular'], repo.get('repo_id'))
+        if not pedido['simular']:
+            self.showInfo('Aviso', texto)
+            self.atualizar()
+            return linha
+        if not self.showQuestion('Receber classes no lote', '{0}\n\nAplicar no lote {1}?'.format(texto, repo.get('repo_id'))):
+            return linha
+        self.pedirRecepcao(repo, simular=False)
         return linha
 
     def descartar(self):

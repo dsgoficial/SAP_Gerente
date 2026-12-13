@@ -491,6 +491,127 @@ def modelo_acompanhar_coluna_e_atualizar_lote():
 
 
 @cenario
+def modelo_lote_com_campo_e_classe_novos():
+    """"Atualizar modelo do lote" com campo e classe acrescentados (2.12.0, obra "o motor de versionamento versiona o modelo", fase 2): a simulação lista as classes novas, e a subida diz ao gerente que a classe nova chega aos operadores quando ele a cadastra em "Importar Camadas" e a põe na subfase. Reprova a 2.11.0 (a subida diz só a contagem, e o gerente não sabe que a classe nova espera a configuração da subfase)."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.2
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 0
+    ESTADO.atualizacoesModelo = {}
+    ESTADO.mudancasModelo = [
+        {'kind': 'field_added', 'class': 'cobter_massa_dagua_a', 'field': 'situacao_fisica', 'destructive': False, 'step': None},
+        {'kind': 'class_added', 'class': 'infra_nova_p', 'field': None, 'destructive': False, 'step': None}]
+    try:
+        w = abrir('Acompanhar Versionamento')
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+        inicio = len(MENSAGENS)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: ESTADO.revLote == 2 and not w.acompanhador.emAndamento(), 20), \
+            (ESTADO.revLote, w.statusLb.text(), textos(None, inicio))
+        esperar(lambda: any('subiu de r1 para r2' in t for t in textos('information', inicio)), 5)
+        perguntas = textos('question', inicio)
+        assert perguntas and '1 campo novo e 1 classe nova' in perguntas[-1] and 'Classes novas: infra_nova_p.' in perguntas[-1], perguntas
+        infos = textos('information', inicio)
+        assert any('O modelo do lote subiu de r1 para r2' in t and 'Classe nova no modelo: infra_nova_p.' in t and
+                   '"Importar Camadas"' in t and 'subfase' in t for t in infos), infos
+        w.close()
+    finally:
+        ESTADO.mudancasModelo = None
+        ESTADO.revBase, ESTADO.revLote, ESTADO.perdasModelo = 2, 1, 0
+    return 'classe nova com o que fazer'
+
+
+@cenario
+def modelo_classes_novas_persistentes():
+    """"Acompanhar Versionamento" (2.12.0, P10 e P12): a coluna "Classes novas" diz, na linha do lote, a classe do modelo sem camada de subfase e a cadastrada que o lote ainda não recebeu, em vermelho e com o que fazer na dica; a linha da base, no quadro do modelo, diz as classes sem camada; "não se sabe" quando o SAP manda nulo; nada na atividade nem sem pendência. Reprova a 2.11.0 (sem a coluna e sem a linha da base)."""
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade = 2, 2, 2
+    ESTADO.classesLote = {'classes_sem_camada': ['edgv.infra_outra_p'], 'classes_a_receber': ['edgv.infra_nova_p']}
+    ESTADO.classesBase = ['edgv.infra_outra_p']
+    try:
+        w = abrir('Acompanhar Versionamento')
+        cabecalhos = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())]
+        assert 'Classes novas' in cabecalhos, cabecalhos
+        col = cabecalhos.index('Classes novas')
+        linhas = {w.tabela.item(i, 2).text(): w.tabela.item(i, col) for i in range(w.tabela.rowCount())}
+        assert linhas['lote-10'].text() == 'sem camada: edgv.infra_outra_p; a receber: edgv.infra_nova_p', linhas['lote-10'].text()
+        assert linhas['lote-10'].foreground().color().name() == '#a23434', linhas['lote-10'].foreground().color().name()
+        assert '"Importar Camadas"' in linhas['lote-10'].toolTip() and '"Atualizar modelo do lote"' in linhas['lote-10'].toolTip(), \
+            linhas['lote-10'].toolTip()
+        assert linhas['atividade-90'].text() == '', linhas['atividade-90'].text()
+        assert 'Classes do modelo sem camada de subfase: edgv.infra_outra_p.' in w.modeloLb.text(), w.modeloLb.text()
+        # O SAP não sabe (nulo): "não se sabe", sem cor de alerta.
+        ESTADO.classesLote = {'classes_sem_camada': None}
+        ESTADO.classesBase = None
+        w.atualizar()
+        linhas = {w.tabela.item(i, 2).text(): w.tabela.item(i, col) for i in range(w.tabela.rowCount())}
+        assert linhas['lote-10'].text() == 'não se sabe', linhas['lote-10'].text()
+        assert linhas['lote-10'].foreground().color().name() != '#a23434'
+        assert 'Classes do modelo' not in w.modeloLb.text(), w.modeloLb.text()
+        # Nada pendente: vazio.
+        ESTADO.classesLote = {'classes_sem_camada': [], 'classes_a_receber': []}
+        w.atualizar()
+        linhas = {w.tabela.item(i, 2).text(): w.tabela.item(i, col) for i in range(w.tabela.rowCount())}
+        assert linhas['lote-10'].text() == '', linhas['lote-10'].text()
+        w.close()
+    finally:
+        ESTADO.classesLote = None
+        ESTADO.classesBase = None
+        ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade = 2, 1, 1
+    return 'sem camada e a receber no lote, sem camada na base'
+
+
+@cenario
+def modelo_lote_recebe_classes():
+    """"Atualizar modelo do lote" com classe cadastrada que o clone do lote não tem (2.12.0, P12): com o lote em dia, recebe as classes (`POST /modelo/lote/:id/receber_classes`), simulando antes (nada muda), mostrando o que o lote recebe e aplicando com a confirmação; a coluna "Classes novas" esvazia. Com o lote atrás da base, a simulação da subida diz que depois de subir o lote recebe a classe, e a mensagem final diz que recebeu. Reprova a 2.11.0 (com o lote em dia o botão pede a subida, que o SAP recusa por `modelo_em_dia`, e nada diz da classe)."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.2
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 2, 2, 0
+    ESTADO.atualizacoesModelo = {}
+    ESTADO.classesLote = {'classes_sem_camada': [], 'classes_a_receber': ['edgv.infra_nova_p']}
+    try:
+        w = abrir('Acompanhar Versionamento')
+        nomes = [w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())]
+        w.tabela.selectRow(nomes.index('lote-10'))
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: any('recebeu' in t for t in textos('information', inicio)) and not w.acompanhador.emAndamento(), 20), \
+            (w.statusLb.text(), textos(None, inicio))
+        posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+        assert [(p['caminho'], p['corpo']) for p in posts] == [
+            ('/api/versionamento/modelo/lote/10/receber_classes', {'simular': True, 'dado_producao_id': 4}),
+            ('/api/versionamento/modelo/lote/10/receber_classes', {'simular': False, 'dado_producao_id': 4})], posts
+        perguntas = textos('question', inicio)
+        assert perguntas and 'Simulação (nada mudou): o lote lote-10 recebe a classe edgv.infra_nova_p, com 3 feições.' in perguntas[-1], perguntas
+        infos = textos('information', inicio)
+        assert any('O lote lote-10 recebeu a classe edgv.infra_nova_p, com 3 feições. As atividades do lote a recebem no '
+                   'próximo Atualizar ou Finalizar.' in t for t in infos), infos
+        col = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())].index('Classes novas')
+        esperar(lambda: w.tabela.rowCount() and w.tabela.item(0, col).text() == '', 5)
+        assert w.tabela.item(0, col).text() == '', w.tabela.item(0, col).text()
+        # O lote atrás da base: sobe e recebe numa só atualização.
+        ESTADO.revBase = 3
+        ESTADO.classesLote = {'classes_sem_camada': [], 'classes_a_receber': ['edgv.infra_outra_p']}
+        w.atualizar()
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: ESTADO.revLote == 3 and not w.acompanhador.emAndamento(), 20), (ESTADO.revLote, textos(None, inicio))
+        esperar(lambda: any('subiu de r2 para r3' in t for t in textos('information', inicio)), 5)
+        posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+        assert all(p['caminho'] == '/api/versionamento/modelo/lote/10/atualizar' for p in posts) and len(posts) == 2, posts
+        perguntas = textos('question', inicio)
+        assert perguntas and 'Depois de subir, o lote recebe a classe cadastrada: edgv.infra_outra_p.' in perguntas[-1], perguntas
+        infos = textos('information', inicio)
+        assert any('subiu de r2 para r3' in t and 'recebeu a classe edgv.infra_outra_p' in t for t in infos), infos
+        w.close()
+    finally:
+        ESTADO.classesLote = None
+        ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 0
+    return 'em dia: recebe; atrasado: sobe e recebe'
+
+
+@cenario
 def modelo_sap_anterior_sem_coluna_quebrada():
     """Com o SAP anterior à 3.63.0 (sem as colunas e sem as rotas do modelo), "Acompanhar Versionamento" abre sem caixa de erro, a coluna diz "não informada" e a linha da base diz que não leu."""
     cenario_falso(modeloServidor=False)

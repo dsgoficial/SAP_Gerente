@@ -144,7 +144,7 @@ class FeatureQueryDialog(QDialog):
         self.tabs.addTab(self.events,'Eventos ('+str(len(data['eventos']))+')')
         self.sources=_table(quality.COLUNAS_FONTES,[quality.linha_fonte(f) for f in data['fontes']],'querySources')
         self.tabs.addTab(self.sources,'Fontes ('+str(len(data['fontes']))+')')
-        self.versions=_table(quality.COLUNAS_VERSOES,[quality.linha_versao(v) for v in data['versoes']],'queryVersions')
+        self.versions=_table(quality.COLUNAS_VERSOES,[quality.linha_versao(v,data.get('modelo_rev')) for v in data['versoes']],'queryVersions')
         self.tabs.addTab(self.versions,'Versões ('+str(len(data['versoes']))+')')
         self.lineageItems=quality.itens_linhagem(data['linhagem'])
         self.lineage=_table(quality.COLUNAS_LINHAGEM,[item['linha'] for item in self.lineageItems],'queryLineage')

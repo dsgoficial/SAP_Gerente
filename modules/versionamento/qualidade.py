@@ -49,7 +49,7 @@ RESULTADOS={'composed':'composta automaticamente','mine':'manteve a minha','thei
             'edit':'editada na resolução','both':'ficou com as duas','delete':'excluída na resolução','state':'estado escolhido'}
 
 COLUNAS_EVENTOS=['Quando','Evento','Atividade','Subfase','Etapa','Operador','Insumos','Lote','UT']
-COLUNAS_VERSOES=['Seq','Operação','Autor','Quando','Atribuição','Geometria','Atributos','Atividade','Subfase','Etapa']
+COLUNAS_VERSOES=['Seq','Operação','Autor','Quando','Atribuição','Geometria','Atributos','Atividade','Subfase','Etapa','Modelo']
 COLUNAS_FONTES=['Origem','Nome','Fonte','Data de referência','Id externo ou atividade']
 COLUNAS_LINHAGEM=['Lado','Classe','Geocódigo','Operação','Motivo','Quando']
 COLUNAS_DECISOES=['Quando','Autor','Resultado','Motivo','Método']
@@ -90,7 +90,9 @@ def normalizar(dados):
             'versoes':list(dados.get('versoes') or []),'decisoes':list(dados.get('decisoes') or []),
             'linhagem':{'antecessoras':list(linhagem.get('antecessoras') or []),
                         'sucessoras':list(linhagem.get('sucessoras') or [])},
-            'avisos':[str(a).strip() for a in avisos if a is not None and str(a).strip()]}
+            'avisos':[str(a).strip() for a in avisos if a is not None and str(a).strip()],
+            # A revisão do modelo em que as versões são lidas (SAP 3.64.0, fase 2).
+            'modelo_rev':dados.get('modelo_rev')}
 
 
 def consultar(client,classe,geocodigo,repo_id=None):
@@ -251,14 +253,40 @@ def linha_evento(evento):
             str(evento.get('unidade_trabalho') or '')]
 
 
-def linha_versao(versao):
+def _rev(valor):
+    if valor is None or isinstance(valor,bool): return None
+    try: valor=int(valor)
+    except (TypeError,ValueError): return None
+    return valor if valor>=1 else None
+
+
+def modelo_da_versao(versao,corrente=None):
+    """A revisão do modelo em que a versão nasceu e se ela é lida projetada na revisão
+    corrente (fase 2 da evolução do modelo: o SAP 3.64.0 traz em cada versão `modelo_rev`,
+    `projetada` e `campos_projetados`, e no topo a `modelo_rev` em que se lê; aceita os
+    nomes do motor, `model_rev` e `projected`). 'r1, projetada em r2 (valor inicial, sem
+    edição: situacao_fisica)' para a projetada, 'r2' para a nativa, '' sem a informação."""
+    def pegar(*chaves):
+        for chave in chaves:
+            if versao.get(chave) is not None: return versao.get(chave)
+        return None
+    rev=_rev(pegar('modelo_rev','model_rev'))
+    projetada=pegar('projetada','projected') is True
+    if rev is None: return 'projetada' if projetada else ''
+    if not projetada: return 'r'+str(rev)
+    texto='r'+str(rev)+', projetada'+(' em r'+str(_rev(corrente)) if _rev(corrente) and _rev(corrente)!=rev else '')
+    campos=[str(c) for c in pegar('campos_projetados') or [] if c]
+    return texto+(' (valor inicial, sem edição: '+', '.join(campos)+')' if campos else '')
+
+
+def linha_versao(versao,corrente=None):
     def mudou(valor): return '' if valor is None else _sim(valor)
     return ['' if versao.get('seq') is None else str(versao['seq']),OPERACOES.get(versao.get('operacao'),str(versao.get('operacao') or '')),
             _autor(versao.get('autor')),hora_brasilia(versao.get('quando')),
             ATRIBUICOES.get(versao.get('atribuicao'),str(versao.get('atribuicao') or '')),
             mudou(versao.get('geometria_mudou')),mudou(versao.get('atributos_mudaram')),
             '' if versao.get('atividade_id') is None else str(versao['atividade_id']),str(versao.get('subfase') or ''),
-            str(versao.get('etapa') or '')]
+            str(versao.get('etapa') or ''),modelo_da_versao(versao,corrente)]
 
 
 def linha_fonte(fonte):

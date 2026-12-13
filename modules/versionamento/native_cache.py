@@ -68,6 +68,21 @@ class NativeCache(Cache):
         self.insert='INSERT OR REPLACE INTO features ('+','.join(map(quote,self.names))+') VALUES ('+','.join('?' for _ in self.names)+')'
         self.uri=self.path+'|layername=features'
 
+    def adopt_ids(self,other):
+        """A tabela identidade -> fid de outro cache (recarga dos campos, fase 2): o
+        buffer de edição do QGIS guarda as mudanças por fid, e o fid de cada feição
+        tem de ser o mesmo no cache novo."""
+        with other.lock:
+            rows=other.db.execute('SELECT dsg_id,fid FROM ids').fetchall()
+        with self.lock:
+            self.db.execute('BEGIN IMMEDIATE')
+            try:
+                self.db.executemany('INSERT OR REPLACE INTO ids VALUES (?,?)',rows)
+                self.db.execute('COMMIT')
+            except BaseException:
+                self.db.execute('ROLLBACK'); raise
+        return len(rows)
+
     def _value(self,spec,value):
         if value is None:return None
         kind=spec['kind']

@@ -1251,6 +1251,10 @@ def rotas(estado):
             else:
                 rev, pai = estado.revBase, None
             linha.update(modelo_rev=rev, pai_modelo_rev=pai, modelo_atrasado=pai is not None and rev < pai)
+            # Fase 2 (P10 e P12): `classesLote` (dict com `classes_sem_camada` e
+            # `classes_a_receber`) entra na linha do lote, como o SAP 3.64.0 manda.
+            if linha.get('papel') == 'lote' and getattr(estado, 'classesLote', None) is not None:
+                linha.update(estado.classesLote)
         return linhas
 
     ROTULOS = {1: 'EDGV Topo 2.0 0.20.0', 2: 'EDGV Topo 2.0 0.21.0', 3: 'EDGV Topo 2.0 0.22.0'}
@@ -1259,8 +1263,11 @@ def rotas(estado):
         if not estado.modeloServidor:
             return 404, {'message': 'Rota ausente no servidor falso.'}
         return 200, envelope({
-            'base': {'repositorio_id': 9, 'repo_id': 'base-4', 'modelo_rev': estado.revBase,
-                     'rotulo': ROTULOS.get(estado.revBase), 'digest': 'e' * 64},
+            'base': dict({'repositorio_id': 9, 'repo_id': 'base-4', 'modelo_rev': estado.revBase,
+                          'rotulo': ROTULOS.get(estado.revBase), 'digest': 'e' * 64},
+                         # Fase 2 (P10): a lista das classes do modelo sem camada de subfase.
+                         **({'classes_sem_camada': estado.classesBase}
+                            if getattr(estado, 'classesBase', None) is not None else {})),
             'revisoes': [{'model_rev': n, 'label': ROTULOS.get(n)} for n in range(1, estado.revBase + 1)],
             'publicacoes': [{'id': 1, 'repositorio_id': 9, 'modelo_rev_de': 1, 'modelo_rev_para': 2,
                              'rotulo_para': ROTULOS[2], 'simulacao': False, 'estado': 'publicada',
@@ -1279,11 +1286,49 @@ def rotas(estado):
             return recusa(400, 'O motivo do aceite precisa de pelo menos 10 caracteres.')
         novo = len(estado.atualizacoesModelo) + 1
         de, para = estado.revLote, estado.revBase
+        # P12 (SAP 3.64.0): o lote atrasado com classes a receber sobe e depois as recebe.
+        aReceber = list((getattr(estado, 'classesLote', None) or {}).get('classes_a_receber') or [])
         estado.atualizacoesModelo[novo] = {'corpo': c, 'leituras': 0, 'linha': {
             'id': novo, 'repositorio_id': 1, 'modelo_rev_de': de, 'modelo_rev_para': para, 'origem': 'gerente',
             'simulacao': c['simular'], 'perdas_nao_integradas': 0, 'estado': 'andamento', 'job_id': 'job-modelo-{0}'.format(novo),
-            'erro': None, 'relatorio': None}}
+            'erro': None, 'relatorio': None, 'etapa': 'subida', 'classes_pedidas': aReceber or None,
+            'ampliacao': None, 'classes_recebidas': None}}
         return 202, envelope({'atualizacao_id': novo, 'job_id': 'job-modelo-{0}'.format(novo)}, 'Atualização do modelo do lote pedida')
+
+    def receberClassesLote(m, c):
+        # `POST /modelo/lote/:lote_id/receber_classes` (SAP 3.64.0, P12): o lote EM DIA
+        # recebe as classes a receber; 202 com a trilha (`etapa` 'ampliacao').
+        if not estado.modeloServidor:
+            return 404, {'message': 'Rota ausente no servidor falso.'}
+        c = c or {}
+        if set(c) - {'dado_producao_id', 'simular'} or not isinstance(c.get('simular'), bool):
+            return recusa(400, 'corpo fora do contrato')
+        estado.recepcoesPedidas = getattr(estado, 'recepcoesPedidas', []) + [dict(c, lote_id=int(m.group(1)))]
+        if estado.revLote < estado.revBase:
+            return 409, {'version': '3.64.0', 'success': False, 'codigo': 'modelo_atrasado',
+                         'message': 'O lote está atrás da base: use Atualizar modelo do lote.', 'dados': {}}
+        aReceber = list((getattr(estado, 'classesLote', None) or {}).get('classes_a_receber') or [])
+        if not aReceber:
+            return 409, {'version': '3.64.0', 'success': False, 'codigo': 'nada_a_receber',
+                         'message': 'O clone do lote já tem todas as classes: não há o que receber.'}
+        novo = len(estado.atualizacoesModelo) + 1
+        estado.atualizacoesModelo[novo] = {'corpo': c, 'leituras': 0, 'linha': {
+            'id': novo, 'repositorio_id': 1, 'modelo_rev_de': estado.revLote, 'modelo_rev_para': estado.revLote,
+            'origem': 'gerente', 'simulacao': c['simular'], 'perdas_nao_integradas': 0, 'estado': 'andamento',
+            'job_id': 'job-extend-{0}'.format(novo), 'erro': None, 'relatorio': None, 'etapa': 'ampliacao',
+            'classes_pedidas': aReceber, 'ampliacao': None, 'classes_recebidas': None}}
+        return 202, envelope({'atualizacao_id': novo, 'job_id': 'job-extend-{0}'.format(novo), 'classes': aReceber},
+                             'Recebimento das classes pedido')
+
+    def ampliarNaLinha(linha, simular):
+        # A ampliação do motor (`clone_extend`): `added` também na simulação; aplicada,
+        # `classes_recebidas` e o lote deixa de ter classe a receber.
+        pedidas = list(linha.get('classes_pedidas') or [])
+        linha['ampliacao'] = {'added': pedidas, 'already': [], 'rows': 3, 'versions': 3, 'warnings': []}
+        if not simular:
+            linha['classes_recebidas'] = pedidas
+            if getattr(estado, 'classesLote', None):
+                estado.classesLote = dict(estado.classesLote, classes_a_receber=[])
 
     def atualizacaoModelo(m, c):
         registro = estado.atualizacoesModelo.get(int(m.group(1)))
@@ -1291,12 +1336,18 @@ def rotas(estado):
             return recusa(404, 'Atualização não encontrada.')
         registro['leituras'] += 1
         linha = registro['linha']
+        if linha['estado'] == 'andamento' and registro['leituras'] > estado.leiturasModelo and linha.get('etapa') == 'ampliacao':
+            ampliarNaLinha(linha, registro['corpo']['simular'])
+            linha['estado'] = 'simulada' if registro['corpo']['simular'] else 'atualizado'
+            return 200, envelope(dict(linha))
         if linha['estado'] == 'andamento' and registro['leituras'] > estado.leiturasModelo:
             corpo = registro['corpo']
             relatorio = {'from_rev': linha['modelo_rev_de'], 'to_rev': linha['modelo_rev_para'], 'phase': 1,
                          'dry_run': corpo['simular'],
-                         'changes': [{'kind': 'value_added', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None},
-                                     {'kind': 'label_changed', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None}],
+                         # Fase 2: `mudancasModelo` troca a lista (campo e classe acrescentados).
+                         'changes': list(getattr(estado, 'mudancasModelo', None) or [
+                             {'kind': 'value_added', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None},
+                             {'kind': 'label_changed', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None}]),
                          'losses': {'total': estado.perdasModelo, 'unintegrated': 0, 'by_class': {}},
                          'accepted_loss': corpo.get('aceitar_perda'), 'warnings': []}
             linha['relatorio'] = relatorio
@@ -1307,6 +1358,8 @@ def rotas(estado):
             else:
                 linha['estado'] = 'atualizado'
                 estado.revLote = linha['modelo_rev_para']
+                if linha.get('classes_pedidas'):
+                    ampliarNaLinha(linha, False)
         return 200, envelope(dict(linha))
 
     def modelosAtrasados(m, c):
@@ -1462,6 +1515,7 @@ def rotas(estado):
         (G, r'/api/versionamento/integracoes_base', integracoesBase),
         (G, r'/api/versionamento/modelo/base/(\d+)', modeloBase),
         (P, r'/api/versionamento/modelo/lote/(\d+)/atualizar', atualizarModeloLote),
+        (P, r'/api/versionamento/modelo/lote/(\d+)/receber_classes', receberClassesLote),
         (G, r'/api/versionamento/modelo/atualizacao/(\d+)', atualizacaoModelo),
         (G, r'/api/versionamento/modelo/atrasados', modelosAtrasados),
         (P, r'/api/versionamento/banco_edicao', bancoEdicao),

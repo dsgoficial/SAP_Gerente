@@ -66,10 +66,14 @@ RECUSAS={
                        'Nada foi publicado.'),
     'script_invalid':('O roteiro da migração é inválido: fora do esquema, com decisão pendente ("todo") ou com perda sem '
                       'motivo. Nada foi publicado.'),
+    'class_unknown':('O clone pediu para receber classe que o repositório pai ainda não tem{detalhe}. Nada mudou: '
+                     'o gerente atualiza o modelo do lote ("Atualizar modelo do lote") antes, e a classe chega no '
+                     'Atualizar seguinte.'),
     'label_reused':('O modelo novo mudou e manteve um rótulo de versão da EDGV que já nomeia uma revisão da base{detalhe}. '
                     'Nada foi publicado; quem publica a EDGV troca a versão.'),
-    'phase_unsupported':('A revisão nova do modelo tem mudança que esta versão do motor ainda não executa{detalhe}. '
-                         'Nada mudou: nesta fase o motor sobe só valores e rótulos de domínio.'),
+    'phase_unsupported':('A revisão nova do modelo tem mudança que o motor ainda não aplica neste repositório{detalhe}. '
+                         'Nada mudou: a mudança espera a fase seguinte do motor (a base e os clones PostGIS '
+                         'podem estar numa fase abaixo da dos arquivos GeoPackage).'),
     'model_loss_unaccepted':('A atualização do modelo perderia valores já gravados, e a perda não foi aceita. Nada mudou; '
                              'leia a lista das perdas e aceite com motivo para seguir.'),
     'open_session':('Há sessão de conflito com decisão já gravada neste clone{detalhe}: a atualização do modelo espera a '
@@ -139,6 +143,8 @@ MUDANCAS={
     'precision_changed':('geometria com a precisão trocada','geometrias com a precisão trocada'),
     'srid_changed':('geometria com o sistema de referência trocado','geometrias com o sistema de referência trocado'),
     'model_relabeled':('rótulo do modelo trocado','rótulos do modelo trocados'),
+    # Campo ou classe que a tabela já tem e que o modelo passa a reger (fase 1, não mexe nos dados).
+    'rule_added':('regra nova para campo ou classe que o repositório já tem','regras novas para campos ou classes que o repositório já tem'),
     # Só no detalhe do `phase_unsupported` (o motor não os põe na diferença entre revisões).
     'migration_script':('roteiro de migração','roteiros de migração'),
     'model_revision':('revisão do modelo que muda os dados','revisões do modelo que mudam os dados'),
@@ -385,7 +391,7 @@ def codigo_e_dados(erro):
 MODOS_SESSAO={'pull':'atualização com o pai','merge':'integração no pai'}
 # Os códigos do motor cujo resultado traz o detalhe (achado 2 da revisão cruzada): sem
 # ele, a frase vem seguida da mensagem do motor, nunca de uma lista vazia.
-COM_DETALHE=('open_session','phase_unsupported','label_reused','model_behind','model_ahead')
+COM_DETALHE=('open_session','phase_unsupported','label_reused','model_behind','model_ahead','class_unknown')
 
 
 def _fonte(dados):
@@ -416,9 +422,14 @@ def _detalhe(codigo,dados):
     if codigo=='phase_unsupported':
         mudancas=dados.get('changes') or dados.get('mudancas')
         texto=resumo_mudancas(mudancas) if isinstance(mudancas,list) else ''
-        fase=rev_int(dados.get('phase'))
+        fase=rev_int(dados.get('phase')); teto=rev_int(dados.get('max_phase'))
         if not texto: return ''
-        return ' ('+('fase '+str(fase)+': ' if fase else '')+texto+')'
+        # `max_phase` (Desvios da MOTOR, fase 2): o teto do armazenamento do repositório.
+        cabeca=('fase '+str(fase) if fase else '')+((', e este repositório aplica até a fase '+str(teto)) if teto else '')
+        return ' ('+(cabeca+': ' if cabeca else '')+texto+')'
+    if codigo=='class_unknown':
+        classes=_lista_classes(dados.get('classes'))
+        return ' ('+', '.join(classes)+')' if classes else ''
     if codigo=='label_reused':
         rotulo_usado=dados.get('label'); usada=rev_int(dados.get('model_rev'))
         if not rotulo_usado: return ''
@@ -458,13 +469,13 @@ def traduzir(codigo,mensagem,dados=None):
     """A frase da recusa do modelo, ou `mensagem` como veio (para a camada HTTP)."""
     if codigo==CODIGO_RECUSA_SERVICO and isinstance(dados,dict) and dados.get('codigo_servico'):
         codigo=dados['codigo_servico']
-    return frase_da_recusa(codigo,mensagem,dados) or mensagem
+    return frase_propria_do_sap(codigo,mensagem,dados) or frase_da_recusa(codigo,mensagem,dados) or mensagem
 
 
 def frase_do_erro(erro):
     """A frase de gente de uma exceção de recusa do modelo, ou None."""
     codigo,dados=codigo_e_dados(erro)
-    return frase_da_recusa(codigo,str(erro),dados)
+    return frase_propria_do_sap(codigo,str(erro),dados) or frase_da_recusa(codigo,str(erro),dados)
 
 
 # A perda (fase 3; na fase 1 a lista vem vazia) -------------------------------------
@@ -674,12 +685,393 @@ def resumo_relatorio(relatorio,de=None,para=None):
             (' (simulação: nada mudou).' if relatorio.get('dry_run') else '.')]
     mudou=resumo_mudancas(relatorio.get('changes'))
     linhas.append('Mudanças: '+(mudou if mudou else 'nenhuma informada')+'.')
+    novas=classes_novas(relatorio)
+    if novas: linhas.append('Classes novas: '+', '.join(novas)+'.')
     perdas=relatorio.get('losses') if isinstance(relatorio.get('losses'),dict) else {}
     total=perdas.get('total') or 0; nao_integradas=perdas.get('unintegrated') or 0
     linhas.append('Perdas: '+str(total)+(' (das quais '+str(nao_integradas)+' em edição não integrada)' if nao_integradas else '')+'.')
     for aviso in relatorio.get('warnings') or []:
         linhas.append('Aviso: '+str(aviso))
     return linhas
+
+
+# Campo e classe acrescentados (fase 2) -------------------------------------------
+# A camada aberta refaz os campos sozinha (provider.refresh_model); a classe nova
+# só chega ao operador pelo pacote da atividade (`camadas`, das propriedades de
+# camada da subfase no SAP), que o gerente configura: importar a camada ("Importar
+# camadas" lê os datasets vivos da base) e pô-la na subfase.
+
+def classes_novas(relatorio):
+    """As classes que a revisão acrescenta (`changes[].kind` `class_added`), na ordem."""
+    relatorio=relatorio if isinstance(relatorio,dict) else {}
+    vistas=[]
+    for mudanca in relatorio.get('changes') or []:
+        if isinstance(mudanca,dict) and mudanca.get('kind')=='class_added':
+            nome=mudanca.get('class') or mudanca.get('dataset') or mudanca.get('classe')
+            if nome and str(nome) not in vistas: vistas.append(str(nome))
+    return vistas
+
+
+def _no_pacote(classe,camadas):
+    for camada in camadas or []:
+        if not isinstance(camada,dict): continue
+        schema=str(camada.get('schema') or ''); nome=str(camada.get('nome') or '')
+        if classe in (nome,schema+'.'+nome if schema else nome): return True
+    return False
+
+
+def _no_clone(classe,datasets):
+    """A classe entre os datasets do clone (o nome do serviço é `schema.nome`; aceita o nome só)."""
+    nomes={str(d) for d in datasets or []}
+    return classe in nomes or classe.split('.')[-1] in {n.split('.')[-1] for n in nomes}
+
+
+def texto_classes_novas(novas,gerente=True):
+    """Ao gerente, o que fazer com a classe nova do modelo: cadastrá-la como camada da
+    subfase, com estilo e menu, e fazer o lote recebê-la (P12: as atividades a recebem
+    no próximo Atualizar). '' sem classe nova."""
+    novas=[str(c) for c in novas or [] if c]
+    if not novas: return ''
+    return ('Classe nova no modelo: '+', '.join(novas)+'. Para os operadores a carregarem, cadastre-a em '
+            '"Importar Camadas" e ponha-a nas propriedades de camada da subfase (a linha de produção carregada '
+            'as cria); o estilo dela se cadastra no "Gerenciador de Estilos" e o menu de aquisição no '
+            '"Gerenciador de Menus". Depois do cadastro, o lote recebe a classe em "Atualizar modelo do lote", '
+            'e cada atividade a recebe no próximo Atualizar (ou no Finalizar).')
+
+
+def _lista_classes(valor):
+    """Lista de nomes de classe de uma chave do SAP ou do motor (texto, ou objeto com
+    `classe`, `nome`, `name`, `schema`); [] para o que não é lista."""
+    nomes=[]
+    for item in valor if isinstance(valor,list) else []:
+        if isinstance(item,dict):
+            nome=item.get('classe') or item.get('name') or item.get('nome') or item.get('dataset')
+            schema=item.get('schema')
+            if nome and schema and '.' not in str(nome): nome=str(schema)+'.'+str(nome)
+        else:
+            nome=item
+        if nome and str(nome) not in nomes: nomes.append(str(nome))
+    return nomes
+
+
+def classes_recebidas_da_resposta(dados):
+    """As classes que o Atualizar trouxe ao clone pela ampliação (P12), como o SAP 3.64.0
+    as devolve em `dados.ampliacao` (`classes_recebidas`; também o resultado do motor,
+    `added`) ou no topo de `dados`. None quando a resposta não diz (SAP anterior, ou
+    nada a receber)."""
+    dados=dados if isinstance(dados,dict) else {}
+    ampliacao=dados.get('ampliacao') if isinstance(dados.get('ampliacao'),dict) else None
+    if ampliacao is not None:
+        for chave in ('classes_recebidas','added'):
+            if isinstance(ampliacao.get(chave),list): return _lista_classes(ampliacao[chave])
+    if isinstance(dados.get('classes_recebidas'),list): return _lista_classes(dados['classes_recebidas'])
+    return None
+
+
+def classes_aguardando_da_resposta(dados):
+    """As classes da subfase que o lote ainda não tem (`dados.ampliacao.aguardando_lote`,
+    ou `classes_a_receber`): esperam o gerente atualizar o lote."""
+    dados=dados if isinstance(dados,dict) else {}
+    ampliacao=dados.get('ampliacao') if isinstance(dados.get('ampliacao'),dict) else {}
+    for valor in (ampliacao.get('aguardando_lote'),dados.get('classes_a_receber')):
+        if isinstance(valor,list) and valor: return _lista_classes(valor)
+    return []
+
+
+def _ampliacao(dados):
+    """O `ampliacao` da resposta do SAP (em `dados`, ou em `dados.versionamento`), ou {}."""
+    dados=dados if isinstance(dados,dict) else {}
+    for lugar in (dados,dados.get('versionamento') if isinstance(dados.get('versionamento'),dict) else {}):
+        if isinstance(lugar.get('ampliacao'),dict): return lugar['ampliacao']
+    return {}
+
+
+def classes_aguardando_sessao_da_resposta(dados):
+    """As classes que a ampliação deixou para depois porque o clone tem uma integração em
+    curso: `ampliacao.aguardando_sessao`, na forma canônica do SAP 3.64.0 `{sessao_id,
+    classes}` (`classes` vazia quando só a subida do modelo espera, e então não há classe
+    a dizer); a lista solta também vale. [] quando a ampliação não esperou."""
+    valor=_ampliacao(dados).get('aguardando_sessao')
+    if isinstance(valor,list): return _lista_classes(valor)
+    if isinstance(valor,dict): return _lista_classes(valor.get('classes'))
+    return []
+
+
+def texto_aguardando_sessao(classes,quando='atualizar',merge=False):
+    """A frase da classe que espera a integração em curso terminar, no Atualizar
+    (`quando` 'atualizar') ou no Finalizar ('finalizar'). Com a sessão de MERGE da
+    atividade aberta no lote (`merge`), a classe não chega a este clone: o Finalizar
+    aplica o merge e encerra a atividade, e as seguintes a recebem do lote. '' sem classe."""
+    classes=[c for c in (classes or []) if c is not None]
+    if not classes: return ''
+    nomes=[c for c in classes if c]
+    alvo=(('A classe '+nomes[0]) if len(nomes)==1 else ('As classes '+', '.join(nomes)) if nomes else 'A classe nova')
+    plural=len(nomes)>1
+    if merge:
+        return (alvo+(' não chegam' if plural else ' não chega')+' a este clone enquanto a integração da atividade estiver '
+                'aberta no lote: o Finalizar aplica a integração e encerra a atividade, e as atividades seguintes '+
+                ('as' if plural else 'a')+' recebem do lote.')
+    if quando=='finalizar':
+        return (alvo+(' não foram recebidas' if plural else ' não foi recebida')+' antes de integrar: o clone tem uma '
+                'integração em curso (conflito decidido que ainda não se aplicou), e a ampliação espera ela terminar.')
+    return (alvo+(' esperam' if plural else ' espera')+' a integração em curso terminar (o conflito decidido que ainda '
+            'não se aplicou): '+('elas chegam' if plural else 'ela chega')+' no primeiro Atualizar depois disso.')
+
+
+# A integração da atividade aberta no lote (SAP 3.64.0, rodada 7 da SERVIDOR) ------------
+# Com a sessão de merge da atividade aberta no lote, o Atualizar não puxa (o pull reabriria
+# o mesmo conflito): responde 200 com `sessao_id` nulo e `sessao_aberta = {sessao_id,
+# repo_id, modo, decidida, aviso, avisos}`. O Finalizar a aplica e devolve as classes a
+# receber em `ampliacao.dispensadas`. A sessão que o SAP descartou por superada vem em
+# `avisos_sessao`: decisão do operador que precisa ser refeita.
+
+def _lugares(dados):
+    """`dados` e `dados.versionamento` (o Finalizar põe a integração lá)."""
+    dados=dados if isinstance(dados,dict) else {}
+    versionamento=dados.get('versionamento') if isinstance(dados.get('versionamento'),dict) else {}
+    return (dados,versionamento)
+
+
+def sessao_aberta_da_resposta(dados):
+    """A `sessao_aberta` da resposta (com `sessao_id`), ou None."""
+    for lugar in _lugares(dados):
+        aberta=lugar.get('sessao_aberta')
+        if isinstance(aberta,dict) and aberta.get('sessao_id'): return aberta
+    return None
+
+
+def texto_sessao_aberta(aberta):
+    """O que o operador faz com a integração aberta no lote: a frase do SAP (`aviso`),
+    ou, sem ela, a do plugin pelo `decidida`. '' sem sessão."""
+    if not isinstance(aberta,dict) or not aberta.get('sessao_id'): return ''
+    aviso=str(aberta.get('aviso') or '').strip()
+    if aviso: return aviso
+    sessao=str(aberta['sessao_id'])
+    if aberta.get('decidida'):
+        return ('A sessão de merge '+sessao+', que você decidiu, está aberta no lote: clique em Finalizar, que a aplica e '
+                'encerra a atividade. O Atualizar não puxa o lote enquanto ela estiver aberta. Nada foi alterado.')
+    return ('A sessão de merge '+sessao+' tem conflito aberto no lote: decida-o (Conflitos pendentes) e clique em Finalizar, '
+            'que a aplica e encerra a atividade. O Atualizar não puxa o lote enquanto ela estiver aberta. Nada foi alterado.')
+
+
+def classes_dispensadas_da_resposta(dados):
+    """As classes a receber que o Finalizar dispensou (`ampliacao.dispensadas`): o merge
+    encerrou o clone. [] sem nenhuma."""
+    return _lista_classes(_ampliacao(dados).get('dispensadas'))
+
+
+def texto_dispensadas(dados):
+    """Quais classes este clone não recebeu no Finalizar, e por quê (o `aviso` do SAP
+    quando ele nomeia todas; senão a frase do plugin, com o aviso depois). '' sem nenhuma."""
+    classes=classes_dispensadas_da_resposta(dados)
+    if not classes: return ''
+    aviso=str(_ampliacao(dados).get('aviso') or '').strip()
+    if aviso and all(c in aviso for c in classes): return aviso
+    um=len(classes)==1
+    frase=(('A classe '+classes[0]+' não foi recebida') if um else ('As classes '+', '.join(classes)+' não foram recebidas'))+\
+        ' por este clone: o Finalizar aplicou a integração da atividade, que encerra o clone, e as atividades seguintes '+\
+        ('a' if um else 'as')+' recebem do lote.'
+    return frase+(' '+aviso if aviso else '')
+
+
+def avisos_sessao_da_resposta(dados):
+    """As frases das sessões que o SAP descartou ou religou (`avisos_sessao`, e os
+    `avisos` da `sessao_aberta`), sem repetir. [] sem nenhuma."""
+    frases=[]
+    aberta=sessao_aberta_da_resposta(dados) or {}
+    for lugar in _lugares(dados):
+        for valor in (lugar.get('avisos_sessao'),):
+            for frase in valor if isinstance(valor,list) else []:
+                if frase and str(frase) not in frases: frases.append(str(frase))
+    for frase in aberta.get('avisos') if isinstance(aberta.get('avisos'),list) else []:
+        if frase and str(frase) not in frases: frases.append(str(frase))
+    return frases
+
+
+TITULO_AVISOS_SESSAO='Sessão de conflito: decisão a refazer'
+
+
+def texto_avisos_sessao(avisos):
+    """O aviso em destaque da sessão descartada (decisão do operador a refazer). '' sem aviso."""
+    avisos=[str(a) for a in (avisos or []) if a]
+    if not avisos: return ''
+    return ('Leia antes de seguir: o SAP mexeu numa sessão de conflito desta atividade, e a decisão que você gravou nela '
+            'pode precisar ser refeita. '+' '.join(avisos))
+
+
+NADA_ALTERADO='Nada foi alterado.'
+
+
+def frase_propria_do_sap(codigo,mensagem,dados=None):
+    """A recusa do motor que o SAP já reescreveu em frase própria (a `open_session` da
+    PRÓPRIA atividade, que diz Finalizar para o merge e Atualizar para o pull, e as recusas
+    da ampliação) vale no lugar da frase genérica do plugin, com o código no fim. O SAP a
+    marca com `dados.frase_do_sap: true` (3.64.0, Desvios, SERVIDOR rodada 8); sem a chave,
+    a reserva é a `open_session` que fecha com "Nada foi alterado.". None quando não é o caso."""
+    texto=str(mensagem or '').strip()
+    if not texto or not isinstance(codigo,str) or not codigo: return None
+    marca=' ['+codigo+']'
+    pelo_sap=isinstance(dados,dict) and dados.get('frase_do_sap') is True
+    if not pelo_sap and not (codigo=='open_session' and (texto.endswith(NADA_ALTERADO) or texto.endswith(NADA_ALTERADO+marca))):
+        return None
+    return texto if texto.endswith(marca) else texto+marca
+
+
+def situacao_classes(novas=None,camadas=None,antes=None,depois=None,recebidas=None,a_receber=None,a_sessao=None):
+    """A situação de cada classe nova para o operador depois do Atualizar (P12):
+    `chegaram` (no clone agora, e não antes: pela ampliação, ou pela lista do SAP),
+    `esperam_sessao` (a ampliação esperou a integração em curso terminar),
+    `esperam_lote` (camada da subfase, fora do clone: o gerente ainda não atualizou o
+    lote) e `fora` (classe nova do modelo que não é camada desta subfase). `novas` são
+    as `class_added` da subida, `camadas` as do pacote relido, `antes` e `depois` os
+    datasets do clone (None sem leitura), `recebidas` a lista do SAP, `a_receber` as
+    `classes_a_receber` da atividade e `a_sessao` as `aguardando_sessao` da ampliação."""
+    sessao=list(a_sessao or [])
+    chegaram=list(recebidas or [])
+    if antes is not None and depois is not None:
+        for nome in depois:
+            if not _no_clone(str(nome),antes) and not any(_no_clone(str(nome),[c]) for c in chegaram):
+                chegaram.append(str(nome))
+    candidatas=[]
+    for nome in list(novas or [])+list(a_receber or []):
+        if nome and not any(_no_clone(str(nome),[c]) for c in candidatas): candidatas.append(str(nome))
+    esperam=[]; fora=[]
+    for nome in candidatas:
+        if any(_no_clone(nome,[c]) for c in chegaram): continue
+        if any(c and _no_clone(nome,[c]) for c in sessao): continue
+        if depois is not None and _no_clone(nome,depois): continue
+        (esperam if _no_pacote(nome,camadas) or _no_pacote(nome.split('.')[-1],camadas) else fora).append(nome)
+    return {'chegaram':chegaram,'esperam_sessao':sessao,'esperam_lote':esperam,'fora':fora}
+
+
+NAO_SE_SABE='não se sabe'
+
+
+def _classes_da_linha(linha,chave):
+    """A lista `chave` de uma linha do SAP: lista de nomes, [] (nada falta) ou None
+    (a chave veio nula: o SAP não sabe; ou não veio)."""
+    linha=linha if isinstance(linha,dict) else {}
+    if chave not in linha or linha.get(chave) is None: return None
+    return _lista_classes(linha.get(chave))
+
+
+def coluna_classes(linha):
+    """A coluna "Classes novas" de uma linha de base ou de lote de `GET /versionamento/
+    repositorios` (P10 e P12, o aviso que dura enquanto durar o estado): 'sem camada:
+    X' (a classe do modelo que não é camada de subfase nenhuma, ou das subfases do lote),
+    'a receber: Y' (camada cadastrada que o clone do lote ainda não tem), 'não se sabe'
+    quando o SAP manda nulo, '' sem nada pendente ou fora da base e do lote."""
+    linha=linha if isinstance(linha,dict) else {}
+    if linha.get('papel') not in ('base','lote'): return ''
+    chaves=[c for c in ('classes_sem_camada','classes_a_receber') if c in linha]
+    if not chaves: return ''
+    sem=_classes_da_linha(linha,'classes_sem_camada'); receber=_classes_da_linha(linha,'classes_a_receber')
+    partes=[]
+    if sem: partes.append('sem camada: '+', '.join(sem))
+    if receber: partes.append('a receber: '+', '.join(receber))
+    if partes: return '; '.join(partes)
+    if any(linha.get(c) is None for c in chaves): return NAO_SE_SABE
+    return ''
+
+
+def dica_classes(linha):
+    """O que fazer com a classe pendente da linha (a dica da coluna "Classes novas")."""
+    linha=linha if isinstance(linha,dict) else {}
+    partes=[]
+    if _classes_da_linha(linha,'classes_sem_camada'):
+        partes.append('Sem camada: cadastre a classe em "Importar Camadas" e ponha-a nas propriedades de camada da '
+                      'subfase (a linha de produção carregada as cria).')
+    if _classes_da_linha(linha,'classes_a_receber'):
+        partes.append('A receber: "Atualizar modelo do lote" traz a classe ao lote; as atividades a recebem no '
+                      'próximo Atualizar.')
+    if not partes and coluna_classes(linha)==NAO_SE_SABE:
+        partes.append('O SAP não conseguiu ler as classes do modelo deste repositório.')
+    return ' '.join(partes)
+
+
+def linha_com_classe_pendente(linha):
+    return bool(_classes_da_linha(linha,'classes_sem_camada') or _classes_da_linha(linha,'classes_a_receber'))
+
+
+def texto_classes_da_base(dados):
+    """A linha das classes sem camada da base, de `GET /modelo/base/:id`
+    (`dados.base.classes_sem_camada`); '' sem nada a dizer."""
+    dados=dados if isinstance(dados,dict) else {}
+    base=dados.get('base') if isinstance(dados.get('base'),dict) else {}
+    sem=_classes_da_linha(base,'classes_sem_camada')
+    if not sem: return ''
+    return ('Classes do modelo sem camada de subfase: '+', '.join(sem)+'. Cadastre-as em "Importar Camadas" e '
+            'nas propriedades de camada da subfase para os operadores as receberem.')
+
+
+def classes_da_atualizacao(linha):
+    """(pedidas, recebidas, feições) de uma linha de `atualizacao_modelo` (SAP 3.64.0,
+    P12): `classes_pedidas` as mandadas ao motor; `classes_recebidas` (ou o `added` do
+    resultado `ampliacao` do motor, também na simulação, que diz o que receberia); as
+    feições copiadas (`ampliacao.rows`)."""
+    linha=linha if isinstance(linha,dict) else {}
+    ampliacao=linha.get('ampliacao') if isinstance(linha.get('ampliacao'),dict) else {}
+    recebidas=_lista_classes(linha.get('classes_recebidas')) or _lista_classes(ampliacao.get('added'))
+    feicoes=ampliacao.get('rows') if isinstance(ampliacao.get('rows'),int) and not isinstance(ampliacao.get('rows'),bool) else None
+    return _lista_classes(linha.get('classes_pedidas')),recebidas,feicoes
+
+
+def _com_feicoes(feicoes):
+    if feicoes is None: return ''
+    return ', com '+str(feicoes)+(' feição' if feicoes==1 else ' feições')
+
+
+def texto_recepcao(linha,simulacao,lote=''):
+    """A frase do "receber classes" do lote (P12): na simulação, o que o lote receberia;
+    aplicada, o que recebeu e que as atividades as recebem no próximo Atualizar."""
+    pedidas,recebidas,feicoes=classes_da_atualizacao(linha)
+    classes=recebidas or pedidas
+    if simulacao:
+        if not classes: return 'Simulação (nada mudou): o lote '+str(lote)+' não tem classe a receber.'
+        return ('Simulação (nada mudou): o lote '+str(lote)+' recebe '+('a classe ' if len(classes)==1 else 'as classes ')+
+                ', '.join(classes)+_com_feicoes(feicoes)+'.')
+    if not recebidas: return 'O lote '+str(lote)+' não recebeu classe nova.'
+    return ('O lote '+str(lote)+' recebeu '+('a classe ' if len(recebidas)==1 else 'as classes ')+', '.join(recebidas)+
+            _com_feicoes(feicoes)+'. As atividades do lote '+('a' if len(recebidas)==1 else 'as')+
+            ' recebem no próximo Atualizar ou Finalizar.')
+
+
+def texto_situacao_classes(situacao):
+    """A frase da classe nova ao operador: chegou agora (disponível em "Carregar
+    camadas"); está cadastrada, mas o gerente ainda não atualizou o lote; não é camada
+    desta subfase. '' sem nada a dizer."""
+    situacao=situacao if isinstance(situacao,dict) else {}
+    partes=[]
+    if situacao.get('chegaram'):
+        um=len(situacao['chegaram'])==1
+        partes.append(('Classe recebida' if um else 'Classes recebidas')+' neste Atualizar, '+
+                      ('disponível' if um else 'disponíveis')+' em "Carregar camadas": '+', '.join(situacao['chegaram'])+'.')
+    if situacao.get('esperam_sessao'):
+        partes.append(texto_aguardando_sessao(situacao['esperam_sessao']))
+    if situacao.get('esperam_lote'):
+        um=len(situacao['esperam_lote'])==1
+        partes.append(('Cadastrada' if um else 'Cadastradas')+' na subfase, mas o gerente ainda não atualizou o lote: '+
+                      ', '.join(situacao['esperam_lote'])+('. Ela chega' if um else '. Elas chegam')+
+                      ' no primeiro Atualizar depois disso.')
+    if situacao.get('fora'):
+        partes.append('Classe nova no modelo que não é camada desta subfase: '+', '.join(situacao['fora'])+'.')
+    return ' '.join(partes)
+
+
+def texto_campos_relidos(relidas):
+    """As camadas abertas que refizeram os campos ({nome: relato de `refresh_model`}):
+    'Campos novos nas camadas abertas, com o valor inicial nas feições existentes:
+    infra_x (situacao_fisica).' e, para a camada com edição pendente que não pôde
+    seguir o modelo, a recusa dela. '' sem camada."""
+    novos=[]; recusas=[]
+    for nome,relato in (relidas or {}).items():
+        relato=relato if isinstance(relato,dict) else {}
+        if relato.get('recusa'): recusas.append(str(relato['recusa']))
+        elif relato.get('novos'): novos.append(str(nome)+' ('+', '.join(str(c) for c in relato['novos'])+')')
+    partes=[]
+    if novos: partes.append('Campos novos nas camadas abertas, com o valor inicial nas feições existentes: '+'; '.join(novos)+'.')
+    partes.extend(recusas)
+    return ' '.join(partes)
 
 
 def total_perdas(relatorio):
@@ -711,4 +1103,6 @@ def texto_publicacao(dados):
         texto+=(' Última publicação: '+str(p.get('rotulo_para') or '?')+' ('+str(p.get('estado') or '?')+
                 ('' if rev_int(p.get('modelo_rev_para')) is None else ', r'+str(rev_int(p.get('modelo_rev_para'))))+
                 '), pedida em '+(hora_brasilia(p.get('pedida_em')) or '?')+'.')
-    return texto+' A publicação de revisão nova é feita no SAP web, que mostra o relatório inteiro.'
+    texto+=' A publicação de revisão nova é feita no SAP web, que mostra o relatório inteiro.'
+    classes=texto_classes_da_base(dados)
+    return texto+(' '+classes if classes else '')

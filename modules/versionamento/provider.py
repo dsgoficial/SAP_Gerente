@@ -87,6 +87,22 @@ base is shown and saved as such. The validation of the edit buffer applies
 the rules of the model with the codes of the service, and a refusal of the
 service (`violations`) is kept per feature and field in `last_violations`.
 Without the capability or without a model nothing changes.
+
+Recarga dos campos (obra "o motor de versionamento versiona o modelo", fase 2,
+SAP Operador 4.11.0). O clone sobe de revisão do modelo no Atualizar e no
+Finalizar, e a subida soma na geração do serviço. Toda releitura da camada
+(`reload_from_service`: "Recarregar camada", o Atualizar, o acompanhamento da
+camada só para ver) consulta a chave (revisão, digest) do modelo, uma vez por
+repositório e geração (`probe_model`), e, quando ela mudou, `refresh_model`
+refaz campos, regras e cache: os campos que a camada já tinha ficam na mesma
+posição e os novos entram no fim, porque o buffer de edição do QGIS guarda as
+mudanças por índice de campo, e a edição não salva sobrevive; o fid de cada
+feição passa ao cache novo. A camada refaz a lista dela (`settle_layer_fields`)
+e os editores do modelo valem sobre os do estilo (`apply_model_widgets`). A
+feição desenhada antes do campo existir recebe, ao salvar, o padrão de feição
+nova do modelo. Campo que sai ou muda de tipo (fases 3 e 4) não se refaz com
+edição pendente: a camada fica como estava e diz o motivo. Salvar com a camada
+atrás do modelo cai na recusa de geração vencida, e a releitura a põe em dia.
 """
 import atexit
 import base64
@@ -226,6 +242,136 @@ def widget_setup(spec,rules):
         if INT32_MIN<=low<=high<=INT32_MAX:
             return QgsEditorWidgetSetup('Range',{'Min':int(low),'Max':int(high),'Step':1,'Style':'SpinBox','AllowNull':spec.get('nullable') is not False})
     return None
+
+
+def normal_specs(spec):
+    """Os campos de uma classe do `/datasets`, com precisão e escala inteiras."""
+    return [dict(f,precision=None if f.get('precision') is None else int(f['precision']),
+                 scale=None if f.get('scale') is None else int(f['scale'])) for f in spec['fields']]
+
+
+def field_order(old,fresh):
+    """A ordem dos campos na recarga: os que a camada já tinha (`old`, nomes) na posição
+    da abertura e os novos no fim, na ordem do serviço (`fresh`, {nome: campo}), seja
+    qual for a posição em que o serviço os lista."""
+    return [fresh[name] for name in old if name in fresh]+[spec for name,spec in fresh.items() if name not in old]
+
+
+# Sonda do modelo por repositório e geração (recarga dos campos, fase 2): o modelo
+# só muda com a geração (a subida do modelo soma na parte `schema` dela), e as
+# camadas do mesmo clone relidas na mesma volta fazem UMA consulta `model?known=`.
+_model_probes={}
+
+
+def probe_model(connection,service,repo,generation):
+    """(revisão, digest) do modelo de `repo` na geração `generation`, consultando o
+    serviço só na primeira camada que pergunta naquela geração."""
+    tag=(service,str(repo))
+    with _connections_lock:
+        hit=_model_probes.get(tag)
+    if hit is not None and generation is not None and hit[0]==generation: return hit[1]
+    connection.repository_model(repo)
+    key=connection.models.key(repo)
+    with _connections_lock:
+        _model_probes[tag]=(generation,key)
+    return key
+
+
+def model_widgets(layer):
+    """{índice: editor} dos campos do provedor cujo editor vem do modelo (ValueMap dos
+    códigos, Range dos inteiros)."""
+    provider=layer.dataProvider(); fields=layer.fields(); found={}
+    if provider is None: return found
+    source=provider.fields()
+    origin=(getattr(getattr(Qgis,'FieldOrigin',None),'Provider',None) or
+            getattr(getattr(QgsFields,'FieldOrigin',None),'OriginProvider',None))
+    for index in range(fields.count()):
+        if fields.fieldOrigin(index)!=origin: continue
+        at=source.indexOf(fields.at(index).name())
+        if at<0: continue
+        setup=source.at(at).editorWidgetSetup()
+        if setup.type() in ('ValueMap','Range'): found[index]=setup
+    return found
+
+
+def apply_model_widgets(layer):
+    """Os editores do modelo valem sobre os do estilo: um estilo do QGIS guardado na
+    camada (`addStyleFromLayer`, `setCurrentStyle`) prende na camada o mapa de valores
+    da época, e o código novo do domínio, ou do campo novo, não apareceria no
+    formulário. Devolve quantos editores trocou."""
+    changed=0
+    for index,setup in model_widgets(layer).items():
+        current=layer.editorWidgetSetup(index)
+        if current.type()==setup.type() and current.config()==setup.config(): continue
+        layer.setEditorWidgetSetup(index,setup); changed+=1
+    return changed
+
+
+def settle_layer_fields(layer):
+    """Depois da releitura do provedor: a camada refaz a lista de campos (o campo novo
+    aparece no formulário e na tabela de atributos, com o buffer de edição intacto) e
+    os editores do modelo. Devolve o relato da recarga, ou None quando nada mudou."""
+    try:
+        provider=layer.dataProvider()
+    except RuntimeError:
+        return None
+    if provider is None or not getattr(provider,'fields_unsettled',False): return None
+    provider.fields_unsettled=False
+    layer.updateFields()
+    apply_model_widgets(layer)
+    fill_born_before(layer,provider)
+    reapply_read_only(layer,(provider.model_refresh or {}).get('novos') or [])
+    return provider.model_refresh
+
+
+# Os campos livres de uma camada em que o resto é somente leitura (a camada de
+# apontamento da revisão: só a justificativa e a situação da correção se editam). Quem
+# trava os campos grava a lista aqui, e a recarga trava também o campo novo.
+FREE_FIELDS_PROPERTY='sap_versionamento/campos_livres'
+
+
+def reapply_read_only(layer,novos=None):
+    """O campo novo (`novos`; None: todos os campos, na troca de estilo, que restaura a
+    configuração do formulário guardada no estilo) de uma camada com campos livres
+    marcados (`FREE_FIELDS_PROPERTY`) fica somente leitura, como os outros fora da
+    lista. Devolve quantos travou."""
+    marcados=layer.customProperty(FREE_FIELDS_PROPERTY)
+    if novos is None: novos=layer.fields().names()
+    if not marcados or not novos: return 0
+    try: livres=set(json.loads(marcados) if isinstance(marcados,str) else marcados)
+    except (TypeError,ValueError): return 0
+    config=layer.editFormConfig(); travados=0
+    for name in novos:
+        index=layer.fields().indexOf(name)
+        if index<0 or name in livres: continue
+        config.setReadOnly(index,True); travados+=1
+    if travados: layer.setEditFormConfig(config)
+    return travados
+
+
+def fill_born_before(layer,provider):
+    """A feição desenhada e não salva antes de a camada ganhar o campo mostra, já na
+    recarga, o padrão de feição nova do modelo no campo novo (o mesmo que o salvamento
+    grava), em vez de NULL. Só muda feição já acrescentada no buffer: nenhuma feição
+    salva passa a contar como alterada. Devolve quantos valores preencheu."""
+    born=getattr(provider,'_born_before',None)
+    if not born or not layer.isEditable(): return 0
+    buffer=layer.editBuffer()
+    if buffer is None: return 0
+    added=buffer.addedFeatures(); filled=0
+    fields=layer.fields()
+    for fid,names in list(born.items()):
+        feature=added.get(fid)
+        if feature is None: continue
+        for name in sorted(names):
+            index=fields.indexOf(name)
+            if index<0: continue
+            current=feature.attribute(index) if index<len(feature.attributes()) else None
+            if not values.is_null(current): continue
+            found,value=provider.model_default(name)
+            if not found or values.is_null(value): continue
+            if layer.changeAttributeValue(fid,index,value,current): filled+=1
+    return filled
 
 
 def connection_for(url):
@@ -1395,6 +1541,12 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         # whether the buffer is checked against them before a save (a test
         # turns it off to see the refusal of the service).
         self.rules=None; self.model_check=True; self._violations=[]
+        # Recarga dos campos (fase 2 da evolução do modelo): a chave (revisão, digest)
+        # do modelo com que os campos foram montados, o relato da última recarga, os
+        # caches trocados (fechados com o provedor: um iterador pode estar lendo) e se
+        # a camada ainda precisa refazer os campos dela (`settle_layer_fields`).
+        self._model_key=None; self.model_refresh=None; self._retired_caches=[]; self.fields_unsettled=False
+        self.model_refreshes=0; self._born_before={}
         # Layer filter (setSubsetString), evaluated over the cache; the count
         # of what passes it is kept for the generation it was counted at.
         self._subset=''; self._counted=None
@@ -1433,20 +1585,48 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         connection=self._connection(); client=connection.client
         # Refuses a service without the capabilities this plugin needs.
         connection.capabilities()
+        spec=self._read_spec(client)
+        self._dataset=spec
+        self._specs=normal_specs(spec)
+        self.rules=self._read_rules(connection,spec)
+        self._model_key=self._probe_key(connection)
+        self._fields=self._build_fields(self._specs,self.rules)
+        if spec.get('geometry_type'):
+            self._geometry_type=spec['geometry_type']; self._z=bool(spec.get('z'))
+            self._wkb_type=Qgis.WkbType(values.wkb_code(self._geometry_type,self._z))
+            self._crs=QgsCoordinateReferenceSystem('EPSG:'+str(int(spec['srid'])))
+        if self._id_index:
+            from .native_cache import NativeCache
+            self._cache=NativeCache(self._specs,self._geometry_type,self._z,int(spec.get('srid',4326)))
+        else:self._cache=Cache()
+        _open_caches.add(self._cache)
+        weakref.finalize(self,self._cache.close)
+        self._loader=Loader(self._parts,self._cache,self._z,self._writer)
+        self._loader.resets=1
+        self._fill_initial(client)
+        self.open_stats['seconds']=time.perf_counter()-started
+
+    def _read_spec(self,client):
         datasets=values.loads(client.request_text(self._path('/datasets')))['datasets']
         spec=next((d for d in datasets if d['name']==self._parts['dataset']),None)
         if spec is None:
             raise ValueError('Classe '+self._parts['dataset']+' ausente no repositório.')
-        self._dataset=spec
-        self._specs=[dict(f,precision=None if f.get('precision') is None else int(f['precision']),
-                          scale=None if f.get('scale') is None else int(f['scale'])) for f in spec['fields']]
+        return spec
+
+    def _read_rules(self,connection,spec):
         try:
-            self.rules=connection.rules(self._parts['repo'],spec)
+            return connection.rules(self._parts['repo'],spec)
         except (ServiceError,ValueError,KeyError,TypeError) as error:
             # The service enforces the model anyway; the layer opens without its help.
-            self.rules=None
             QgsMessageLog.logMessage('Modelo do repositório não lido: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
-        rules=self.rules
+            return None
+
+    def _probe_key(self,connection):
+        """(revisão, digest) do modelo do repositório na leitura que acabou de ser feita."""
+        try: return connection.models.key(self._parts['repo'])
+        except (AttributeError,TypeError): return None
+
+    def _build_fields(self,specs,rules):
         fields=QgsFields()
         if self._id_index:
             fields.append(QgsField('fid',QMetaType.Type.LongLong,'integer',0,0,'identificador local do cache'))
@@ -1456,7 +1636,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         constraints.setConstraint(QgsFieldConstraints.Constraint.ConstraintUnique,QgsFieldConstraints.ConstraintOrigin.ConstraintOriginProvider)
         identity.setConstraints(constraints)
         fields.append(identity)
-        for item in self._specs:
+        for item in specs:
             rule=rules.rule(item['name']) if rules else {}
             if rules is not None:
                 if rules.single(item['name']): item['single']=True
@@ -1473,21 +1653,73 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             setup=widget_setup(item,rules)
             if setup is not None: qgs_field.setEditorWidgetSetup(setup)
             fields.append(qgs_field)
-        self._fields=fields
-        if spec.get('geometry_type'):
-            self._geometry_type=spec['geometry_type']; self._z=bool(spec.get('z'))
-            self._wkb_type=Qgis.WkbType(values.wkb_code(self._geometry_type,self._z))
-            self._crs=QgsCoordinateReferenceSystem('EPSG:'+str(int(spec['srid'])))
-        if self._id_index:
-            from .native_cache import NativeCache
-            self._cache=NativeCache(self._specs,self._geometry_type,self._z,int(spec.get('srid',4326)))
-        else:self._cache=Cache()
-        _open_caches.add(self._cache)
-        weakref.finalize(self,self._cache.close)
-        self._loader=Loader(self._parts,self._cache,self._z,self._writer)
-        self._loader.resets=1
-        self._fill_initial(client)
-        self.open_stats['seconds']=time.perf_counter()-started
+        return fields
+
+    # Recarga dos campos (obra "o motor de versionamento versiona o modelo", fase 2) ------
+
+    def _model_moved(self,connection):
+        """O modelo do repositório mudou desde a abertura (ou a última recarga) desta camada?
+        Uma consulta `model?known=` por repositório e por geração (`probe_model`): as
+        camadas da mesma atividade relidas juntas pagam uma só."""
+        if self._model_key is None and model_rules.CAPABILITY not in connection.capabilities(): return False
+        key=probe_model(connection,self._parts['service'],self._parts['repo'],self.generation)
+        return key is not None and key!=self._model_key
+
+    def refresh_model(self,connection=None,pending=None):
+        """Refaz os campos, as regras e o cache desta camada para o modelo corrente do
+        repositório (o clone subiu de revisão). Os campos que a camada já tinha ficam
+        na MESMA posição e os novos entram no fim: o buffer de edição do QGIS guarda
+        as mudanças por índice de campo, e a edição não salva sobrevive. As feições
+        relidas trazem o valor inicial que o serviço projetou no campo novo.
+
+        Campo que sai ou muda de tipo (fase 3 e 4) não se refaz com edição pendente
+        (`pending`, a camada modificada): a camada fica como estava, e o motivo vai
+        para `model_refresh['recusa']`. Devolve o relato `{de, para, novos, saem,
+        mudam, recusa}`, ou None quando nada mudou."""
+        connection=connection or self._connection(); client=connection.client
+        spec=self._read_spec(client)
+        rules=self._read_rules(connection,spec)
+        key=self._probe_key(connection)
+        fresh={s['name']:s for s in normal_specs(spec)}
+        before={s['name']:s for s in self._specs}; old=list(before)
+        gone=[name for name in old if name not in fresh]
+        retyped=[name for name in old if name in fresh and
+                 [fresh[name].get(k) for k in ('kind','precision','scale')]!=[before[name].get(k) for k in ('kind','precision','scale')]]
+        added=[name for name in fresh if name not in old]
+        report={'de':(self._model_key or (None,None))[0],'para':(key or (None,None))[0],
+                'novos':added,'saem':gone,'mudam':retyped,'recusa':None}
+        if (gone or retyped) and pending:
+            report['recusa']=('O modelo do clone tirou ou mudou campos da camada '+self._parts['dataset']+' ('+
+                              ', '.join(gone+retyped)+'), e a camada tem edição não salva: salve ou descarte as '
+                              'edições e recarregue a camada para ela seguir o modelo novo.')
+            self.model_refresh=report; self.model_refreshes+=1
+            QgsMessageLog.logMessage(report['recusa'],LOG_TAG,Qgis.MessageLevel.Warning)
+            return report
+        specs=field_order(old,fresh) if not (gone or retyped) else list(fresh.values())
+        fields=self._build_fields(specs,rules)
+        # As feições desenhadas e não salvas nasceram sem o campo novo: ao salvar,
+        # o campo delas vazio recebe o padrão de feição nova (`_plan_add`).
+        layer=self._layer() if callable(getattr(self,'_layer',None)) else None
+        try: drawn=list(layer.editBuffer().addedFeatures()) if added and layer is not None and layer.editBuffer() is not None else []
+        except RuntimeError: drawn=[]
+        for fid in drawn: self._born_before.setdefault(int(fid),set()).update(added)
+        with self._loader.lock:
+            if getattr(self._cache,'native',False) and (added or gone or retyped):
+                from .native_cache import NativeCache
+                cache=NativeCache(specs,self._geometry_type,self._z,int(spec.get('srid',4326)))
+                cache.adopt_ids(self._cache)
+                _open_caches.add(cache); weakref.finalize(self,cache.close)
+                self._retired_caches.append(self._cache)
+                self._cache=cache; self._loader.cache=cache
+            self._loader.reset(self._loader.generation)
+            self._dataset=spec; self._specs=specs; self.rules=rules; self._fields=fields
+            self._model_key=key; self._counted=None
+        self.model_refresh=report; self.fields_unsettled=True; self.model_refreshes+=1
+        QgsMessageLog.logMessage('Camada '+self._parts['dataset']+' relida no modelo '+
+                                 ('r'+str(report['para']) if report['para'] else 'novo')+
+                                 (': campo(s) novo(s) '+', '.join(added) if added else ': regras do modelo relidas')+'.',
+                                 LOG_TAG,Qgis.MessageLevel.Info)
+        return report
 
     def _fill_initial(self,client=None):
         """Opening or reload: the extent and the count of the class only."""
@@ -1591,6 +1823,21 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                 except ValueError: return None
         return None
 
+    def model_default(self,name):
+        """(achou, valor do QGIS) do padrão de feição nova do modelo para o campo `name`."""
+        spec=next((s for s in self._specs if s['name']==name),None)
+        if spec is None or self.rules is None: return (False,None)
+        found,value=self.rules.default(name)
+        if not found: return (False,None)
+        try: return (True,values.from_model(spec,value))
+        except ValueError: return (False,None)
+
+    def _write_default(self,spec,label):
+        """Valor de API do padrão de feição nova do modelo para `spec` (nulo sem padrão)."""
+        found,value=self.rules.default(spec['name']) if self.rules is not None else (False,None)
+        try: return values.to_api(spec,values.from_model(spec,value) if found else None)
+        except ValueError as error: raise LocalRefusal(label+': '+str(error)) from None
+
     def reloadProviderData(self):
         self.reload_from_service()
 
@@ -1607,8 +1854,19 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         self._reloading=True
         try:
             self._loader.reset(None)
-            self._fill_initial()
+            connection=self._connection()
+            self._fill_initial(connection.client)
             self._refusal=None
+            # O clone subiu de revisão do modelo (Atualizar, Finalizar recusado, outra
+            # sessão): os campos se refazem aqui, sem fechar a camada.
+            try:
+                if self._model_moved(connection):
+                    layer=self._layer() if callable(getattr(self,'_layer',None)) else None
+                    pending=bool(layer is not None and layer.isEditable() and layer.isModified())
+                    self.refresh_model(connection,pending)
+            except (ServiceError,ValueError,KeyError,TypeError,sqlite3.Error) as error:
+                QgsMessageLog.logMessage('Recarga dos campos pelo modelo novo falhou: '+str(error),LOG_TAG,Qgis.MessageLevel.Warning)
+                self.pushError('Recarga dos campos pelo modelo novo falhou: '+str(error))
         finally:
             self._reloading=False
 
@@ -1714,6 +1972,10 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         if self._save is not None: self._save.finished=True
         self._adjust=None
         self._prune_edit_bases(layer)
+        buffer=layer.editBuffer() if layer is not None and layer.isEditable() else None
+        alive=set(buffer.addedFeatures()) if buffer is not None else set()
+        for fid in list(self._born_before):
+            if fid not in alive: del self._born_before[fid]
 
     # Edição sobre geração vencida ----------------------------------------------
 
@@ -1904,8 +2166,15 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             raise LocalRefusal(label+': '+detail+' [identity_form].',
                                violations=[{'dataset':self._parts['dataset'],'id':dsg_id,'field':None,'code':'identity_form','detail':detail}])
         properties={}
+        born_before=self._born_before.get(int(qgs_feature.id()),())
         for index,spec in enumerate(self._specs,start=1+self._id_index):
             value=attributes[index] if index<len(attributes) else None
+            if index>=len(attributes) or (spec['name'] in born_before and values.is_null(value)):
+                # Feição desenhada antes de a camada ganhar o campo (recarga dos campos,
+                # fase 2), com o campo vazio: recebe o padrão de feição nova do modelo,
+                # como se tivesse sido desenhada depois.
+                properties[spec['name']]=self._write_default(spec,label)
+                continue
             try: properties[spec['name']]=values.to_api(spec,value)
             except ValueError as error: raise LocalRefusal(label+': '+str(error)) from None
         self._check_model(dsg_id,properties)
@@ -2394,7 +2663,7 @@ class Follower(QObject):
                 continue
             for layer in layers:
                 if layer.isEditable() or not layer.dataProvider().needs_follow(generation): continue
-                layer.reload(); layer.updateExtents(); layer.triggerRepaint()
+                layer.reload(); settle_layer_fields(layer); layer.updateExtents(); layer.triggerRepaint()
                 reloaded+=1
         self.reloads+=reloaded
         return reloaded
@@ -2443,6 +2712,17 @@ def attach_layer(layer):
     if getattr(layer.dataProvider()._cache,'native',False):
         layer.setEditorWidgetSetup(0,QgsEditorWidgetSetup('Hidden',{}))
         config=layer.editFormConfig();config.setReadOnly(0,True);layer.setEditFormConfig(config)
+    # Recarga dos campos (fase 2): o provedor conhece a camada para saber se há
+    # edição não salva, e a camada refaz os campos e os editores do modelo depois
+    # de cada releitura (Recarregar camada, Atualizar) e de cada troca de estilo.
+    layer.dataProvider()._layer=weakref.ref(layer)
+    def settle(*_args,layer=layer):
+        settle_layer_fields(layer)
+    def widgets(*_args,layer=layer):
+        try: apply_model_widgets(layer); reapply_read_only(layer)
+        except RuntimeError: pass
+    layer.dataChanged.connect(settle)
+    layer.styleManager().currentStyleChanged.connect(widgets)
     def before(_stop_editing,layer=layer):
         provider=layer.dataProvider()
         if hasattr(provider,'prepare_save'): provider.prepare_save(layer)

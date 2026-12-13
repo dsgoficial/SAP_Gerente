@@ -409,6 +409,15 @@ class Models:
             found=self.revisions.get(str(repo))
             return dict(found) if found else None
 
+    def key(self,repo):
+        """(revisão, digest) do modelo que `repo` respondeu por último, ou None sem
+        resposta. A camada aberta guarda a chave da abertura; a recarga dos campos
+        (provider.py, fase 2 da evolução do modelo) compara as duas."""
+        with self.lock:
+            found=self.revisions.get(str(repo))
+            if found is None and str(repo) not in self.last: return None
+            return ((found or {}).get('rev'),self.last.get(str(repo)))
+
     def repository(self,client,repo):
         """(model document or None, required fields per class) of `repo`."""
         key=str(repo)
