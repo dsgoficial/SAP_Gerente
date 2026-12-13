@@ -357,6 +357,8 @@ def apply_write_loss(layers,lost,package_layers=None,regain=True):
             continue
         if not dataset: continue
         if evolucao.classe_da_lista(dataset,lost):
+            # Já travada antes (o estado se repete a cada Atualizar): nada a relatar.
+            if versioning.has_lost_write(layer) and layer.isReadOnly() and not layer.isEditable(): continue
             outcome=versioning.lose_write(layer,evolucao.texto_sem_escrita_pendente(name))
             if outcome=='travada': report['travadas'].append(name)
             elif outcome=='pendente': report['pendentes'].append(name)

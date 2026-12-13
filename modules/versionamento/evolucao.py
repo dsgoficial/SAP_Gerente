@@ -2009,7 +2009,7 @@ def texto_classe_saiu_pendente(camada,classe,destino,rev=None):
 # A classe que perde a escrita (linha de produção editável, SAP 3.67.0) ------------
 # O gerente tira a camada da subfase com o lote rodando. A classe não sai do modelo:
 # sai da permissão da etapa. Depois da ampliação, o Atualizar e o Finalizar regravam a
-# permissão do clone com a da etapa (tarefa `clone_permissions` do motor) e dizem em
+# permissão do clone com a da etapa (tarefa `clone_permissions_replace` do motor) e dizem em
 # `permissoes = {mudou, somente_leitura, aviso}` (no topo de `dados` no Atualizar e em
 # `dados.versionamento` no Finalizar) as classes que tinham escrita e não têm mais. O
 # já salvo continua e integra (o merge não confere permissão); nada mais se grava na
@@ -2029,6 +2029,15 @@ def classes_sem_escrita(permissoes):
     permissoes=permissoes if isinstance(permissoes,dict) else {}
     if not permissoes.get('mudou'): return []
     return _lista_classes(permissoes.get('somente_leitura'))
+
+
+def classes_sem_escrita_atual(permissoes):
+    """As classes do clone que a subfase não lista mais e estão sem escrita AGORA
+    (`somente_leitura_atual`, SAP 3.67.0), mudando ou não neste pedido: o pedido que
+    mudou a permissão pode se perder (o 409 do pull longo, repetido sozinho), e o
+    Atualizar seguinte trava pelo estado. [] sem a chave."""
+    permissoes=permissoes if isinstance(permissoes,dict) else {}
+    return _lista_classes(permissoes.get('somente_leitura_atual'))
 
 
 def classe_da_lista(classe,lista):
@@ -2054,7 +2063,9 @@ def texto_somente_leitura(classes,travadas=(),pendentes=(),liberadas=(),aviso=No
     quais classes ficaram somente leitura e por quê, as camadas abertas que saíram do modo
     de edição e travaram (`travadas`), as que têm edição não salva e esperam a decisão do
     operador (`pendentes`) e as que voltaram a aceitar edição (`liberadas`). O `aviso` do
-    SAP vem no fim, quando diz algo que a frase não diz. '' sem nada a dizer."""
+    SAP vem no fim, quando diz algo que a frase não diz, e sozinho quando não há outra
+    frase (a recusa do motor: a camada tirada continua editável, e o operador tem de
+    saber). '' sem nada a dizer."""
     classes=[c for c in classes or [] if c]
     partes=[]
     if classes:
@@ -2086,7 +2097,7 @@ def texto_somente_leitura(classes,travadas=(),pendentes=(),liberadas=(),aviso=No
         partes.append(('A camada '+', '.join(liberadas)+' voltou' if um else 'As camadas '+', '.join(liberadas)+' voltaram')+
                       ' a aceitar edição: o gerente pôs a classe de novo nesta subfase.')
     aviso=str(aviso or '').strip()
-    if aviso and partes and aviso not in ' '.join(partes): partes.append(aviso)
+    if aviso and aviso not in ' '.join(partes): partes.append(aviso)
     return ' '.join(partes)
 
 
