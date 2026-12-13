@@ -295,9 +295,23 @@ class MapEdit(QObject):
         self.layer=QgsVectorLayer(_geometry_name(self.spec)+'?crs='+crs,'Resultado do conflito · '+str(title),'memory')
         self.layer.setCustomProperty(EDIT_LAYER_PROPERTY,True)
         if geojson:
-            feature=QgsFeature(self.layer.fields())
-            feature.setGeometry(nucleo.geometry_of(geojson))
-            self.layer.dataProvider().addFeatures([feature])
+            # Fase 4: a geometria como foi gravada pode não ser do tipo da classe (várias partes
+            # numa classe de uma parte só); a camada temporária, do tipo da classe, recebe uma
+            # feição por parte, e o operador apaga ou junta as que sobram ("Usar esta geometria"
+            # recusa enquanto houver mais de uma).
+            from qgis.core import QgsWkbTypes
+            geometry=nucleo.geometry_of(geojson)
+            parts=[geometry]
+            if geometry is not None and geometry.isMultipart() and not QgsWkbTypes.isMultiType(self.layer.wkbType()):
+                parts=[QgsGeometry(part) for part in geometry.asGeometryCollection()]
+            elif geometry is not None and not geometry.isMultipart() and QgsWkbTypes.isMultiType(self.layer.wkbType()):
+                geometry.convertToMultiType()
+            features=[]
+            for part in parts:
+                feature=QgsFeature(self.layer.fields()); feature.setGeometry(part); features.append(feature)
+            if not self.layer.dataProvider().addFeatures(features)[0]:
+                QgsMessageLog.logMessage('A geometria do conflito não entrou na camada de edição: '+
+                                         '; '.join(self.layer.dataProvider().errors()[-3:]),LOG_TAG,Qgis.MessageLevel.Warning)
         try:
             symbol=QgsFillSymbol.createSimple({'color':'26,140,60,50','outline_color':'26,140,60','outline_width':'0.8'})
             if self.layer.geometryType()==Qgis.GeometryType.Polygon: self.layer.renderer().setSymbol(symbol)

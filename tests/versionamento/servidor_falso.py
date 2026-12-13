@@ -824,6 +824,17 @@ def gravarGestosQualidade(estado, corpo):
         return _recusa400('Gestos inválidos.')
     if not hasattr(estado, 'gestosQualidade'):
         estado.gestosQualidade = []
+    # Fase 4 (SAP 3.66.0, `qualidade_ctrl`): o gesto segue a linhagem até a sucessora única;
+    # sem ela (retirada sem destino, dividida), 409 `gesto_sem_sucessora` e nenhum se grava.
+    semSucessora = set(getattr(estado, 'classesSemSucessora', None) or ())
+    recusas = ['a feição {0} da classe {1} não tem sucessora única'.format(g.get('geocodigo'), g.get('classe'))
+               for g in gestos if g.get('classe') in semSucessora]
+    if recusas:
+        return 409, {'version': '3.66.0', 'success': False, 'error': None, 'codigo': 'gesto_sem_sucessora',
+                     'message': 'Nenhum gesto foi gravado: {0}. Atualize o arquivo de campo para a revisão corrente do '
+                                'modelo e refaça esses gestos na feição de destino; os outros se devolvem de novo como '
+                                'estão.'.format('; '.join(recusas)),
+                     'dados': {'recusas': recusas}}
     estado.gestosQualidade.extend(gestos)
     return 200, envelope({'estados': [{'classe': g.get('classe'), 'geocodigo': g.get('geocodigo'),
                                        'estado': {'gestos': [g]}} for g in gestos]}, 'Gestos gravados')
@@ -1279,6 +1290,11 @@ def rotas(estado):
             linhas.append({'id': 3, 'repo_id': 'atividade-91', 'papel': 'atividade', 'pai_id': 1,
                            'dado_producao_id': 4, 'lote_id': None, 'atividade_id': 91,
                            'estado': 'vivo', 'job_id': None, 'sessao_id': None, 'tarefa': None})
+        if getattr(estado, 'campoNoLote', False):
+            # Fase 4 (2.14.0): o clone da atividade 77, levada a campo, filho do lote.
+            linhas.append({'id': 77, 'repo_id': 'atividade-77', 'papel': 'atividade', 'pai_id': 1,
+                           'dado_producao_id': 4, 'lote_id': None, 'atividade_id': 77,
+                           'estado': 'vivo', 'job_id': None, 'sessao_id': None, 'tarefa': None})
         if estado.baseImportada:
             # O dado tipo 4 nasce na leitura da lista (`reconciliar`).
             linhas.append({'id': 50, 'repo_id': 'base-importada-7', 'papel': 'base', 'pai_id': None,
@@ -1320,9 +1336,12 @@ def rotas(estado):
                          **({'classes_sem_camada': estado.classesBase}
                             if getattr(estado, 'classesBase', None) is not None else {})),
             'revisoes': [{'model_rev': n, 'label': ROTULOS.get(n)} for n in range(1, estado.revBase + 1)],
-            'publicacoes': [{'id': 1, 'repositorio_id': 9, 'modelo_rev_de': 1, 'modelo_rev_para': 2,
-                             'rotulo_para': ROTULOS[2], 'simulacao': False, 'estado': 'publicada',
-                             'pedida_em': '2026-12-12T13:30:00Z'}],
+            'publicacoes': [dict({'id': 1, 'repositorio_id': 9, 'modelo_rev_de': 1, 'modelo_rev_para': 2,
+                                  'rotulo_para': ROTULOS[2], 'simulacao': False, 'estado': 'publicada',
+                                  'pedida_em': '2026-12-12T13:30:00Z'},
+                                 # Fase 4 (SAP 3.66.0): `identidadePublicacao` é a `identidade` da linha.
+                                 **({'identidade': estado.identidadePublicacao}
+                                    if getattr(estado, 'identidadePublicacao', None) else {}))],
             'criador': {'rotulo': ROTULOS.get(estado.revBase), 'roteiro_arquivo': None, 'roteiro_sha256': None}})
 
     def atualizarModeloLote(m, c):
@@ -1814,7 +1833,8 @@ def rotas(estado):
             {'name': 'edgv.cobter_area_construida_a', 'fields': [], 'geometry_type': 'MultiPolygon', 'srid': 4674},
             {'name': 'edgv.elemnat_curva_nivel_l', 'fields': [], 'geometry_type': 'MultiLineString', 'srid': 4674},
             {'name': 'edgv.ja_importada_p', 'fields': [], 'geometry_type': 'MultiPoint', 'srid': 4674},
-        ]})),
+            # Fase 4 (2.14.0): `datasetsExtra` acrescenta classes (a aposentada vem com `retired`).
+        ] + list(getattr(estado, 'datasetsExtra', None) or [])})),
         (G, r'/api/versionamento/servico/jobs/([^/]+)', job),
     ]
 

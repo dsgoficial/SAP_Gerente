@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 2.14.0
+
+Classe e geometria (obra "o motor de versionamento versiona o modelo", fase 4). Requer o SAP 3.66.0; contra o 3.65.0, nenhuma revisão mexe em classe, e o plugin segue como na 2.13.0.
+
+Novas funcionalidades:
+- "Acompanhar Versionamento": a última publicação na base diz as classes renomeadas e as que saíram, o que o SAP passou ao nome novo (camadas, estilos e definições), o que ficou para o gerente (o estilo salvo pelo QGIS, o modelo de processamento, a definição que cita a classe dentro de um texto) e o aviso da classe que sai e ainda é camada de subfase.
+- "Atualizar modelo do lote": o relatório da simulação diz o destino de cada classe (renomeada, retirada, transferida, dividida ou fundida), o tipo geométrico trocado e as feições que saem da classe, à parte dos valores; o resultado da subida repete o destino das classes.
+- "Importar Camadas" não oferece a classe aposentada que o serviço ainda lista (`retired`, só de leitura).
+- O diálogo da perda, copiado do SAP Operador 4.13.0, mostra as feições que mudam de classe e as sem destino.
+
+Correções:
+- "Devolver campo" com arquivo que foi a campo antes de uma revisão do modelo: o gesto de qualidade gravado em classe que o lote renomeou vai ao SAP com o nome novo (até aqui ia com o nome velho, e o SAP o gravava na classe que deixou de existir); o da classe transferida ou fundida vai como está, e o SAP 3.66.0 o leva à sucessora pela linhagem; quando a feição não tem sucessora única, o 409 `gesto_sem_sucessora` mostra a frase do SAP, a atividade não é finalizada e os gestos ficam pendentes no arquivo.
+- Painel de conflitos (copiado do SAP Operador 4.13.0): o lado com a geometria como foi gravada numa revisão anterior do modelo aparece marcado, não se usa como está, e "Editar no mapa" abre uma feição por parte.
+- O aceite da perda na finalização do campo: a recusa repetida com os mesmos valores e outras feições saindo da classe (identidade) é medida nova, e o diálogo pede o aceite de novo, em vez de subir como erro.
+
 ## 2.13.0
 
 O roteiro declarado da migração (obra "o motor de versionamento versiona o modelo", fase 3, decisões do chefe da DGEO de 2026-12-12). Requer o SAP 3.65.0; contra o 3.64.0, nenhuma revisão perde valor, e a coluna "Perda aceita" diz "não informada".

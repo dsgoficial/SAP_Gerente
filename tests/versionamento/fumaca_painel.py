@@ -813,6 +813,72 @@ def modelo_lote_exige_aceite_e_avisos_de_regra():
     return 'a chave exige_aceite decide; o aviso de regra na simulação e no resultado'
 
 
+@cenario
+def fase4_importar_camadas_sem_classe_retirada():
+    """Importar Camadas (2.14.0, fase 4): a classe aposentada que o `/datasets` ainda lista (`retired: true`, só de leitura no motor) não se oferece; a renomeada aparece pelo nome novo. Reprova a 2.13.0 (oferecia a retirada)."""
+    ESTADO.datasetsExtra = [{'name': 'edgv.classe_retirada_a', 'fields': [], 'geometry_type': 'MultiPolygon', 'srid': 4674,
+                             'retired': True},
+                            {'name': 'edgv.classe_renomeada_a', 'fields': [], 'geometry_type': 'MultiPolygon', 'srid': 4674,
+                             'former_names': ['edgv.classe_antiga_a']}]
+    try:
+        w = abrir('Importar Camadas')
+        alvo = [i for i in range(w.databasesCb.count()) if 'Base versionada' in w.databasesCb.itemText(i)]
+        w.databasesCb.setCurrentIndex(alvo[0])
+        APP.processEvents()
+        nomes = sorted(w.getRowData(i)['nome'] for i in range(w.tableWidget.rowCount()))
+        w.close()
+    finally:
+        ESTADO.datasetsExtra = None
+    assert 'classe_retirada_a' not in nomes, 'ofereceu a classe retirada: {0}'.format(nomes)
+    assert 'classe_renomeada_a' in nomes and 'classe_antiga_a' not in nomes, nomes
+    return 'sem a retirada; a renomeada pelo nome novo'
+
+
+@cenario
+def fase4_acompanhar_classes_renomeadas_e_retiradas():
+    """"Acompanhar Versionamento" e "Atualizar modelo do lote" (2.14.0, fase 4): a última publicação na base diz a classe renomeada, o que o SAP acompanhou (camadas, estilos, definições), o que ficou para o gerente (`para_tras`) e o aviso da classe que sai com camada (`avisos_retirada`), da `identidade` da linha do SAP 3.66.0; a subida do lote com o renome e a retirada no relatório diz o destino de cada classe. Reprova a 2.13.0 (nada disso aparecia)."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.2
+    VELHA, NOVA, FER = 'edgv.cobter_massa_dagua_a', 'edgv.cobter_massa_agua_a', 'edgv.infra_ferrovia_l'
+    ESTADO.identidadePublicacao = {
+        'mudam_de_classe': 3, 'renomeadas': 3, 'reclassificadas': 0, 'sem_destino': 0,
+        'acompanhado': {'renomes': [{'de': VELHA, 'para': NOVA}], 'camadas': 1, 'estilos': 2, 'definicoes': 1,
+                        'para_tras': [{'tabela': 'qgis.qgis_models', 'id': 5, 'nome': 'Limpeza',
+                                       'motivo': 'o modelo de processamento (XML) cita a classe: o SAP não o reescreve'}]},
+        'avisos_retirada': [{'classe': FER, 'op': 'retire_class', 'passo': 1, 'para': [],
+                             'o_que_fazer': 'A classe {0} sai do modelo e é camada de 1 subfase(s) (Hidrografia).'.format(FER)}]}
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 0
+    ESTADO.mudancasModelo = [{'kind': 'class_renamed', 'class': NOVA, 'detail': VELHA, 'destructive': True, 'step': 0},
+                             {'kind': 'class_retired', 'class': FER, 'destructive': True, 'step': 1}]
+    ESTADO.passosModelo = [{'index': 0, 'op': 'rename_class', 'from': [VELHA], 'to': [NOVA]},
+                           {'index': 1, 'op': 'retire_class', 'from': [FER], 'to': [], 'disposition': 'deprecate',
+                            'reason': 'classe extinta'}]
+    try:
+        w = abrir('Acompanhar Versionamento')
+        texto = w.modeloLb.text()
+        assert 'a classe {0} foi renomeada para {1}'.format(VELHA, NOVA) in texto, texto
+        assert 'O SAP passou ao nome novo 1 camada(s), 2 estilo(s) e 1 definição(ões)' in texto, texto
+        assert 'Ficou para o gerente: qgis.qgis_models nº 5 "Limpeza"' in texto, texto
+        assert 'A classe {0} sai do modelo e é camada de 1 subfase(s) (Hidrografia).'.format(FER) in texto, texto
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+        inicio = len(MENSAGENS)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: ESTADO.revLote == 2 and not w.acompanhador.emAndamento(), 20), (ESTADO.revLote, textos(None, inicio))
+        esperar(lambda: any('subiu de r1 para r2' in t for t in textos('information', inicio)), 5)
+        perguntas = textos('question', inicio)
+        assert perguntas and 'Classes: a classe {0} foi renomeada para {1}; a classe {2} saiu do modelo (classe extinta).'.format(
+            VELHA, NOVA, FER) in perguntas[-1], perguntas
+        infos = [t for t in textos('information', inicio) if 'subiu de r1 para r2' in t]
+        assert infos and 'Classes do modelo: a classe {0} foi renomeada para {1}'.format(VELHA, NOVA) in infos[-1], infos
+        w.close()
+    finally:
+        ESTADO.identidadePublicacao = None
+        ESTADO.mudancasModelo = None
+        ESTADO.passosModelo = None
+        ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 0
+    return 'a publicação e a subida do lote dizem as classes renomeadas e retiradas'
+
+
 MOTIVO_LOTE_R2 = 'O roteiro da EDGV troca o domínio do limite legal'
 MOTIVO_PERDA_CAMPO = 'O valor de campo cai no A SER PREENCHIDO pelo roteiro'
 PERDA_CAMPO = {
@@ -2043,6 +2109,83 @@ def _cancelarNoPainel(atividade, motivo):
     QtWidgets.QApplication.restoreOverrideCursor()
     w.close()
     return MENSAGENS[inicio:]
+
+
+@cenario
+def fase4_devolver_campo_gestos_seguem_o_renome_e_a_linhagem():
+    """Devolver campo (2.14.0, fase 4): o arquivo foi a campo antes de uma revisão do modelo e volta depois de o lote subir. O gesto gravado na classe que o lote renomeou vai ao SAP com o nome novo; o da classe transferida ou fundida vai como está, e o SAP 3.66.0 o leva à sucessora pela linhagem; o da feição sem sucessora única volta com o 409 `gesto_sem_sucessora`, e o gerente lê a frase do SAP, sem finalizar, com os gestos pendentes no arquivo. Reprova a entrega das 15:09 (o gesto do renome ia com a classe velha)."""
+    sapcampo = _sapcampo()
+    ANTIGA, NOVA = 'edgv.classe_antiga_a', 'edgv.classe_renomeada_a'
+    RETIRADA, TRANSFERIDA = 'edgv.classe_retirada_a', 'edgv.classe_transferida_a'
+    ESTADO.datasetsExtra = [{'name': RETIRADA, 'fields': [], 'geometry_type': 'MultiPolygon', 'srid': 4674, 'retired': True},
+                            {'name': NOVA, 'fields': [], 'geometry_type': 'MultiPolygon', 'srid': 4674,
+                             'former_names': [ANTIGA]}]
+    ESTADO.campoNoLote = True
+    finalizar = '/api/gerencia_producao/finalizar_modo_local'
+    try:
+        # (a) renomeada: segue o nome novo; transferida: vai como está (o SAP segue a linhagem).
+        arquivo = _prepararCampo()
+        sapcampo.gravarGesto(arquivo, ANTIGA, '0b6f2c8e-4d1a-4f3b-9c2e-1a2b3c4d5e6f', 'duvida', 'conferir em campo')
+        sapcampo.gravarGesto(arquivo, TRANSFERIDA, '1c7a3d9f-5e2b-4a4c-8d3f-2b3c4d5e6f70', 'confirmada')
+        ESTADO.gestosQualidade = []
+        desde = len(ESTADO.chamadas)
+        vistas = _devolverCampo(arquivo)
+        classes = sorted(g.get('classe') for g in ESTADO.gestosQualidade)
+        assert classes == [NOVA, TRANSFERIDA], 'o gesto não seguiu o renome, ou não foi o da transferida: {0} {1}'.format(
+            classes, vistas)
+        assert _indice(chamadas(desde=desde), 'PUT', finalizar) is not None, vistas
+        assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+        # (b) sem sucessora única: o 409 do SAP com a frase dele; nada finaliza, o gesto fica pendente.
+        arquivo = _prepararCampo()
+        sapcampo.gravarGesto(arquivo, RETIRADA, '2d8b4e0a-6f3c-4b5d-9e4a-3c4d5e6f7081', 'duvida', 'feição em dúvida')
+        ESTADO.gestosQualidade = []
+        ESTADO.classesSemSucessora = {RETIRADA}
+        desde = len(ESTADO.chamadas)
+        vistas = _devolverCampo(arquivo)
+        lista = chamadas(desde=desde)
+        assert _indice(lista, 'POST', '/api/qualidade/gestos') is not None, 'o gesto da retirada não foi ao SAP'
+        assert _indice(lista, 'PUT', finalizar) is None, 'finalizou com gesto recusado'
+        assert not ESTADO.gestosQualidade, ESTADO.gestosQualidade
+        texto = ' '.join(m['texto'] for m in vistas if m['tipo'] == 'critical')
+        assert 'Nenhum gesto foi gravado: a feição 2d8b4e0a-6f3c-4b5d-9e4a-3c4d5e6f7081 da classe {0}'.format(RETIRADA) in texto \
+            and 'fica como está, com os gestos pendentes' in texto, texto
+        assert len(sapcampo.lerGestos(arquivo, pendentes=True)) == 1, 'o gesto recusado ficou marcado como enviado'
+    finally:
+        ESTADO.datasetsExtra = None
+        ESTADO.campoNoLote = False
+        ESTADO.classesSemSucessora = None
+    return 'renome pelo nome novo; transferida pela linhagem do SAP; sem sucessora, a frase do SAP'
+
+
+@cenario
+def fase4_aceite_da_perda_pergunta_de_novo_quando_so_a_identidade_mudou():
+    """A finalização do campo (2.14.0, achado 9 da revisão cruzada da fase 4): o SAP recusa de novo o pedido que já levava o aceite, com os MESMOS valores e outra identidade (o campo criou mais uma feição na classe que saiu). O gerente lê a medida nova e decide de novo, como o SAP ("A identidade também mudou") e o motor (`expected.identity`) tratam; a recusa com a mesma medida, inclusive a mesma identidade com outra amostra, sobe como veio. Reprova a entrega das 15:09 (subia como erro)."""
+    from SAP_Gerente.modules.sap.api.contrato import ErroVersionamento, CODIGO_MODELO_COM_PERDA
+
+    def recusa(n, amostra):
+        dados = {'perdas': {'total': 2, 'por_classe': [{'classe': 'edgv.cobter_massa_dagua_a', 'total': 2}]},
+                 'identidade': {'total': n, 'mudam_de_classe': n, 'sem_destino': n, 'nao_integradas': n - 2,
+                                'por_classe': [{'classe': 'edgv.infra_ferrovia_l', 'total': n, 'sem_destino': n}],
+                                'amostra': [{'classe': 'edgv.infra_ferrovia_l', 'geocodigo': 'g-{0}'.format(i),
+                                             'destino': 'sem_destino'} for i in amostra]}}
+        return ErroVersionamento('Perda de valor na subida do modelo.', status=409, codigo=CODIGO_MODELO_COM_PERDA,
+                                 dados=dados)
+
+    perguntas = []
+
+    def aceitar(dados, acao, mudou=False):
+        perguntas.append(((dados.get('identidade') or {}).get('total'), mudou))
+        return 'perda conferida com o operador de campo'
+
+    corpo, perda = {}, {}
+    assert SapHttp._aceiteDaPerda(recusa(3, [1, 2]), corpo, aceitar, 'Devolver campo', perda), 'não pediu o aceite'
+    assert 'aceitar_perda' in corpo, corpo
+    novaIdentidade = SapHttp._aceiteDaPerda(recusa(4, [1, 2]), corpo, aceitar, 'Devolver campo', perda)
+    assert novaIdentidade and perguntas == [(3, False), (4, True)], \
+        'a recusa com outra identidade e os mesmos valores subiu sem perguntar de novo: {0}'.format(perguntas)
+    mesma = SapHttp._aceiteDaPerda(recusa(4, [3, 4]), corpo, aceitar, 'Devolver campo', perda)
+    assert not mesma and len(perguntas) == 2, 'a mesma medida com outra amostra perguntou de novo: {0}'.format(perguntas)
+    return 'identidade nova pergunta de novo; a mesma medida sobe'
 
 
 @cenario

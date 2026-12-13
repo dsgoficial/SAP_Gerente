@@ -496,6 +496,90 @@ def repository_state(service,repo):
         return _repositories.setdefault((service,repo),RepositoryState())
 
 
+# Fase 4 (classe e geometria): o destino das classes que a última subida do modelo
+# mexeu, por repositório (`record_class_fates`, chamado com a resposta do Atualizar),
+# para a camada aberta seguir a classe renomeada ou sair do projeto (`refresh_model`).
+_class_fates={}
+
+
+def record_class_fates(service,repo,fates,geometries=None):
+    """Guarda {classe: {acao, para, motivo}} e {classe: {para, regra}} da subida."""
+    with _connections_lock:
+        atual=_class_fates.setdefault((service,repo),{'classes':{},'geometrias':{}})
+        atual['classes'].update(dict(fates or {})); atual['geometrias'].update(dict(geometries or {}))
+
+
+def class_fate(service,repo,dataset,datasets=()):
+    """O destino da classe `dataset` que saiu da lista do clone: o que a subida disse
+    (`record_class_fates`) ou, na lista, a classe com `former_names`/`renamed_from` que a
+    cita; sem nada, retirada sem destino dito."""
+    curto=lambda nome:str(nome).split('.')[-1]
+    with _connections_lock:
+        fates=(_class_fates.get((service,repo)) or {}).get('classes',{})
+        # O SAP diz a classe com o schema (`edgv.x`), e o dataset pode vir sem ele.
+        fate=fates.get(dataset) or next((f for nome,f in fates.items() if curto(nome)==curto(dataset)),None)
+    if fate: return dict(fate)
+    for spec in datasets or ():
+        antigos=spec.get('former_names') or spec.get('renamed_from') or []
+        if isinstance(antigos,str): antigos=[antigos]
+        if dataset in antigos or curto(dataset) in [curto(a) for a in antigos]:
+            return {'acao':'renomeada','para':[spec['name']],'motivo':None}
+    return {'acao':'retirada','para':[],'motivo':None}
+
+
+DEGREES7='degrees7-v1'
+
+
+def remove_gone_layer(layer_id,reason=''):
+    """Tira do projeto a camada cuja classe saiu do modelo (fase 4), se ela ainda estiver
+    lá, e diz por quê no log do QGIS."""
+    from qgis.core import QgsProject
+    project=QgsProject.instance()
+    layer=project.mapLayer(layer_id)
+    if layer is None: return
+    QgsMessageLog.logMessage('A camada '+layer.name()+' saiu do projeto: '+reason+'.',LOG_TAG,Qgis.MessageLevel.Warning)
+    project.removeMapLayer(layer_id)
+
+
+def retarget_layer(layer):
+    """A camada sem edição passa ao endereço que o provedor segue (o nome novo da classe,
+    fase 4) ou se recria no tipo geométrico novo, mantendo o nome e o estilo; o provedor
+    novo volta a conhecer a camada (`attach_layer`)."""
+    from qgis.core import QgsDataProvider
+    source=layer.dataProvider()
+    uri=source.dataSourceUri() if source is not None else layer.source()
+    layer.setDataSource(uri,layer.name(),PROVIDER_KEY,QgsDataProvider.ProviderOptions())
+    if layer.isValid() and layer.providerType()==PROVIDER_KEY:
+        layer.dataProvider()._layer=weakref.ref(layer)
+        settle_layer_fields(layer)
+    return layer.isValid()
+
+
+def quantize_coordinate(value):
+    """A coordenada na grade de 1e-7 grau da política `degrees7-v1` (`codec/src/precision.rs`):
+    o decimal mais curto do binário, o ponto da grade mais próximo, empate para +infinito."""
+    from decimal import Decimal,ROUND_HALF_UP,ROUND_HALF_DOWN
+    scaled=Decimal(repr(float(value))).scaleb(7)
+    integer=(scaled.to_integral_value(ROUND_HALF_UP) if scaled>=0 else -((-scaled).to_integral_value(ROUND_HALF_DOWN)))
+    return int(integer)/1e7
+
+
+def quantize_geojson(geometry):
+    """A geometria GeoJSON com X e Y na grade `degrees7-v1` (Z fica como está)."""
+    if not isinstance(geometry,dict): return geometry
+    def walk(item):
+        # O número lido do serviço chega como o texto dele (`values.Number`).
+        if (isinstance(item,(list,tuple)) and item and not isinstance(item[0],bool) and
+                isinstance(item[0],(int,float,values.Number))):
+            return [quantize_coordinate(item[0]),quantize_coordinate(item[1])]+list(item[2:])
+        if isinstance(item,(list,tuple)): return [walk(i) for i in item]
+        return item
+    saida=dict(geometry)
+    if 'coordinates' in saida: saida['coordinates']=walk(saida['coordinates'])
+    if isinstance(saida.get('geometries'),list): saida['geometries']=[quantize_geojson(g) for g in saida['geometries']]
+    return saida
+
+
 class ProviderEvents(QObject):
     """Save outcomes for the plugin: (layer source, kind, message).
 
@@ -1585,6 +1669,9 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         # A camada que ficou no modelo de antes com edição não salva (fase 3): os campos
         # que o modelo novo tirou, retipou ou trocou de domínio (`refresh_model`).
         self._stuck=None
+        # Fase 4: a classe que saiu do modelo com a camada ainda aberta e com edição não
+        # salva (`_gone`, nada se grava nela) e o tipo geométrico de abertura da camada.
+        self._gone=None
         # Layer filter (setSubsetString), evaluated over the cache; the count
         # of what passes it is kept for the generation it was counted at.
         self._subset=''; self._counted=None
@@ -1645,11 +1732,22 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         self.open_stats['seconds']=time.perf_counter()-started
 
     def _read_spec(self,client):
-        datasets=values.loads(client.request_text(self._path('/datasets')))['datasets']
-        spec=next((d for d in datasets if d['name']==self._parts['dataset']),None)
+        spec,_=self._lookup_spec(client)
         if spec is None:
             raise ValueError('Classe '+self._parts['dataset']+' ausente no repositório.')
         return spec
+
+    def _lookup_spec(self,client,dataset=None):
+        """(spec da classe ou None, lista do `/datasets`). A classe aposentada que ainda vem
+        na lista (`retired`, fase 4) conta como ausente: nada se grava nela."""
+        datasets=values.loads(client.request_text(self._path('/datasets')))['datasets']
+        name=dataset or self._parts['dataset']
+        spec=next((d for d in datasets if d['name']==name and not d.get('retired')),None)
+        if spec is None and dataset:
+            # O destino dito pelo SAP com o schema (`edgv.x`) e o dataset sem ele, ou o contrário.
+            spec=next((d for d in datasets if str(d['name']).split('.')[-1]==str(dataset).split('.')[-1] and
+                       not d.get('retired')),None)
+        return spec,datasets
 
     def _read_rules(self,connection,spec):
         try:
@@ -1715,9 +1813,43 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         para `model_refresh['recusa']`. Devolve o relato `{de, para, novos, saem,
         mudam, recusa}`, ou None quando nada mudou."""
         connection=connection or self._connection(); client=connection.client
-        spec=self._read_spec(client)
-        rules=self._read_rules(connection,spec)
+        spec,datasets=self._lookup_spec(client)
         key=self._probe_key(connection)
+        moved=None
+        if spec is None:
+            # Fase 4: a classe saiu da lista do clone (renomeada, retirada, dividida, fundida).
+            old=self._parts['dataset']
+            fate=class_fate(self._parts['service'],self._parts['repo'],old,datasets)
+            target=fate['para'][0] if fate.get('acao')=='renomeada' and fate.get('para') else None
+            spec=self._lookup_spec(client,target)[0] if target else None
+            if spec is not None: target=spec['name']
+            moved=dict(fate,de=old)
+            if spec is None:
+                report={'de':(self._model_key or (None,None))[0],'para':(key or (None,None))[0],'novos':[],'saem':[],
+                        'mudam':[],'dominio':[],'recusa':None,'classe':moved,'remover':not pending}
+                self._gone=dict(moved,para_rev=report['para'])
+                if not pending:
+                    # Sem edição, a camada sai do projeto (aqui, depois da releitura; o
+                    # `reload_layers` do painel a tira na hora e diz por quê).
+                    layer=self._layer() if callable(getattr(self,'_layer',None)) else None
+                    if layer is not None:
+                        from .evolucao import texto_destino
+                        try: QTimer.singleShot(0,lambda lid=layer.id(),why=texto_destino(old,fate):remove_gone_layer(lid,why))
+                        except RuntimeError: pass
+                if pending:
+                    from .evolucao import texto_classe_saiu_pendente
+                    report['recusa']=texto_classe_saiu_pendente(old,old,fate,report['para'])
+                    QgsMessageLog.logMessage(report['recusa'],LOG_TAG,Qgis.MessageLevel.Warning)
+                self.model_refresh=report; self.model_refreshes+=1; self._model_key=key
+                return report
+            # O renome: a mesma classe (`class_id` estável) com outro nome; o provedor passa
+            # a ler e gravar pelo nome novo, sem fechar a camada nem perder o buffer.
+            self._parts['dataset']=target
+            if self._parts.get('table')==old: self._parts['table']=target
+            self._uri=make_uri(self._parts['service'],self._parts['repo'],target,self._parts.get('schema'),
+                               self._parts.get('table'),self._subset,self._read_only)
+            self._fill_initial(client)
+        rules=self._read_rules(connection,spec)
         fresh={s['name']:s for s in normal_specs(spec)}
         before={s['name']:s for s in self._specs}; old=list(before)
         gone=[name for name in old if name not in fresh]
@@ -1731,12 +1863,21 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                  field_domain(self.rules,name)!=field_domain(rules,name)]
         report={'de':(self._model_key or (None,None))[0],'para':(key or (None,None))[0],
                 'novos':added,'saem':gone,'mudam':retyped,'dominio':swapped,'recusa':None}
+        if moved: report['classe']=moved
+        # Fase 4: o tipo geométrico trocado (a camada se recria; com edição não salva, a
+        # geometria se converte ao salvar) e a precisão `degrees7-v1` (a geometria do
+        # salvamento se quantiza).
+        geometry=self._geometry_moved(spec)
+        if geometry: report['geometria']=geometry
+        if (spec.get('coordinate_policy') or 'source')!=((self._dataset or {}).get('coordinate_policy') or 'source'):
+            report['precisao']={'de':(self._dataset or {}).get('coordinate_policy') or 'source','para':spec.get('coordinate_policy')}
         if (gone or retyped or swapped) and pending:
             # A camada fica no modelo de antes, e o salvamento recusa a edição nos campos
             # afetados (`_stuck`, `_refuse_stuck`): a saída é descartar essa edição e
             # recarregar a camada, que então segue o modelo novo.
             self._stuck={'campos':set(gone+retyped+swapped),'saem':list(gone),'mudam':list(retyped),
                          'dominio':list(swapped),'mesmos_campos':set(fresh)==set(old),'para':report['para']}
+            if moved: self._dataset=dict(self._dataset or {},name=spec['name'])
             report['recusa']=stuck_text(self._parts['dataset'],gone,retyped,swapped)
             self.model_refresh=report; self.model_refreshes+=1
             QgsMessageLog.logMessage(report['recusa'],LOG_TAG,Qgis.MessageLevel.Warning)
@@ -1750,8 +1891,11 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         try: drawn=list(layer.editBuffer().addedFeatures()) if added and layer is not None and layer.editBuffer() is not None else []
         except RuntimeError: drawn=[]
         for fid in drawn: self._born_before.setdefault(int(fid),set()).update(added)
+        if report.get('geometria'):
+            self._geometry_type=spec['geometry_type']; self._z=bool(spec.get('z'))
+            self._wkb_type=Qgis.WkbType(values.wkb_code(self._geometry_type,self._z))
         with self._loader.lock:
-            if getattr(self._cache,'native',False) and (added or gone or retyped):
+            if getattr(self._cache,'native',False) and (added or gone or retyped or report.get('geometria')):
                 from .native_cache import NativeCache
                 cache=NativeCache(specs,self._geometry_type,self._z,int(spec.get('srid',4326)))
                 cache.adopt_ids(self._cache)
@@ -1761,6 +1905,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             self._loader.reset(self._loader.generation)
             self._dataset=spec; self._specs=specs; self.rules=rules; self._fields=fields
             self._model_key=key; self._counted=None
+        self._gone=None
         self.model_refresh=report; self.fields_unsettled=True; self.model_refreshes+=1
         QgsMessageLog.logMessage('Camada '+self._parts['dataset']+' relida no modelo '+
                                  ('r'+str(report['para']) if report['para'] else 'novo')+
@@ -1902,7 +2047,15 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         try:
             self._loader.reset(None)
             connection=self._connection()
-            self._fill_initial(connection.client)
+            try:
+                self._fill_initial(connection.client)
+            except ServiceError:
+                # Fase 4: a classe pode ter saído do clone (renome, retirada); a recarga dos
+                # campos diz o que houve, e a camada não cai com a leitura que falhou.
+                if self._lookup_spec(connection.client)[0] is not None: raise
+                layer=self._layer() if callable(getattr(self,'_layer',None)) else None
+                self.refresh_model(connection,bool(layer is not None and layer.isEditable() and layer.isModified()))
+                return
             self._refusal=None
             # O clone subiu de revisão do modelo (Atualizar, Finalizar recusado, outra
             # sessão): os campos se refazem aqui, sem fechar a camada.
@@ -1971,6 +2124,15 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         if self._read_only:
             self._refusal=('local',READ_ONLY_REFUSAL)
             events.saveReport.emit(self._uri,'local',READ_ONLY_REFUSAL)
+            return
+        if self._gone:
+            # Fase 4: a classe da camada saiu do modelo; recusa antes de enviar, com a saída.
+            from .evolucao import texto_classe_saiu_pendente
+            text='Salvamento recusado antes de enviar; nada foi gravado. '+texto_classe_saiu_pendente(
+                self._gone.get('de') or self._parts['dataset'],self._gone.get('de') or self._parts['dataset'],
+                self._gone,self._gone.get('para_rev'))
+            self._refusal=('local',text)
+            events.saveReport.emit(self._uri,'local',text)
             return
         buffer=layer.editBuffer()
         if buffer is None: return
@@ -2063,6 +2225,14 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             base=values.loads(base); current=values.loads(row[1])
             for name in operation.changed:
                 was=state_value(base,name); now=state_value(current,name); mine=state_value(operation.feature,name)
+                if name==GEOMETRY_KEY:
+                    # Fase 4: a troca do tipo geométrico (`wrap`, `unwrap`) muda a forma
+                    # escrita, não a geometria; compara-se no tipo da classe.
+                    was,now,mine=(self._as_class_type(was),self._as_class_type(now),self._as_class_type(mine))
+                if name==GEOMETRY_KEY and self._degrees7():
+                    # Fase 4: a subida para `degrees7-v1` arredondou a geometria lida; o
+                    # arredondamento não é alteração do serviço.
+                    was,now,mine=quantize_geojson(was),quantize_geojson(now),quantize_geojson(mine)
                 if not same_value(was,now) and not same_value(mine,now):
                     found.append({'id':operation.dsg_id,'field':name,'base':was,'server':now,'mine':mine,'operation':operation})
         return found
@@ -2262,20 +2432,49 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         if self._geometry_type.startswith('Multi') and not candidate.isMultipart():
             candidate.convertToMultiType()
         elif not self._geometry_type.startswith('Multi') and candidate.isMultipart():
-            if not candidate.convertToSingleType():
-                raise LocalRefusal(label+': geometria com várias partes numa classe '+self._geometry_type+'.')
+            # `convertToSingleType` fica só com a primeira parte, em silêncio: a geometria de
+            # várias partes recusa antes, e só a de uma parte se converte.
+            partes=candidate.constGet().partCount() if candidate.constGet() is not None else 0
+            if partes>1 or not candidate.convertToSingleType():
+                raise LocalRefusal(label+': geometria com várias partes numa classe '+self._geometry_type+' (a classe '
+                                   'aceita uma parte só; depois de uma troca de tipo geométrico do modelo, a feição '
+                                   'de várias partes não se converte): divida a feição numa por parte ou desfaça a '
+                                   'edição dela; nada foi gravado.')
         try:
             value,z=values.wkb_to_geojson(bytes(candidate.asWkb()))
         except ValueError as error:
             raise LocalRefusal(label+': '+str(error)) from None
         if value['type']!=self._geometry_type:
             raise LocalRefusal(label+': tipo geométrico '+value['type']+' difere do schema ('+self._geometry_type+').')
+        if self._degrees7():
+            # Fase 4: a classe na precisão `degrees7-v1`; o que vai é o que fica gravado.
+            value=quantize_geojson(value)
         if z!=self._z:
             raise LocalRefusal(label+': a classe '+('exige' if self._z else 'não aceita')+' coordenada Z.')
         if not candidate.isGeosValid():
             reasons='; '.join(e.what() for e in candidate.validateGeometry(Qgis.GeometryValidationEngine.Geos)[:3])
             raise LocalRefusal(label+': geometria inválida'+(' ('+reasons+')' if reasons else '')+'.')
         return value
+
+    def _as_class_type(self,value):
+        """A geometria GeoJSON no tipo da classe: a simples numa classe multi vira coleção
+        de uma parte, e a coleção de uma parte numa classe simples vira a parte."""
+        if not isinstance(value,dict) or not self._geometry_type or not isinstance(value.get('type'),str): return value
+        multi=self._geometry_type.startswith('Multi')
+        if multi and not value['type'].startswith('Multi') and 'coordinates' in value:
+            return {'type':'Multi'+value['type'],'coordinates':[value['coordinates']]}
+        if not multi and value['type'].startswith('Multi') and len(value.get('coordinates') or [])==1:
+            return {'type':value['type'][5:],'coordinates':value['coordinates'][0]}
+        return value
+
+    def _geometry_moved(self,spec):
+        """{de, para} quando o tipo geométrico da classe mudou (fase 4), ou None."""
+        if spec.get('geometry_type') and self._geometry_type and spec['geometry_type']!=self._geometry_type:
+            return {'de':self._geometry_type,'para':spec['geometry_type']}
+        return None
+
+    def _degrees7(self):
+        return (self._dataset or {}).get('coordinate_policy')==DEGREES7
 
     def _confirming(self):
         """The hook already sent this save in one batch: write calls only confirm."""
@@ -2304,6 +2503,12 @@ class DsgVersioningProvider(QgsVectorDataProvider):
 
     def _send(self,operations):
         """Send the operations of one write call, in one batch."""
+        if self._gone:
+            from .evolucao import texto_classe_saiu_pendente
+            self._report('local','Salvamento recusado antes de enviar; nada foi gravado. '+texto_classe_saiu_pendente(
+                self._gone.get('de') or self._parts['dataset'],self._gone.get('de') or self._parts['dataset'],
+                self._gone,self._gone.get('para_rev')))
+            return False
         connection,actor=self._begin_call()
         try:
             sent=self._send_batch(connection,actor,operations)

@@ -323,6 +323,16 @@ def unsaved_layers(layers):
     return [layer for layer in layers if layer.isEditable() and layer.isModified() and not review_marks_pending(layer)]
 
 
+def record_answer_fates(service,repo,dados,extra=None):
+    """Fase 4: guarda o destino das classes que a subida do modelo da resposta do SAP
+    mexeu (`classes_destino`, o roteiro, os `changes`; `extra`, o que o controle leu do
+    pacote relido), antes de reler as camadas."""
+    from . import evolucao
+    modelo=evolucao.modelo_da_resposta(dados) or {}
+    versioning.record_class_fates(service,repo,dict(extra or {},**evolucao.destinos_de_classe(modelo)),
+                                  evolucao.geometrias_trocadas(modelo))
+
+
 def reload_layers(layers):
     """Relê as camadas do clone. Quando o clone subiu de revisão do modelo, cada camada
     refaz os campos (o campo novo aparece, com o valor inicial projetado nas feições
@@ -344,8 +354,42 @@ def reload_layers(layers):
             versioning.settle_layer_fields(layer)
             layer.updateExtents(); layer.triggerRepaint()
         if getattr(source,'model_refreshes',0)!=count and getattr(source,'model_refresh',None):
-            refreshed[layer.name()]=source.model_refresh
+            report=dict(source.model_refresh); name=layer.name()
+            classe=report.get('classe') if isinstance(report.get('classe'),dict) else None
+            modified=layer.isEditable() and layer.isModified()
+            if report.get('remover'):
+                # Fase 4: a classe saiu do modelo e a camada não tinha edição: sai do projeto.
+                from qgis.core import QgsProject
+                QgsProject.instance().removeMapLayer(layer.id())
+            elif classe and classe.get('acao')=='renomeada' and classe.get('para'):
+                # O renome: a camada passa ao nome novo (o nome dela segue a classe quando
+                # era o da classe), e, sem edição, ao endereço novo, com o mesmo estilo.
+                novo=str(classe['para'][0]); antigo=str(classe.get('de') or '')
+                curto=lambda texto:texto.split('.')[-1]
+                if name in (antigo,curto(antigo)): layer.setName(novo if name==antigo else curto(novo))
+                if not modified: versioning.retarget_layer(layer)
+            elif report.get('geometria') and not modified:
+                report['recriada']=versioning.retarget_layer(layer)
+            refreshed[name]=report
+        elif layer.isValid() and not (layer.isEditable() and layer.isModified()) and _behind_model(layer):
+            # O renome ou o tipo geométrico que chegou com edição pendente: salva ou
+            # descartada a edição, a camada passa ao endereço novo ou se recria no tipo
+            # novo na releitura seguinte.
+            versioning.retarget_layer(layer)
     return refreshed
+
+
+def _behind_model(layer):
+    """A camada aberta pelo nome velho de uma classe que o provedor já segue pelo novo,
+    ou com o tipo geométrico de antes da subida (fase 4)."""
+    try:
+        source=layer.dataProvider()
+        parts=getattr(source,'_parts',None)
+        if not parts: return False
+        return (versioning.parse_uri(layer.source())['dataset']!=parts['dataset'] or
+                (layer.wkbType()!=source.wkbType() and layer.featureCount()>=0))
+    except (ValueError,RuntimeError,KeyError):
+        return False
 
 
 # Conflitos de uma sessão de merge ----------------------------------------------
@@ -672,6 +716,8 @@ class SessionResolver:
             mine,theirs=self.sides()
             state=item.get(mine if choice=='mine' else theirs)
             result=state; delete=state is None
+        # Fase 4: o lado gravado numa revisão anterior não vai como está (o motor recusaria).
+        conflict_rules.refuse_recorded(item,result,delete)
         item_sides=self.sides()
         discarded=conflict_rules.discarded_fields(item,item_sides,result,delete)
         other=conflict_rules.side_labels(item,item_sides)['theirs']
@@ -1671,6 +1717,9 @@ class VersioningPanel(QDialog):
         text=answer.get('mensagem')
         if answer.get('atualizado'):
             from . import evolucao
+            # Fase 4: o destino das classes que a subida mexeu, para a camada aberta seguir
+            # a classe renomeada ou sair do projeto quando a classe saiu (`provider`).
+            record_answer_fates(self.serviceBase,self.repo,answer.get('dados'))
             relidas=reload_layers(layers if layers is not None else repo_layers(self.serviceBase,self.repo))
             # A revisão do modelo também se relê: o Atualizar sobe o modelo do clone
             # sozinho (resposta P1), e o operador lê de qual revisão para qual.
@@ -1721,7 +1770,9 @@ class LossDialog(QDialog):
         porClasse=not linhas
         own=self.measure['por_classe']
         layout=QVBoxLayout(self)
-        head=QLabel(evolucao.texto_perdas(self.total,len(self.losses),acao,porClasse,gerente,mudou))
+        # Fase 4 (regra 15): as feições que mudam de classe e as que ficam sem destino.
+        self.identity=evolucao.medida_identidade(dados)
+        head=QLabel(evolucao.texto_perdas(self.total,len(self.losses),acao,porClasse,gerente,mudou,self.identity))
         head.setWordWrap(True)
         head.setObjectName('modelLossHeader'); layout.addWidget(head)
         # O relatório da simulação (no Gerente): o que muda e os passos do roteiro.
@@ -1757,6 +1808,10 @@ class LossDialog(QDialog):
         self.sampleLabel=QLabel(evolucao.texto_amostra(len(amostra),self.total)); self.sampleLabel.setObjectName('modelLossSampleLabel')
         self.sampleLabel.setVisible(bool(amostra)); self.sample.setVisible(bool(amostra))
         layout.addWidget(self.sampleLabel); layout.addWidget(self.sample,1)
+        # As feições (fase 4), à parte dos valores e rotuladas (regra 13).
+        self.identityInfo=QLabel(evolucao.texto_identidade(self.identity)); self.identityInfo.setObjectName('modelLossIdentity')
+        self.identityInfo.setWordWrap(True); self.identityInfo.setVisible(bool(self.identityInfo.text()))
+        layout.addWidget(self.identityInfo)
         # A perda já aceita na base: informação, fora do aceite e da contagem.
         self.baseInfo=QLabel(evolucao.texto_perda_da_base(self.measure['base'],gerente)); self.baseInfo.setObjectName('modelLossBase')
         self.baseInfo.setWordWrap(True); self.baseInfo.setVisible(bool(self.baseInfo.text())); layout.addWidget(self.baseInfo)

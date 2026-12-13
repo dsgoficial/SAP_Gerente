@@ -111,6 +111,9 @@ CODIGO_RECUSA_VERSIONAMENTO = 'recusa_versionamento'
 # sai como aviso, com a medida e a saída.
 CODIGO_MODELO_COM_PERDA = 'modelo_com_perda'
 CODIGO_PERDA_NAO_ACEITA = 'perda_nao_aceita'
+# 409 do `POST /qualidade/gestos` (SAP 3.66.0, fase 4): a feição do gesto saiu do modelo sem
+# sucessora única (retirada sem destino, cortada em partes); nenhum gesto é gravado.
+CODIGO_GESTO_SEM_SUCESSORA = 'gesto_sem_sucessora'
 
 
 def avisoDoVersionamento(erro, mostrarAviso):

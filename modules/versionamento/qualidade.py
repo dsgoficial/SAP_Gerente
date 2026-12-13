@@ -44,7 +44,9 @@ GESTOS={'duvida':'Marcar em dúvida','duvida_resolvida':'Resolver dúvida','conf
 TIPOS_LINHAGEM={'split':'divisão','fuse':'fusão','deprecate':'depreciação','reclassify':'reclassificação',
                 'redistribute':'substituição','cancel':'cancelamento','other':'outra'}
 OPERACOES={'insert':'Inclusão','update':'Alteração','delete':'Exclusão','deprecate':'Depreciação'}
-ATRIBUICOES={'declared':'declarada','inferred':'inferida','unattributed':'sem autor'}
+ATRIBUICOES={'declared':'declarada','inferred':'inferida','unattributed':'sem autor',
+             # Fase 4: a versão que a migração do modelo criou na raiz (atribuição 4, `model`).
+             'model':'migração do modelo'}
 RESULTADOS={'composed':'composta automaticamente','mine':'manteve a minha','theirs':'manteve a outra',
             'edit':'editada na resolução','both':'ficou com as duas','delete':'excluída na resolução','state':'estado escolhido'}
 
@@ -320,9 +322,22 @@ def resumo(consulta):
     """Uma linha para o topo da tela: classe, geocódigo e o essencial do estado."""
     estado=consulta.get('estado')
     base=str(consulta.get('classe') or '')+' · '+str(consulta.get('geocodigo') or '')
-    if not estado: return base+' · sem evento de qualidade'
+    if not estado: return base+' · sem evento de qualidade'+parentes(consulta)
     partes=['validação '+_nivel(estado,'validacao'),'geometria '+_nivel(estado,'confirmacao_geometria'),
             'atributos '+_nivel(estado,'confirmacao_atributos')]
     if estado.get('em_duvida'): partes.append('EM DÚVIDA')
     if estado.get('caduca_geometria') or estado.get('caduca_atributos'): partes.append('confirmação caduca')
-    return base+' · '+', '.join(partes)
+    return base+' · '+', '.join(partes)+parentes(consulta)
+
+
+def parentes(consulta):
+    """A antecessora e a sucessora da linhagem no topo da tela (fase 4: a feição que a
+    migração do modelo mudou de classe): ' · antecessora: classe geocódigo; sucessora: ...'."""
+    linhagem=(consulta or {}).get('linhagem') or {}
+    partes=[]
+    for lado,chave in (('antecessora','antecessoras'),('sucessora','sucessoras')):
+        itens=[i for i in linhagem.get(chave) or [] if isinstance(i,dict)]
+        if itens:
+            partes.append(lado+(' ' if len(itens)==1 else 's ')+', '.join(
+                str(i.get('classe') or '?')+' '+str(i.get('geocodigo') or '?') for i in itens))
+    return (' · '+'; '.join(partes)) if partes else ''

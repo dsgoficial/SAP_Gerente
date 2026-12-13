@@ -8,7 +8,7 @@ import time
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
-    CODIGO_MODELO_COM_PERDA, CODIGO_PERDA_NAO_ACEITA,
+    CODIGO_MODELO_COM_PERDA, CODIGO_PERDA_NAO_ACEITA, CODIGO_GESTO_SEM_SUCESSORA,
     PERFIL_GERENTE, MODULO_PRODUCAO,
     naoDisponivel, emAndamento, pacoteEhBaseVersionada,
     CODIGO_CONFLITO, CODIGO_NAO_EM_CAMPO, CODIGO_EM_CAMPO, mensagemEmCampo,
@@ -1484,10 +1484,13 @@ class SapHttp:
         # versionamento versiona o modelo"), lida antes da subida; a do lote vem
         # na resposta da devolução (`dados.modelo`, SAP 3.63.0).
         revisaoArquivo = evolucao.revisao_do_arquivo(path)
+        # 2.14.0 (fase 4): a classe dos gestos conferida contra o modelo do lote ANTES de
+        # qualquer envio (o arquivo pode ter ido a campo antes de uma revisão).
+        classesDosGestos = self._classesDosGestosDeCampo(path, registro)
         self.ultimoModeloCampo = None
         self._returnFieldFile(path, registro)
         # Gestos de qualidade do campo (2.10.0): entre a subida e a finalização.
-        self._enviarGestosDeCampo(path, registro)
+        self._enviarGestosDeCampo(path, registro, classesDosGestos)
         perda = {}
         while True:
             try:
@@ -1924,7 +1927,49 @@ class SapHttp:
 
     GESTOS_POR_LOTE = 5000
 
-    def _enviarGestosDeCampo(self, caminho, registro):
+    def _datasetsDoLoteDoCampo(self, registro):
+        # O `/datasets` do clone pai (o do lote) do clone da atividade levada a campo, ou
+        # None quando não se acha: a lista dos repositórios dá o `pai_id` do clone.
+        repoId = (versionamentoDoPacote(registro.get('pacote')) or {}).get('repo_id')
+        if not repoId:
+            return None
+        linhas = self._apiGetSemCaixa('versionamento/repositorios') or []
+        clone = next((r for r in linhas if isinstance(r, dict) and r.get('repo_id') == repoId), None)
+        pai = next((r for r in linhas if isinstance(r, dict) and clone and r.get('id') == clone.get('pai_id')), None)
+        if not (pai and pai.get('repo_id')):
+            return None
+        corpo = self.versionamentoServicoGet(
+            'repos/{0}/datasets'.format(requests.utils.quote(str(pai['repo_id']), safe='')))
+        datasets = corpo.get('datasets') if isinstance(corpo, dict) else corpo
+        return [d for d in (datasets or []) if isinstance(d, dict)]
+
+    def _classesDosGestosDeCampo(self, caminho, registro):
+        # 2.14.0 (fase 4): o arquivo que foi a campo antes de uma revisão do modelo traz os
+        # gestos com a classe daquela revisão. A renomeada segue aqui o nome novo; a que
+        # saiu (transferida, fundida, dividida, retirada) vai como está, e o SAP 3.66.0 a
+        # resolve pela linhagem do geocódigo até a sucessora única, ou recusa todos com o 409
+        # `gesto_sem_sucessora` (`_enviarGestosDeCampo`). Sem a lista do lote, vale a classe
+        # do arquivo.
+        nome = os.path.basename(caminho)
+        try:
+            pendentes = sapcampo.lerGestos(caminho, pendentes=True)
+        except sapcampo.SapCampoError:
+            return {}
+        if not pendentes:
+            return {}
+        try:
+            datasets = self._datasetsDoLoteDoCampo(registro)
+        except Exception as e:
+            from qgis.core import Qgis, QgsMessageLog
+            QgsMessageLog.logMessage(
+                'Classes do lote não lidas para os gestos do arquivo de campo {0}: {1}'.format(nome, e),
+                'SAP Gerente', Qgis.MessageLevel.Warning)
+            return {}
+        if datasets is None:
+            return {}
+        return evolucao.classes_dos_gestos(pendentes, datasets)
+
+    def _enviarGestosDeCampo(self, caminho, registro, classes=None):
         # Os gestos que o operador marcou em campo (tabela `sap_gestos` do arquivo,
         # contrato `sapcampo` versão 2) vão ao SAP DEPOIS da subida do arquivo e ANTES
         # da finalização, e cada um aceito ganha a marca de enviado no arquivo (a
@@ -1945,6 +1990,8 @@ class SapHttp:
             lote = pendentes[inicio:inicio + self.GESTOS_POR_LOTE]
             try:
                 corpo = sapcampo.corpoDosGestos(registro['atividade_id'], lote)
+                for item in corpo['gestos']:
+                    item['classe'] = (classes or {}).get(item['classe'], item['classe'])
             except sapcampo.SapCampoError as e:
                 raise ErroVersionamento(
                     'Os gestos de qualidade do arquivo de campo {0} não foram lidos ({1}). A atividade não foi '
@@ -1952,6 +1999,13 @@ class SapHttp:
             try:
                 self.postGestosQualidade(corpo)
             except ErroVersionamento as erro:
+                if erro.codigo == CODIGO_GESTO_SEM_SUCESSORA:
+                    # Fase 4: a frase do SAP diz a feição sem sucessora única e a saída; nenhum
+                    # gesto foi gravado, e nenhum fica marcado como enviado no arquivo.
+                    raise ErroVersionamento(
+                        '{0}\n\nO arquivo de campo {1} já subiu ao servidor e fica como está, com os gestos '
+                        'pendentes; a atividade não foi finalizada.'.format(erro.mensagem or erro, nome),
+                        status=erro.status, codigo=erro.codigo, dados=erro.dados)
                 raise ErroVersionamento(
                     'O SAP recusou os gestos de qualidade do arquivo de campo {0} ({1}). O arquivo já foi devolvido; a '
                     'atividade não foi finalizada, para nenhuma feição em dúvida ser atestada. Corrija e use "Devolver '
@@ -2191,7 +2245,8 @@ class SapHttp:
         # sobe `perda_nao_aceita` com a medida e a saída, e nada mais vai ao servidor.
         if erro.codigo != CODIGO_MODELO_COM_PERDA or not aceitarPerda:
             return False
-        medida = evolucao.medida_da_perda(erro.dados)
+        # 2.14.0 (achado 9 da revisão cruzada da fase 4): a medida inclui a identidade.
+        medida = evolucao.medida_para_comparar(erro.dados)
         if 'aceitar_perda' in corpo:
             if perda.get('medida') == medida:
                 return False
@@ -2583,10 +2638,12 @@ class SapHttp:
             return []
         corpo = self._corpoDoServico(response.json())
         datasets = corpo.get('datasets') if isinstance(corpo, dict) else corpo
+        # 2.14.0 (fase 4): a classe aposentada que ainda vem na lista (`retired`) não se
+        # importa: ela só se lê, para as versões velhas, e nada se grava nela.
         return [
             d['name'] if isinstance(d, dict) else d
             for d in (datasets or [])
-            if (isinstance(d, dict) and d.get('name')) or isinstance(d, str)
+            if (isinstance(d, dict) and d.get('name') and not d.get('retired')) or isinstance(d, str)
         ]
 
     def getVersionamentoJob(self, jobId):

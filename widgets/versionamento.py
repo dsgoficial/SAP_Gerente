@@ -647,6 +647,10 @@ class AcompanharVersionamento(DialogoVersionamento):
             recepcao = evolucao.texto_recepcao(linha, False, repo.get('repo_id')) if pedidas else ''
             texto = '{0} As atividades do lote sobem sozinhas no próximo Atualizar ou Finalizar.{1}{2}'.format(
                 frase, ' ' + recepcao if recepcao else '', ' ' + classes if classes else '')
+            # 2.14.0 (fase 4): as classes renomeadas e retiradas, e o que ficou para o gerente.
+            mexidas = evolucao.texto_classes_para_o_gerente(linha)
+            if mexidas:
+                texto = '{0} {1}'.format(texto, mexidas)
             if linha.get('erro'):
                 # A revisão subiu e a ampliação falhou: aviso, com o que o SAP gravou.
                 self.showError('Aviso', '{0}\n\n{1}'.format(texto, linha['erro']))

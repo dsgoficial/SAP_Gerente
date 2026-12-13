@@ -78,6 +78,10 @@ REJECTED=QDialog.DialogCode.Rejected
 FIELD,RESULT,MINE,THEIRS,BASE=range(5)
 SIDE_COLUMNS={'mine':MINE,'theirs':THEIRS,'base':BASE}
 SOURCE_TEXTS={'mine':'a minha edição','theirs':'a outra edição','base':'o original','edit':'o valor digitado'}
+# Fase 4: o lado com a geometria como foi gravada, numa revisão anterior do modelo (`geometry_as_recorded`).
+RECORDED_NAMES={'mine':'minha edição','theirs':'outra edição','base':'original'}
+RECORDED_CELL=' (como foi gravada; não cabe na classe)'
+RECORDED_CELL_DEPRECATION=' (como foi gravada; a depreciação a descarta: refaça nas sucessoras)'
 RESULT_BACKGROUND=(226,244,230); TYPED_BACKGROUND=(232,244,255); SOURCE_BACKGROUND=(205,232,213)
 DOCK_WIDTH=660
 READ_ONLY=('Sessão aberta só para ver: as decisões ficam com o operador. Navegue, filtre e compare no mapa; '
@@ -891,9 +895,14 @@ class ConflictDialog(QgsDockWidget):
         self.locked=locked
         lines=[self.item_label(item)+' · '+self.class_label(item.get('dataset')),
                'Tipo: '+', '.join(nucleo.KINDS[k] for k in kinds)]+['Conflito · '+base.conflict_text(c) for c in item.get('conflicts') or []]
-        if absent:
+        recorded=self.recorded_panel_sides(item)
+        deprecation=nucleo.is_deprecation(item)
+        if absent and not recorded:
             lines.append('A depreciação não se desfaz por resolução: o único resultado aceito é a feição ausente. '
                          'Refaça a alteração nas feições sucessoras.')
+        if recorded:
+            # Fase 4: na depreciação, a geometria gravada só se mostra, e a saída é a da depreciação.
+            lines.append(nucleo.recorded_text([RECORDED_NAMES[s] for s in recorded],deprecation))
         if item.get('status')=='resolved':
             lines.append('Decidido: o resultado gravado está na coluna "Resultado".'+
                          ('' if self.somenteLeitura else ' "Mudar decisão" refaz a escolha enquanto a sessão não for aplicada.'))
@@ -931,6 +940,13 @@ class ConflictDialog(QgsDockWidget):
         if self.extra: text+=' Sucessoras da linhagem em roxo tracejado.'
         self.legend.setText(text)
 
+    def recorded_panel_sides(self,item=None):
+        """Os lados do painel ('mine', 'theirs', 'base') com a geometria como foi gravada (fase 4)."""
+        item=item if item is not None else self.shown
+        mine,theirs=self.resolver.sides()
+        panel={mine:'mine',theirs:'theirs','base':'base'}
+        return [panel[s] for s in nucleo.recorded_sides(item) if s in panel]
+
     def side_state(self,side,item=None):
         item=item if item is not None else self.shown
         if item is None: return None
@@ -950,6 +966,7 @@ class ConflictDialog(QgsDockWidget):
         key=nucleo.item_key(item)
         recorded=item.get('status')=='resolved' and isinstance(item.get('result'),dict)
         self.rows=base.field_names(item,item_sides)+[GEOMETRY]; self.sources={}; self.row_differs=[]
+        gravados=self.recorded_panel_sides(item); deprecation=nucleo.is_deprecation(item)
         bold=QFont(); bold.setBold(True)
         self.filling=True; self.fields.blockSignals(True); self.fields.setRowCount(len(self.rows))
         try:
@@ -970,8 +987,13 @@ class ConflictDialog(QgsDockWidget):
                 self.fields.setItem(row,FIELD,label)
                 for side,state,absent in (('mine',ours,'(feição ausente)'),('theirs',others,'(feição ausente)'),
                                           ('base',original,'(sem original)')):
-                    text=shown(state,absent); cell=QTableWidgetItem(text)
-                    cell.setToolTip(text+('' if locked or state is None else '\nDois cliques: usar este valor no resultado.'))
+                    text=shown(state,absent)
+                    as_recorded=geometry and side in gravados and state is not None
+                    if as_recorded: text+=RECORDED_CELL_DEPRECATION if deprecation else RECORDED_CELL
+                    cell=QTableWidgetItem(text)
+                    saida=nucleo.RECORDED_DEPRECATION_EXIT if deprecation else nucleo.RECORDED_EXIT
+                    cell.setToolTip(text+('' if locked or state is None or as_recorded else '\nDois cliques: usar este valor no resultado.')+
+                                    ('\n'+saida if as_recorded else ''))
                     cell.setFlags(cell.flags()&~Qt.ItemFlag.ItemIsEditable)
                     if marked: cell.setFont(bold)
                     self.fields.setItem(row,SIDE_COLUMNS[side],cell)
@@ -1102,6 +1124,9 @@ class ConflictDialog(QgsDockWidget):
         if self.side_state(source) is None:
             raise ValueError(label+': '+{'mine':'a minha','theirs':'a outra','base':'o original'}[source]+
                              ' não está disponível neste campo (o lado excluiu a feição).')
+        if name==GEOMETRY and source in self.recorded_panel_sides():
+            raise ValueError(label+': a geometria de '+RECORDED_NAMES[source]+' está como foi gravada, numa revisão anterior '
+                             'do modelo, e não cabe na classe atual; não se usa como está. '+nucleo.RECORDED_EXIT)
         self.sources[name]=source
         self.render_row(row)
         self.after_change()
@@ -1467,6 +1492,9 @@ class ConflictDialog(QgsDockWidget):
         """Valida o resultado (geometria, tipo, anéis, sentido) e grava a decisão."""
         self.refuse_read_only()
         if self.decided_locked(item): raise ValueError(DECIDED)
+        # Fase 4: o lado gravado numa revisão anterior recusa ANTES da validação do tipo, com a
+        # saída ("Editar no mapa"); a frase da validação não diz o que fazer com ele.
+        nucleo.refuse_recorded(item,result,delete)
         if result is not None and not delete:
             problems=nucleo.validate_result(item['dataset'],self.resolver.spec(item['dataset']) or {},result,item.get('base'))
             self.show_problems(problems)

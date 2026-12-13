@@ -506,7 +506,8 @@ def api_geometry(geometry,spec):
     if expected.startswith('Multi') and not candidate.isMultipart():
         candidate.convertToMultiType()
     elif expected and not expected.startswith('Multi') and candidate.isMultipart():
-        if not candidate.convertToSingleType():
+        # `convertToSingleType` fica só com a primeira parte, em silêncio: várias partes recusam.
+        if candidate.constGet().partCount()>1 or not candidate.convertToSingleType():
             raise ValueError('A classe aceita uma parte só ('+expected+'): junte as partes ou apague as sobras.')
     try:
         from qgis.core import QgsWkbTypes
@@ -518,6 +519,65 @@ def api_geometry(geometry,spec):
         pass
     geojson,_=values.wkb_to_geojson(bytes(candidate.asWkb()))
     return geojson
+
+
+# O lado gravado numa revisão anterior do modelo (fase 4, D2 da prova ponta a ponta) ------
+# A sessão traz esse lado com a geometria COMO FOI GRAVADA (um Multi* de várias partes numa
+# classe que o corte por partes deixou de uma parte só, uma geometria que colapsa no
+# `degrees7`) e lista os lados em `geometry_as_recorded` (contrato-sap.md, seção 28). Usá-lo
+# como está gravaria a feição sem geometria, e o motor recusa.
+
+RECORDED_SIDES=('base','ours','theirs')
+RECORDED_EXIT=('Saída: "Editar no mapa" com essa geometria, deixando-a no tipo da classe (apague ou junte as partes '
+               'que sobram), e grave o resultado; ou use a geometria do outro lado.')
+
+
+def recorded_sides(item):
+    """Os lados do item (`base`, `ours`, `theirs`) com a geometria como foi gravada."""
+    return [s for s in (item or {}).get('geometry_as_recorded') or [] if s in RECORDED_SIDES]
+
+
+RECORDED_DEPRECATION_EXIT=('Saída: "Aceitar a depreciação" (o resultado é a feição ausente) e refaça a alteração nas '
+                           'feições sucessoras; não há geometria a corrigir aqui.')
+
+
+def is_deprecation(item):
+    """O item é conflito de depreciação (`only_absent`, ou `deprecate_update` e afins): o motor
+    recusa toda resolução que mantém a feição, corrigida ou não (`lineage_ops.resolution_refusal`)."""
+    if (item or {}).get('only_absent'): return True
+    return any(str(c.get('kind') or c.get('reason') or '').split(':',1)[0] in DEPRECATION_REASONS
+               for c in (item or {}).get('conflicts') or [])
+
+
+def recorded_text(names,deprecation=False):
+    """A explicação do painel para os lados com a geometria como foi gravada (`names`: os rótulos).
+    Na depreciação (o caso do corte por partes, provado ponta a ponta), a geometria só se mostra
+    para o operador ver o que refazer: a saída é aceitar a depreciação, e não "Editar no mapa"."""
+    if deprecation:
+        return ('A geometria de '+' e de '.join(names)+' aparece como foi gravada, numa revisão anterior do modelo que '
+                'depreciou a feição (por exemplo, cortada por partes): é a edição que a depreciação descarta, à mostra para '
+                'você ver o que refazer. A depreciação não se desfaz por resolução, nem com a geometria corrigida. '+
+                RECORDED_DEPRECATION_EXIT)
+    return ('A geometria de '+' e de '.join(names)+' aparece como foi gravada, numa revisão anterior do modelo, e não '
+            'cabe na classe atual (várias partes numa classe de uma parte só, ou uma geometria que colapsa na precisão '
+            'nova). Ela não se usa como está: gravaria a feição sem geometria, e o motor recusa. '+RECORDED_EXIT)
+
+
+def _same_geometry(a,b):
+    import json
+    return json.dumps(a,sort_keys=True)==json.dumps(b,sort_keys=True)
+
+
+def refuse_recorded(item,result,delete=False):
+    """ValueError quando o resultado leva, como está, a geometria de um lado gravado numa revisão
+    anterior do modelo; nada vai ao serviço."""
+    if delete or not isinstance(result,dict) or not result.get('geometry'): return
+    for side in recorded_sides(item):
+        geometry=((item or {}).get(side) or {}).get('geometry')
+        if geometry and _same_geometry(geometry,result['geometry']):
+            raise ValueError('O resultado leva a geometria de um lado gravado numa revisão anterior do modelo, como foi '
+                             'gravada, e ela não cabe na classe atual: gravaria a feição sem geometria, e nada foi '
+                             'enviado. '+RECORDED_EXIT)
 
 
 def validate_result(dataset,spec,result,base=None):

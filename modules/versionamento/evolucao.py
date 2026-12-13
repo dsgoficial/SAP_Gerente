@@ -157,6 +157,7 @@ MUDANCAS={
     # Classe e modelo.
     'class_added':('classe nova','classes novas'),
     'class_retired':('classe retirada','classes retiradas'),
+    'class_renamed':('classe renomeada','classes renomeadas'),
     'class_metadata_changed':('classe com metadados trocados','classes com metadados trocados'),
     'identity_changed':('classe com a regra de identidade trocada','classes com a regra de identidade trocada'),
     'geometry_changed':('geometria com o tipo trocado','geometrias com o tipo trocado'),
@@ -384,7 +385,9 @@ def modelo_da_resposta(dados):
     if de is None or para is None: return None
     return {'de':de,'para':para,'rotulo':fonte.get('rotulo') or fonte.get('label'),'relatorio':relatorio,
             'atualizacao_id':fonte.get('atualizacao_id'),
-            'avisos_de_regra':fonte.get('avisos_de_regra') if isinstance(fonte.get('avisos_de_regra'),list) else None}
+            'avisos_de_regra':fonte.get('avisos_de_regra') if isinstance(fonte.get('avisos_de_regra'),list) else None,
+            # Fase 4: o destino das classes, como o SAP o diz (`classes_destino`).
+            'classes_destino':fonte.get('classes_destino') if isinstance(fonte.get('classes_destino'),list) else None}
 
 
 def perdas_do_relatorio(relatorio):
@@ -867,7 +870,9 @@ def perda_da_linha(linha):
     return {'atualizacao_id':linha.get('id'),'total':total if isinstance(total,int) else 0,
             'perdas':linha.get('perdas') if isinstance(linha.get('perdas'),list) else [],
             'amostra':linha.get('amostra') if isinstance(linha.get('amostra'),list) else [],
-            'por_classe_parcial':linha.get('por_classe_parcial'),'ja_aceita_na_base':linha['ja_aceita_na_base']}
+            'por_classe_parcial':linha.get('por_classe_parcial'),'ja_aceita_na_base':linha['ja_aceita_na_base'],
+            # Fase 4 (regra 15): as feições que mudam de classe e as sem destino, e o destino.
+            **{k:linha[k] for k in ('identidade','identity','reclassificadas','sem_destino','classes_destino') if k in linha}}
 
 
 def texto_amostra(mostradas,total):
@@ -896,10 +901,15 @@ def linha_perda(perda):
             'não integrada' if perda.get('nao_integrada') else 'veio do pai')
 
 
-def texto_perdas(total,mostradas,acao='Atualizar',por_classe=False,gerente=False,mudou=False):
+def texto_perdas(total,mostradas,acao='Atualizar',por_classe=False,gerente=False,mudou=False,identidade=None):
     """O cabeçalho do diálogo de perda (`por_classe`: a lista é a contagem por classe;
     `gerente`: o aceite é do gerente, na atualização do lote; `mudou`: a medida é nova,
     o SAP mediu de novo depois do aceite anterior). A medida vem ANTES: nada mudou ainda."""
+    if not total and identidade:
+        # Fase 4 (regra 15): nenhum valor se perde, mas feição muda de classe ou fica sem destino.
+        return ('Nada mudou ainda. '+('A medida mudou desde o aceite anterior: ' if mudou else '')+'Nenhum valor de '
+                'edição se perde, mas a revisão nova do modelo muda feições de classe ou as deixa sem destino (abaixo). '
+                'O "'+acao+'" só segue com o aceite, e o motivo fica na trilha'+('.' if gerente else ', visível ao gerente.'))
     if not total:
         return ('O SAP pediu o aceite de perda, mas não mandou a medida. Nada mudou ainda; não aceite sem a lista: '
                 'avise o '+('responsável pela publicação do modelo' if gerente else 'gerente')+' com o código da recusa.')
@@ -922,6 +932,19 @@ def medida_da_perda(dados):
     lista vazia quando não se sabe por classe."""
     medida=medida_do_aceite(dados)
     return medida['total'],list(medida['por_classe'] or [])
+
+
+def medida_para_comparar(dados):
+    """O que decide se a recusa repetida do 409 `modelo_com_perda` é medida NOVA (pergunta
+    de novo) ou a mesma (sobe como veio): os valores (`medida_da_perda`) e, da fase 4, as
+    feições que saem da classe (`medida_identidade`, sem a amostra, que é exemplo e não
+    medida). O SAP ("A identidade também mudou") e o motor (`expected.identity`) tratam a
+    identidade que mudou, com os mesmos valores, como medida nova (revisão cruzada da
+    fase 4, achado 9)."""
+    identidade=medida_identidade(dados) if isinstance(dados,dict) else None
+    if identidade:
+        identidade=json.dumps({k:v for k,v in identidade.items() if k!='amostra'},sort_keys=True,default=str)
+    return medida_da_perda(dados),identidade
 
 
 def texto_perda_nao_aceita(dados=None,acao='Atualizar'):
@@ -1108,6 +1131,17 @@ def resumo_relatorio(relatorio,de=None,para=None,avisos=None):
                           str(medida['base']['total'])+'.')
     passos=resumo_passos(relatorio)
     if passos: linhas.append('Passos do roteiro: '+passos+'.')
+    # Fase 4: o destino das classes e as feições que mudam de classe ou ficam sem destino.
+    destinos=destinos_de_classe(relatorio)
+    if destinos:
+        linhas.append('Classes: '+'; '.join(texto_destino(c,d) for c,d in sorted(destinos.items()))+'.')
+    geometrias=geometrias_trocadas(relatorio)
+    if geometrias:
+        linhas.append('Tipo geométrico: '+'; '.join(c+' para '+str(g.get('para') or '?')+
+                                                     (' ('+str(g['regra'])+')' if g.get('regra') else '')
+                                                     for c,g in sorted(geometrias.items()))+'.')
+    identidade=texto_identidade(medida_identidade(relatorio))
+    if identidade: linhas.append(identidade)
     for aviso in relatorio.get('warnings') or []:
         linhas.append('Aviso: '+str(aviso))
     # Rodada 3: os avisos de regra de topologia, que não bloqueiam.
@@ -1384,11 +1418,14 @@ def coluna_classes(linha):
     linha=linha if isinstance(linha,dict) else {}
     if linha.get('papel') not in ('base','lote'): return ''
     chaves=[c for c in ('classes_sem_camada','classes_a_receber') if c in linha]
-    if not chaves: return ''
+    if not chaves and not linha.get('classes_destino'): return ''
     sem=_classes_da_linha(linha,'classes_sem_camada'); receber=_classes_da_linha(linha,'classes_a_receber')
     partes=[]
     if sem: partes.append('sem camada: '+', '.join(sem))
     if receber: partes.append('a receber: '+', '.join(receber))
+    # Fase 4: as classes que a última revisão renomeou ou tirou (`classes_destino` da linha).
+    mexidas=classes_mexidas(linha)
+    if mexidas: partes.append(mexidas)
     if partes: return '; '.join(partes)
     if any(linha.get(c) is None for c in chaves): return NAO_SE_SABE
     return ''
@@ -1491,6 +1528,9 @@ def texto_campos_relidos(relidas):
     partes=[]
     if novos: partes.append('Campos novos nas camadas abertas, com o valor inicial nas feições existentes: '+'; '.join(novos)+'.')
     partes.extend(recusas)
+    # Fase 4: a camada que seguiu a classe renomeada, saiu do projeto ou se recriou.
+    camadas=texto_camadas_de_classe(relidas)
+    if camadas: partes.append(camadas)
     return ' '.join(partes)
 
 
@@ -1598,6 +1638,401 @@ def texto_publicacao(dados):
         texto+=(' Última publicação: '+str(p.get('rotulo_para') or '?')+' ('+str(p.get('estado') or '?')+
                 ('' if rev_int(p.get('modelo_rev_para')) is None else ', r'+str(rev_int(p.get('modelo_rev_para'))))+
                 '), pedida em '+(hora_brasilia(p.get('pedida_em')) or '?')+'.')
+        # Fase 4 (2.14.0): as classes que a publicação renomeou ou tirou, o que o SAP
+        # acompanhou e o que ficou para o gerente (`identidade` da linha, SAP 3.66.0).
+        mexidas=texto_classes_para_o_gerente(p)
+        if mexidas: texto+=' '+mexidas
     texto+=' A publicação de revisão nova é feita no SAP web, que mostra o relatório inteiro.'
     classes=texto_classes_da_base(dados)
     return texto+(' '+classes if classes else '')
+
+
+# Fase 4: classe e geometria (FASE4-REGRAS; o que o plugin lê está nos "Desvios",
+# linha "PLUGINS (fase 4)") ---------------------------------------------------------
+
+# O que acontece com a classe na revisão nova, em português, e a palavra da camada.
+ACOES_CLASSE={'renomeada':'renomeada','retirada':'retirada','transferida':'retirada e transferida',
+              'dividida':'dividida','fundida':'fundida'}
+# Os passos do roteiro de identidade, pelo `op`, e a ação que cada um dá à classe de origem.
+PASSOS_IDENTIDADE=('rename_class','retire_class','split_class','merge_classes')
+
+
+def _lista(valor):
+    if valor is None: return []
+    if isinstance(valor,(list,tuple)): return [str(v) for v in valor if v not in (None,'')]
+    return [str(valor)] if str(valor) else []
+
+
+def _destino_do_passo(passo):
+    """[(classe de origem, {acao, para, motivo})] de um passo do roteiro, na forma do
+    `dsg-migration/1` (seção 3.2) ou na do relatório do motor (fase 4: cada passo traz
+    também `from` e `to` em listas); [] sem os membros do passo."""
+    op=passo.get('op'); motivo=passo.get('reason')
+    origem=_lista(passo.get('class')) or _lista(passo.get('from'))
+    if op=='rename_class' and origem and _lista(passo.get('to')):
+        return [(origem[0],{'acao':'renomeada','para':_lista(passo['to'])[:1],'motivo':None})]
+    if op=='retire_class' and origem:
+        transfere=passo.get('disposition')=='transfer' or (passo.get('disposition') is None and bool(_lista(passo.get('to'))))
+        return [(origem[0],{'acao':'transferida' if transfere else 'retirada',
+                            'para':_lista(passo.get('to')) if transfere else [],'motivo':motivo})]
+    if op=='split_class' and origem:
+        para=[]
+        for regra in passo.get('rules') or []:
+            if isinstance(regra,dict): para.extend(c for c in _lista(regra.get('to')) if c not in para)
+        senao=passo.get('else') if isinstance(passo.get('else'),dict) else {}
+        para.extend(c for c in _lista(senao.get('to')) if c not in para)
+        para.extend(c for c in _lista(passo.get('to')) if c not in para and c!=origem[0])
+        return [(origem[0],{'acao':'dividida','para':para,'motivo':motivo})]
+    if op=='merge_classes' and origem and _lista(passo.get('to')):
+        para=_lista(passo['to'])
+        return [(c,{'acao':'fundida','para':para,'motivo':motivo}) for c in origem if c not in para]
+    return []
+
+
+def _relatorio_de(fonte):
+    fonte=fonte if isinstance(fonte,dict) else {}
+    if isinstance(fonte.get('relatorio'),dict): return fonte['relatorio']
+    return fonte
+
+
+def destinos_de_classe(fonte):
+    """{classe: {acao, para: [...], motivo}} das classes que a revisão renomeia, retira,
+    divide ou funde (fase 4). `fonte` é a linha da trilha, o 409, `dados.modelo` do
+    Atualizar ou o relatório 3.3. Lê, na ordem: `classes_destino` do SAP; os passos do
+    roteiro com os membros do passo (`steps`, `roteiro.steps`); os `changes` do motor
+    (`class_renamed` com `to` ou `detail.to`, `class_retired` com `detail`)."""
+    fonte=fonte if isinstance(fonte,dict) else {}
+    relatorio=_relatorio_de(fonte)
+    saida={}
+    for lugar in (fonte,relatorio):
+        for item in lugar.get('classes_destino') or []:
+            if not isinstance(item,dict) or not item.get('classe'): continue
+            acao=str(item.get('acao') or 'retirada')
+            saida[str(item['classe'])]={'acao':acao if acao in ACOES_CLASSE else 'retirada',
+                                        'para':_lista(item.get('para')),'motivo':item.get('motivo')}
+    if saida: return saida
+    # O pacote do SAP 3.66.0: as classes da atividade que a base tirou do modelo.
+    acoes={'retire_class':'retirada','split_class':'dividida','merge_classes':'fundida'}
+    for item in fonte.get('classes_retiradas') or []:
+        if isinstance(item,dict) and item.get('classe'):
+            para=_lista(item.get('para'))
+            acao=acoes.get(item.get('op'),'retirada')
+            saida[str(item['classe'])]={'acao':'transferida' if acao=='retirada' and para else acao,'para':para,'motivo':None}
+    if saida: return saida
+    roteiro=relatorio.get('roteiro') if isinstance(relatorio.get('roteiro'),dict) else {}
+    for passos in (relatorio.get('steps'),roteiro.get('steps'),fonte.get('steps')):
+        for passo in passos or []:
+            if isinstance(passo,dict):
+                for classe,destino in _destino_do_passo(passo): saida.setdefault(classe,destino)
+    if saida: return saida
+    for mudanca in relatorio.get('changes') or []:
+        if not isinstance(mudanca,dict) or not mudanca.get('class'): continue
+        detalhe=mudanca.get('detail') if isinstance(mudanca.get('detail'),dict) else {}
+        kind=mudanca.get('kind')
+        if kind=='class_renamed':
+            # Fase 4 (MOTOR, "Desvios"): `class` é o nome novo e `detail` diz o velho.
+            velho=(mudanca['detail'] if isinstance(mudanca.get('detail'),str) and mudanca['detail'].strip() and
+                   ' ' not in mudanca['detail'].strip() else detalhe.get('from') or detalhe.get('old'))
+            if velho: saida[str(velho).strip()]={'acao':'renomeada','para':[str(mudanca['class'])],'motivo':None}
+        elif kind=='class_retired':
+            transfere=detalhe.get('disposition')=='transfer'
+            saida.setdefault(str(mudanca['class']),{'acao':'transferida' if transfere else 'retirada',
+                                                    'para':_lista(detalhe.get('to')) if transfere else [],
+                                                    'motivo':detalhe.get('reason')})
+    return saida
+
+
+def geometrias_trocadas(fonte):
+    """{classe: {para, regra}} das classes com o tipo geométrico trocado (`change_geometry`,
+    ou `geometry_changed` com `detail.to`)."""
+    relatorio=_relatorio_de(fonte); saida={}
+    roteiro=relatorio.get('roteiro') if isinstance(relatorio.get('roteiro'),dict) else {}
+    for passos in (relatorio.get('steps'),roteiro.get('steps')):
+        for passo in passos or []:
+            if isinstance(passo,dict) and passo.get('op')=='change_geometry' and passo.get('class'):
+                saida[str(passo['class'])]={'para':passo.get('to'),'regra':passo.get('rule')}
+    for mudanca in relatorio.get('changes') or []:
+        if isinstance(mudanca,dict) and mudanca.get('kind')=='geometry_changed' and mudanca.get('class'):
+            detalhe=mudanca.get('detail') if isinstance(mudanca.get('detail'),dict) else {}
+            saida.setdefault(str(mudanca['class']),{'para':detalhe.get('to'),'regra':detalhe.get('rule')})
+    return saida
+
+
+def _inteiro(valor):
+    if isinstance(valor,dict): valor=valor.get('total')
+    return valor if isinstance(valor,int) and not isinstance(valor,bool) else None
+
+
+def _por_classe_valido(pares,total):
+    """O por classe só vale quando soma o total lido junto (regra 13); None senão."""
+    if pares is None: return None
+    return pares if sum(n for *_,n in pares)==(total or 0) else None
+
+
+def medida_identidade(fonte):
+    """As feições que a revisão tira da classe (regra 15), à parte dos valores, ou None
+    sem nenhuma: {total, por_classe, reclassificadas, por_destino: [(de, para, n)],
+    depreciadas, depreciadas_por_classe, divididas, divididas_por_classe, sem_destino,
+    sem_destino_por_classe, nao_integradas}. Lê o objeto `identity` do relatório do motor
+    (ou `identidade` do SAP, a mesma forma: `total`, `by_class`, `reclassified`,
+    `reclassified_by_class: {de: {para: n}}`, `deprecated`, `split`, `without_destination`,
+    cada um com o `_by_class`, e `unintegrated`), e, sem ele, a forma do pedido da
+    PLUGINS nos "Desvios" (`reclassificadas`, `sem_destino`). Renome, `wrap` e precisão
+    não entram (projeção). O por classe que não soma o total sai None (regra 13)."""
+    fonte=fonte if isinstance(fonte,dict) else {}
+    relatorio=_relatorio_de(fonte)
+    sap=next((o for o in (fonte.get('identidade'),relatorio.get('identidade')) if isinstance(o,dict) and
+              ('mudam_de_classe' in o or 'reclassificadas' in o and not isinstance(o.get('reclassificadas'),dict))),None)
+    objeto=next((o for o in (fonte.get('identity'),relatorio.get('identity')) if isinstance(o,dict)),None)
+    if sap is not None:
+        medida=_medida_do_sap(sap)
+    elif objeto is not None:
+        def par(chave):
+            n=_inteiro(objeto.get(chave)) or 0
+            return n,_por_classe_valido(_contagem_por_classe(objeto.get(chave+'_by_class')) or [],n)
+        rec=_inteiro(objeto.get('reclassified')) or 0
+        mapa=objeto.get('reclassified_by_class') if isinstance(objeto.get('reclassified_by_class'),dict) else {}
+        por_destino=[(str(de),str(para),n) for de,destinos in sorted(mapa.items()) if isinstance(destinos,dict)
+                     for para,n in sorted(destinos.items()) if isinstance(n,int) and n>0]
+        dep,dep_por=par('deprecated'); div,div_por=par('split'); sem,sem_por=par('without_destination')
+        total=_inteiro(objeto.get('total'))
+        total=total if total is not None else rec+dep+div+sem
+        medida={'total':total,'por_classe':_por_classe_valido(_contagem_por_classe(objeto.get('by_class')) or [],total),
+                'reclassificadas':rec,'por_destino':_por_classe_valido(por_destino,rec),
+                'depreciadas':dep,'depreciadas_por_classe':dep_por,'divididas':div,'divididas_por_classe':div_por,
+                'sem_destino':sem,'sem_destino_por_classe':sem_por,'nao_integradas':_inteiro(objeto.get('unintegrated')),
+                'amostra':[{'classe':a.get('class'),'geocodigo':a.get('dsg_id'),'destino':a.get('outcome'),'para':a.get('to')}
+                           for a in objeto.get('sample') or [] if isinstance(a,dict)],
+                'classes_renomeadas':[]}
+    else:
+        rec=fonte.get('reclassificadas',relatorio.get('reclassificadas'))
+        sem=fonte.get('sem_destino',relatorio.get('sem_destino'))
+        if rec is None and sem is None: return None
+        por_destino=[(str(i.get('de') or '?'),str(i.get('para') or '?'),i['total'])
+                     for i in ((rec or {}).get('por_classe') or [] if isinstance(rec,dict) else [])
+                     if isinstance(i,dict) and isinstance(i.get('total'),int) and i['total']>0]
+        n_rec=_inteiro(rec); n_rec=n_rec if n_rec is not None else sum(n for *_,n in por_destino)
+        sem_por=_contagem_por_classe((sem or {}).get('por_classe')) or [] if isinstance(sem,dict) else []
+        n_sem=_inteiro(sem); n_sem=n_sem if n_sem is not None else _soma(sem_por)
+        medida={'total':n_rec+n_sem,'por_classe':None,'reclassificadas':n_rec,'por_destino':_por_classe_valido(por_destino,n_rec),
+                'depreciadas':0,'depreciadas_por_classe':[],'divididas':0,'divididas_por_classe':[],
+                'sem_destino':n_sem,'sem_destino_por_classe':_por_classe_valido(sem_por,n_sem),'nao_integradas':None}
+    if not medida['total']: return None
+    return medida
+
+
+def _medida_do_sap(sap):
+    """A medida da chave `identidade` do SAP 3.66.0 (`identidade.contagem`, na trilha, na
+    simulação e no 409 `modelo_com_perda`): `total`, `mudam_de_classe`, `reclassificadas`,
+    `divididas`, `depreciadas`, `sem_destino`, `nao_integradas`, `classes_renomeadas:
+    [{de, para}]`, `por_classe: [{classe, total, para: [{classe, total}], depreciadas,
+    divididas, sem_destino}]` e `amostra: [{classe, geocodigo, destino, para, ...}]`. O
+    renome não entra no total (projeção) e vai à parte, pelas classes."""
+    n=lambda k:_inteiro(sap.get(k)) or 0
+    total=_inteiro(sap.get('total'))
+    rec,div,dep,sem=n('reclassificadas'),n('divididas'),n('depreciadas'),n('sem_destino')
+    total=total if total is not None else rec+div+dep+sem
+    linhas=[c for c in sap.get('por_classe') or [] if isinstance(c,dict) and c.get('classe')]
+    def por(chave):
+        return [(str(c['classe']),_inteiro(c.get(chave)) or 0) for c in linhas if (_inteiro(c.get(chave)) or 0)>0]
+    por_destino=[(str(c['classe']),str(d.get('classe') or '?'),_inteiro(d.get('total')) or 0)
+                 for c in linhas for d in c.get('para') or [] if isinstance(d,dict) and (_inteiro(d.get('total')) or 0)>0]
+    tem=bool(linhas)
+    return {'total':total,'por_classe':_por_classe_valido(por('total'),total) if tem else None,
+            'reclassificadas':rec,'por_destino':_por_classe_valido(por_destino,rec) if tem else None,
+            'depreciadas':dep,'depreciadas_por_classe':_por_classe_valido(por('depreciadas'),dep) if tem else None,
+            'divididas':div,'divididas_por_classe':_por_classe_valido(por('divididas'),div) if tem else None,
+            'sem_destino':sem,'sem_destino_por_classe':_por_classe_valido(por('sem_destino'),sem) if tem else None,
+            'nao_integradas':_inteiro(sap.get('nao_integradas')),
+            'amostra':[a for a in sap.get('amostra') or [] if isinstance(a,dict)],
+            'classes_renomeadas':[(str(r.get('de')),str(r.get('para'))) for r in sap.get('classes_renomeadas') or []
+                                  if isinstance(r,dict) and r.get('de') and r.get('para')]}
+
+
+DESFECHOS={'reclassified':'muda de classe','deprecated':'se deprecia','split':'se corta em partes',
+           'without_destination':'fica sem destino'}
+
+
+def _texto_amostra(medida):
+    """A amostra das feições (até 10 no texto), do mesmo conjunto do total e do por classe
+    (regra 13): a amostra com classe fora do por classe não se mostra, e diz-se por quê."""
+    amostra=medida.get('amostra') or []
+    if not amostra: return ''
+    classes={c for c,_ in medida.get('por_classe') or []}
+    if classes and any(str(a.get('classe')) not in classes for a in amostra):
+        return ' A amostra que veio não é do mesmo conjunto do total e não se mostra.'
+    itens=['; '.join(str(a.get('classe') or '?')+' '+str(a.get('geocodigo') or '?')+' '+
+                     DESFECHOS.get(str(a.get('destino')),str(a.get('destino') or '?'))+
+                     (' ('+str(a['para'])+')' if a.get('para') else '') for a in amostra[:10])]
+    return (' Amostra ('+str(min(10,len(amostra)))+' de '+str(medida['total'])+'): '+itens[0]+'.')
+
+
+def texto_identidade(medida):
+    """As feições que saem da classe, à parte dos valores e rotuladas (regras 13 e 15):
+    o total por classe de origem e, por desfecho, as que mudam de classe (com o destino),
+    as que se depreciam, as que se cortam em partes e as sem destino. '' sem nenhuma."""
+    if not medida: return ''
+    def lista(pares,de_para=False):
+        if pares is None: return ' (por classe, não informado)'
+        if not pares: return ''
+        return ' ('+'; '.join((p[0]+' para '+p[1]+': '+str(p[2])) if de_para else (p[0]+': '+str(p[1])) for p in pares)+')'
+    n=medida['total']
+    texto=('Feições, à parte dos valores: '+str(n)+(' feição sai' if n==1 else ' feições saem')+' da classe em que estão'+
+           lista(medida.get('por_classe')))
+    partes=[]
+    if medida['reclassificadas']:
+        k=medida['reclassificadas']
+        partes.append(str(k)+(' muda' if k==1 else ' mudam')+' de classe, com a linhagem'+lista(medida['por_destino'],True))
+    if medida['depreciadas']:
+        k=medida['depreciadas']
+        partes.append(str(k)+(' se deprecia' if k==1 else ' se depreciam')+', com o motivo'+lista(medida['depreciadas_por_classe']))
+    if medida['divididas']:
+        k=medida['divididas']
+        partes.append(str(k)+(' se corta' if k==1 else ' se cortam')+' em partes'+lista(medida['divididas_por_classe']))
+    if medida['sem_destino']:
+        k=medida['sem_destino']
+        partes.append(str(k)+(' fica' if k==1 else ' ficam')+' sem destino'+lista(medida['sem_destino_por_classe']))
+    if partes: texto+=': '+'; '.join(partes)
+    if medida.get('classes_renomeadas'):
+        texto+=('. À parte, sem aceite, o renome (a mesma feição e o mesmo geocódigo): '+
+                '; '.join(de+' para '+para for de,para in medida['classes_renomeadas']))
+    if medida.get('nao_integradas'):
+        k=medida['nao_integradas']
+        texto+='. Destas, '+str(k)+(' tem' if k==1 else ' têm')+' edição deste clone ainda não integrada'
+    return texto+'. Nada disso acontece sem o aceite, e cada uma fica no recibo da atualização.'+_texto_amostra(medida)
+
+
+def texto_destino(classe,destino):
+    """'a classe X foi renomeada para Y' (e as outras ações), sem ponto final."""
+    destino=destino or {}
+    acao=destino.get('acao') or 'retirada'
+    para=', '.join(destino.get('para') or [])
+    if acao=='renomeada': return 'a classe '+classe+' foi renomeada para '+(para or '?')
+    if acao=='transferida': return 'a classe '+classe+' saiu do modelo, e as feições passaram para '+(para or '?')
+    if acao=='dividida': return 'a classe '+classe+' foi dividida'+(' em '+para if para else '')
+    if acao=='fundida': return 'a classe '+classe+' foi fundida em '+(para or '?')
+    return 'a classe '+classe+' saiu do modelo'+(' ('+str(destino['motivo']).strip()+')' if destino.get('motivo') else '')
+
+
+def texto_camadas_de_classe(relidas):
+    """O que aconteceu com as camadas abertas cuja classe a revisão mexeu (fase 4), do
+    relato de `refresh_model` (`classe`, `geometria`, `precisao`): '' sem nenhuma."""
+    frases=[]
+    for nome,relato in (relidas or {}).items():
+        relato=relato if isinstance(relato,dict) else {}
+        classe=relato.get('classe') if isinstance(relato.get('classe'),dict) else None
+        if classe:
+            texto=texto_destino(str(classe.get('de') or nome),classe)
+            if relato.get('recusa'): continue
+            if classe.get('acao')=='renomeada':
+                frases.append('A camada '+str(nome)+' segue: '+texto+', a mesma classe com outro nome; o estilo, '
+                              'o menu e a edição não salva continuam.')
+            else:
+                frases.append('A camada '+str(nome)+' saiu do projeto: '+texto+'.')
+        geometria=relato.get('geometria') if isinstance(relato.get('geometria'),dict) else None
+        if geometria and not relato.get('recusa'):
+            frases.append('A camada '+str(nome)+' foi '+('recriada' if relato.get('recriada') else 'relida')+
+                          ' com o tipo geométrico novo ('+str(geometria.get('de'))+' para '+str(geometria.get('para'))+')'+
+                          ('' if relato.get('recriada') else '; a edição não salva se converte ao salvar, e a camada se '
+                           'recria depois')+'.')
+        precisao=relato.get('precisao') if isinstance(relato.get('precisao'),dict) else None
+        if precisao:
+            frases.append('A camada '+str(nome)+' passou à precisão '+str(precisao.get('para'))+': as coordenadas se '
+                          'arredondam ao salvar, e a edição não salva não vira alteração a mais.')
+    return ' '.join(frases)
+
+
+def classes_mexidas(linha):
+    """'renomeadas: a para b; retiradas: c' das classes que a revisão do modelo mexeu
+    (`classes_destino` da linha de `GET /versionamento/repositorios`), ou ''."""
+    destinos=destinos_de_classe({'classes_destino':(linha or {}).get('classes_destino')} if isinstance(linha,dict) else {})
+    renomeadas=[c+' para '+', '.join(d['para']) for c,d in sorted(destinos.items()) if d['acao']=='renomeada']
+    saem=[c+(' ('+ACOES_CLASSE[d['acao']]+(' em '+', '.join(d['para']) if d['para'] else '')+')'
+             if d['acao']!='retirada' else '') for c,d in sorted(destinos.items()) if d['acao']!='renomeada']
+    partes=[]
+    if renomeadas: partes.append('renomeadas: '+'; '.join(renomeadas))
+    if saem: partes.append('saíram: '+'; '.join(saem))
+    return '; '.join(partes)
+
+
+def texto_classes_para_o_gerente(linha):
+    """Depois da publicação ou da subida com classe renomeada ou que saiu (fase 4): o
+    destino das classes, o que o SAP acompanhou dos renomes e o que ficou para o gerente
+    (`identidade.acompanhado: {renomes, camadas, estilos, definicoes, para_tras: [{tabela,
+    id, nome, classe, motivo}]}` e `identidade.avisos_retirada: [{classe, o_que_fazer}]`
+    da linha, SAP 3.66.0). '' sem classe mexida."""
+    linha=linha if isinstance(linha,dict) else {}
+    identidade=linha.get('identidade') if isinstance(linha.get('identidade'),dict) else {}
+    acompanhado=identidade.get('acompanhado') if isinstance(identidade.get('acompanhado'),dict) else None
+    destinos=destinos_de_classe(linha)
+    for r in (acompanhado or {}).get('renomes') or []:
+        if isinstance(r,dict) and r.get('de') and r.get('para'):
+            destinos.setdefault(str(r['de']),{'acao':'renomeada','para':[str(r['para'])],'motivo':None})
+    partes=[]
+    if destinos:
+        partes.append('Classes do modelo: '+'; '.join(texto_destino(c,d) for c,d in sorted(destinos.items()))+'.')
+    if acompanhado is not None and (acompanhado.get('renomes') or []):
+        n=lambda k:acompanhado.get(k) if isinstance(acompanhado.get(k),int) else 0
+        partes.append('O SAP passou ao nome novo '+str(n('camadas'))+' camada(s), '+str(n('estilos'))+' estilo(s) e '+
+                      str(n('definicoes'))+' definição(ões) (menus, regras, temas, apelidos, colunas ocultas e fluxos).')
+    pendentes=[p for p in (acompanhado or {}).get('para_tras') or [] if isinstance(p,dict)]
+    if pendentes:
+        partes.append('Ficou para o gerente: '+'; '.join(
+            ' '.join(x for x in (str(p.get('tabela') or p.get('onde') or '?'),
+                                 ('nº '+str(p['id'])) if p.get('id') is not None else '',
+                                 ('"'+str(p['nome'])+'"') if p.get('nome') else '') if x)+
+            (' ('+str(p['classe'])+')' if p.get('classe') else '')+(': '+str(p['motivo']) if p.get('motivo') else '')
+            for p in pendentes)+'.')
+    avisos=[a for a in identidade.get('avisos_retirada') or [] if isinstance(a,dict) and a.get('o_que_fazer')]
+    partes.extend(str(a['o_que_fazer']) for a in avisos)
+    if destinos and not pendentes and acompanhado is None and not avisos:
+        partes.append('A classe que saiu não se importa mais em "Importar Camadas".')
+    return ' '.join(partes)
+
+
+def texto_camadas_carregadas(nomes):
+    """'As feições passaram às camadas X, Y, carregadas com o estilo do SAP.' ou ''."""
+    if not nomes: return ''
+    return ('As feições passaram '+('à camada ' if len(nomes)==1 else 'às camadas ')+', '.join(nomes)+
+            ', carregada'+('' if len(nomes)==1 else 's')+' com o estilo e o menu que o SAP mandou.')
+
+
+def texto_classe_saiu_pendente(camada,classe,destino,rev=None):
+    """A camada com edição não salva cuja classe saiu do modelo (retirada, transferida,
+    dividida ou fundida): ela fica, e o salvamento recusa, com a saída."""
+    return ('O modelo do clone'+(' (r'+str(rev)+')' if rev is not None else '')+' mudou a classe da camada '+camada+': '+
+            texto_destino(classe,destino)+'. A camada tem edição não salva, que não se grava, porque nada se grava em '
+            'classe que deixou de existir. Saída: copie o que quiser aproveitar para a camada da classe nova, descarte '
+            'as edições desta camada e recarregue-a, e ela sai do projeto; nada foi gravado.')
+
+
+# O arquivo de campo que atravessa a revisão (fase 4) ---------------------------
+# O arquivo vai a campo numa revisão do modelo e volta depois de o lote subir. O
+# QGIS não roda o motor: em campo, Abrir e Salvar trabalham na revisão do arquivo,
+# coerente com o pacote gravado nele, e a subida do clone é do servidor, na
+# finalização da devolução, com o diálogo da perda. Os gestos de qualidade vão ao
+# SAP 3.0 antes da finalização, com a classe gravada no arquivo: o SAP 3.66.0 segue
+# a linhagem do geocódigo até a sucessora única e recusa todos com o 409
+# `gesto_sem_sucessora` quando não há uma; o renome se troca aqui pelo nome novo.
+
+def classes_dos_gestos(gestos,datasets):
+    """{classe do arquivo: nome novo} das classes dos gestos de campo que o lote renomeou,
+    pelo `/datasets` do clone do lote (fase 4: `former_names`). A classe que saiu de outro
+    jeito (transferida, fundida, dividida, retirada) fica como está: o destino é de cada
+    feição, e o SAP o acha pela linhagem."""
+    curto=lambda nome:str(nome).split('.')[-1]
+    vivas=set();antigas={}
+    for d in datasets or []:
+        if not isinstance(d,dict) or not d.get('name') or d.get('retired'): continue
+        vivas.add(curto(d['name']))
+        nomes=d.get('former_names') or d.get('renamed_from') or []
+        for antigo in ([nomes] if isinstance(nomes,str) else nomes):
+            antigas.setdefault(curto(antigo),d['name'])
+    mapa={}
+    for classe in sorted({str(g.get('classe')) for g in gestos or []}):
+        if curto(classe) in vivas or curto(classe) not in antigas: continue
+        novo=antigas[curto(classe)]
+        if '.' in classe and '.' not in str(novo):
+            novo=classe.rsplit('.',1)[0]+'.'+str(novo)
+        mapa[classe]=novo
+    return mapa
