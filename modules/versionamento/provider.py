@@ -250,6 +250,41 @@ def normal_specs(spec):
                  scale=None if f.get('scale') is None else int(f['scale'])) for f in spec['fields']]
 
 
+def field_domain(rules,name):
+    """O domínio que o modelo põe no campo `name` (regras da classe), ou None."""
+    if rules is None: return None
+    try: rule=rules.rule(name) or {}
+    except (KeyError,TypeError,AttributeError): return None
+    return rule.get('domain')
+
+
+def stuck_text(dataset,gone=(),retyped=(),swapped=()):
+    """A recusa da recarga dos campos com edição não salva (fase 3: o roteiro tirou campo,
+    trocou o tipo ou o domínio): o que mudou, que a camada ficou no modelo de antes e a saída."""
+    partes=[]
+    if gone: partes.append('tirou '+', '.join(gone))
+    if retyped: partes.append('trocou o tipo de '+', '.join(retyped))
+    if swapped: partes.append('trocou o domínio de '+', '.join(swapped))
+    return ('O modelo do clone '+'; '.join(partes)+' na camada '+dataset+', e a camada tem edição não salva: ela '
+            'fica no modelo de antes até você salvar ou descartar as edições e recarregar a camada. A edição '
+            'nesses campos não se salva (o valor seria lido no modelo novo); as demais se salvam.')
+
+
+def stuck_save_text(fields,stuck,drawn=False):
+    """A recusa do salvamento na camada parada no modelo de antes (`_stuck`): a edição nos
+    campos afetados não vai, e a saída (descartar essa edição e recarregar a camada)."""
+    stuck=stuck or {}
+    rev=(' (r'+str(stuck['para'])+')') if stuck.get('para') is not None else ''
+    if drawn and not fields:
+        return ('feição desenhada nesta camada, que ficou no modelo de antes da subida do clone'+rev+', e o modelo novo '
+                'tem outra lista de campos nesta classe: ela não se salva aqui. Copie a feição, descarte as edições, '
+                'recarregue a camada e cole a feição de novo; nada foi gravado.')
+    return (('feição desenhada com valor em ' if drawn else 'edição em ')+', '.join(fields)+
+            ', campo que o modelo novo do clone'+rev+' tirou ou mudou: o valor seria lido no modelo novo, e não se '
+            'salva. Desfaça a edição desse campo (ou descarte as edições da camada) e recarregue a camada, que então '
+            'segue o modelo novo; nada foi gravado.')
+
+
 def field_order(old,fresh):
     """A ordem dos campos na recarga: os que a camada já tinha (`old`, nomes) na posição
     da abertura e os novos no fim, na ordem do serviço (`fresh`, {nome: campo}), seja
@@ -1547,6 +1582,9 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         # a camada ainda precisa refazer os campos dela (`settle_layer_fields`).
         self._model_key=None; self.model_refresh=None; self._retired_caches=[]; self.fields_unsettled=False
         self.model_refreshes=0; self._born_before={}
+        # A camada que ficou no modelo de antes com edição não salva (fase 3): os campos
+        # que o modelo novo tirou, retipou ou trocou de domínio (`refresh_model`).
+        self._stuck=None
         # Layer filter (setSubsetString), evaluated over the cache; the count
         # of what passes it is kept for the generation it was counted at.
         self._subset=''; self._counted=None
@@ -1686,15 +1724,24 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         retyped=[name for name in old if name in fresh and
                  [fresh[name].get(k) for k in ('kind','precision','scale')]!=[before[name].get(k) for k in ('kind','precision','scale')]]
         added=[name for name in fresh if name not in old]
+        # O campo que trocou de domínio com o mesmo tipo (fase 3, `swap_domain`): o código
+        # guardado no buffer é do domínio de antes, e salvo no novo leria outra coisa em
+        # silêncio (o "Sim" que vira "Limite Internacional" do exemplo 1 do contrato).
+        swapped=[name for name in old if name in fresh and name not in retyped and
+                 field_domain(self.rules,name)!=field_domain(rules,name)]
         report={'de':(self._model_key or (None,None))[0],'para':(key or (None,None))[0],
-                'novos':added,'saem':gone,'mudam':retyped,'recusa':None}
-        if (gone or retyped) and pending:
-            report['recusa']=('O modelo do clone tirou ou mudou campos da camada '+self._parts['dataset']+' ('+
-                              ', '.join(gone+retyped)+'), e a camada tem edição não salva: salve ou descarte as '
-                              'edições e recarregue a camada para ela seguir o modelo novo.')
+                'novos':added,'saem':gone,'mudam':retyped,'dominio':swapped,'recusa':None}
+        if (gone or retyped or swapped) and pending:
+            # A camada fica no modelo de antes, e o salvamento recusa a edição nos campos
+            # afetados (`_stuck`, `_refuse_stuck`): a saída é descartar essa edição e
+            # recarregar a camada, que então segue o modelo novo.
+            self._stuck={'campos':set(gone+retyped+swapped),'saem':list(gone),'mudam':list(retyped),
+                         'dominio':list(swapped),'mesmos_campos':set(fresh)==set(old),'para':report['para']}
+            report['recusa']=stuck_text(self._parts['dataset'],gone,retyped,swapped)
             self.model_refresh=report; self.model_refreshes+=1
             QgsMessageLog.logMessage(report['recusa'],LOG_TAG,Qgis.MessageLevel.Warning)
             return report
+        self._stuck=None
         specs=field_order(old,fresh) if not (gone or retyped) else list(fresh.values())
         fields=self._build_fields(specs,rules)
         # As feições desenhadas e não salvas nasceram sem o campo novo: ao salvar,
@@ -1901,6 +1948,11 @@ class DsgVersioningProvider(QgsVectorDataProvider):
     def _check_model(self,dsg_id,properties):
         """Refuse a state the repository model does not accept (the codes and reasons of the service)."""
         if self.rules is None or not self.model_check: return
+        if self._stuck:
+            # As regras são as do modelo de antes: confere só os campos que ele e o novo
+            # têm iguais (o serviço confere o resto no modelo novo).
+            known={spec['name'] for spec in self._specs}-self._stuck['campos']
+            properties={name:value for name,value in properties.items() if name in known}
         found=self.rules.check(dsg_id,{name:values.plain(value) for name,value in properties.items()})
         if found:
             raise LocalRefusal(' '.join(model_rules.report(found)),violations=found)
@@ -2112,7 +2164,9 @@ class DsgVersioningProvider(QgsVectorDataProvider):
     def _plan_change(self,fid,attribute_changes,geometry):
         dsg_id,feature=self._current(fid)
         label=self._label(dsg_id)
-        properties=dict(feature['properties'])
+        # Lido do serviço: com a camada parada no modelo de antes (`_stuck`), o estado já
+        # está no modelo novo, e só os campos que ele não afetou recebem a edição.
+        properties=dict(feature['properties']); touched=[]
         for index,value in attribute_changes.items():
             index=int(index)
             if self._id_index and index==0:
@@ -2125,8 +2179,11 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             if not self._id_index<index<=len(self._specs)+self._id_index:
                 raise LocalRefusal(label+': campo '+str(index)+' inexistente.')
             spec=self._specs[index-1-self._id_index]
+            if self._stuck and spec['name'] in self._stuck['campos']:
+                touched.append(spec['name']); continue
             try: properties[spec['name']]=values.to_api(spec,value)
             except ValueError as error: raise LocalRefusal(label+': '+str(error)) from None
+        if touched: raise LocalRefusal(label+': '+stuck_save_text(touched,self._stuck))
         self._check_model(dsg_id,properties)
         desired={'id':dsg_id,'properties':properties,'geometry':feature['geometry']}
         changed=[name for name in properties if not same_value(properties[name],feature['properties'].get(name))]
@@ -2167,6 +2224,15 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                                violations=[{'dataset':self._parts['dataset'],'id':dsg_id,'field':None,'code':'identity_form','detail':detail}])
         properties={}
         born_before=self._born_before.get(int(qgs_feature.id()),())
+        if self._stuck:
+            # Desenhada na camada parada no modelo de antes: com outra lista de campos no
+            # modelo novo, ou com valor num campo afetado, a feição não se monta certa.
+            touched=[spec['name'] for index,spec in enumerate(self._specs,start=1+self._id_index)
+                     if spec['name'] in self._stuck['campos'] and index<len(attributes) and not values.is_null(attributes[index])]
+            if not self._stuck['mesmos_campos']:
+                raise LocalRefusal(label+': '+stuck_save_text([],self._stuck,drawn=True))
+            if touched:
+                raise LocalRefusal(label+': '+stuck_save_text(touched,self._stuck,drawn=True))
         for index,spec in enumerate(self._specs,start=1+self._id_index):
             value=attributes[index] if index<len(attributes) else None
             if index>=len(attributes) or (spec['name'] in born_before and values.is_null(value)):

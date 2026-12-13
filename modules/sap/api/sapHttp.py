@@ -8,6 +8,7 @@ import time
 from SAP_Gerente.modules.sap.factories.loginSingleton import LoginSingleton
 from SAP_Gerente.modules.utils.factories.utilsFactory import UtilsFactory
 from SAP_Gerente.modules.sap.api.contrato import (
+    CODIGO_MODELO_COM_PERDA, CODIGO_PERDA_NAO_ACEITA,
     PERFIL_GERENTE, MODULO_PRODUCAO,
     naoDisponivel, emAndamento, pacoteEhBaseVersionada,
     CODIGO_CONFLITO, CODIGO_NAO_EM_CAMPO, CODIGO_EM_CAMPO, mensagemEmCampo,
@@ -1438,7 +1439,7 @@ class SapHttp:
         dados = resposta.get('dados') if isinstance(resposta, dict) else None
         return dados if isinstance(dados, dict) else {}
 
-    def returnFieldFile(self, path, resolveConflict=None):
+    def returnFieldFile(self, path, resolveConflict=None, aceitarPerda=None):
         # "Devolver campo" (substitui o "Finalizar SAP Local"): tudo vem do
         # arquivo. O controle da `sap_campo` (início, fim, nome e UUID de quem
         # executou) tem de estar preenchido e válido ANTES de qualquer chamada ao
@@ -1487,6 +1488,7 @@ class SapHttp:
         self._returnFieldFile(path, registro)
         # Gestos de qualidade do campo (2.10.0): entre a subida e a finalização.
         self._enviarGestosDeCampo(path, registro)
+        perda = {}
         while True:
             try:
                 mensagem = self.finishLocalModeVersioned(corpo)
@@ -1498,6 +1500,8 @@ class SapHttp:
                         and resolveConflict
                         and resolveConflict(erro, pacote)
                     ):
+                    continue
+                if self._aceiteDaPerda(erro, corpo, aceitarPerda, 'Devolver campo', perda):
                     continue
                 raise
 
@@ -2133,7 +2137,8 @@ class SapHttp:
         dados = resposta.get('dados') if isinstance(resposta.get('dados'), dict) else {}
         return resposta.get('message'), dados
 
-    def finishFieldWithServerCopy(self, activityId, executorUuid, motivo, resolveConflict=None, pacote=None):
+    def finishFieldWithServerCopy(self, activityId, executorUuid, motivo, resolveConflict=None, pacote=None,
+                                  aceitarPerda=None):
         # "Finalizar com o que o servidor recebeu": `POST
         # /versionamento/atividade/:id/campo/finalizar_com_servidor` com
         # `{usuario_uuid, motivo}` (Joi estrito; motivo de 3 a 1000
@@ -2146,13 +2151,14 @@ class SapHttp:
         # `resolveConflict(erro, pacote)` abre a resolução do conflito e diz se
         # vale finalizar de novo, como em `returnFieldFile`. Devolve
         # `(mensagem, dados)`; as recusas sobem como `ErroVersionamento`.
-        corpo = json.dumps({'usuario_uuid': executorUuid, 'motivo': motivo})
+        corpo = {'usuario_uuid': executorUuid, 'motivo': motivo}
+        perda = {}
         while True:
             try:
                 response = self._requestSemCaixa(
                     'post',
                     '{0}/finalizar_com_servidor'.format(self._campoUrl(activityId)),
-                    corpo=corpo,
+                    corpo=json.dumps(corpo),
                     headers={'content-type': 'application/json'}
                 )
                 try:
@@ -2171,7 +2177,31 @@ class SapHttp:
                         and resolveConflict(erro, pacote)
                     ):
                     continue
+                if self._aceiteDaPerda(erro, corpo, aceitarPerda, 'Finalizar com o servidor', perda):
+                    continue
                 raise
+
+    @staticmethod
+    def _aceiteDaPerda(erro, corpo, aceitarPerda, acao, perda):
+        # 2.13.0, rodada 2 (achado 4 da revisão cruzada; regra 4): o 409 `modelo_com_perda`
+        # da subida forçada do modelo do clone na finalização do campo. `aceitarPerda(dados,
+        # acao, mudou)` mostra a medida e devolve o motivo ou None. Com o motivo, o pedido
+        # se repete com `aceitar_perda` (True); a recusa repetida com a MESMA medida sobe
+        # como veio, e com outra medida pergunta de novo, uma vez por medida. Sem aceite,
+        # sobe `perda_nao_aceita` com a medida e a saída, e nada mais vai ao servidor.
+        if erro.codigo != CODIGO_MODELO_COM_PERDA or not aceitarPerda:
+            return False
+        medida = evolucao.medida_da_perda(erro.dados)
+        if 'aceitar_perda' in corpo:
+            if perda.get('medida') == medida:
+                return False
+        motivo = aceitarPerda(erro.dados, acao, 'aceitar_perda' in corpo)
+        perda['medida'] = medida
+        if not motivo:
+            raise ErroVersionamento(evolucao.texto_perda_nao_aceita(erro.dados, acao), status=erro.status,
+                                    codigo=CODIGO_PERDA_NAO_ACEITA, dados=erro.dados)
+        corpo['aceitar_perda'] = evolucao.corpo_aceite(motivo)
+        return True
 
     def finishLocalModeVersioned(self, corpo):
         # `PUT /api/gerencia_producao/finalizar_modo_local` do tipo 4: 409

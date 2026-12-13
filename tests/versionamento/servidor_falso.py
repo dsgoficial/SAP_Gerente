@@ -415,6 +415,12 @@ class Estado:
         # As atividades finalizadas pelo `finalizar_modo_local`, com o corpo:
         # a segunda finalização é 400, como no servidor real.
         self.finalizadas = {}
+        # Fase 3, rodada 2 (achado 4 da revisão cruzada): `perdaCampo` ({atividade: dados do
+        # 409}) faz a finalização do campo (`finalizar_modo_local` e `campo/finalizar_com_servidor`)
+        # recusar `modelo_com_perda` sem `aceitar_perda`, como a subida forçada do SAP 3.65.0;
+        # com o aceite, ela passa e fica em `aceitesCampo`.
+        self.perdaCampo = {}
+        self.aceitesCampo = []
         # O reinício e a soltura pela zona de perigo de atividade em campo:
         # 409 `em_campo`, com a frase do servidor (`recusaEmCampo`).
         self.reiniciarEmCampo = False
@@ -592,10 +598,26 @@ def _instanteIso(valor):
     return instante if instante.tzinfo else instante.replace(tzinfo=timezone.utc)
 
 
+def aceitePerdaInvalido(corpo):
+    # `aceitar_perda` (SAP 3.65.0): `{motivo}` de 10 a 1000 caracteres aparados, ou nulo.
+    if 'aceitar_perda' not in corpo or corpo['aceitar_perda'] is None:
+        return None
+    aceite = corpo['aceitar_perda']
+    if not (isinstance(aceite, dict) and set(aceite) == {'motivo'} and isinstance(aceite['motivo'], str)
+            and 10 <= len(aceite['motivo'].strip()) <= 1000):
+        return '"aceitar_perda.motivo" length must be at least 10 characters long'
+    return None
+
+
 def corpoDaFinalizacaoInvalido(corpo):
     # O Joi `finalizaAtividadeModoLocal`, na mesma ordem das mensagens.
     if not isinstance(corpo, dict):
         return '"value" must be of type object'
+    if set(corpo) - {'atividade_id', 'usuario_uuid', 'data_inicio', 'data_fim', 'aceitar_perda'}:
+        return '"{0}" is not allowed'.format(sorted(set(corpo) - {'atividade_id', 'usuario_uuid', 'data_inicio', 'data_fim', 'aceitar_perda'})[0])
+    erro = aceitePerdaInvalido(corpo)
+    if erro:
+        return erro
     if not (isinstance(corpo.get('atividade_id'), int) and not isinstance(corpo.get('atividade_id'), bool)):
         return '"atividade_id" is required'
     if not (isinstance(corpo.get('usuario_uuid'), str) and UUID_V4.fullmatch(corpo['usuario_uuid'])):
@@ -999,8 +1021,11 @@ def rotas(estado):
         # já recebido sai; executor inexistente 400; o conflito é o de sempre.
         atividade = int(m.group(1))
         motivo = corpo.get('motivo') if isinstance(corpo, dict) else None
-        if not (isinstance(corpo, dict) and set(corpo) == {'usuario_uuid', 'motivo'}):
-            return recusa(400, 'Confira os dados enviados: o corpo é {usuario_uuid, motivo}.')
+        if not (isinstance(corpo, dict) and set(corpo) - {'aceitar_perda'} == {'usuario_uuid', 'motivo'}):
+            return recusa(400, 'Confira os dados enviados: o corpo é {usuario_uuid, motivo, aceitar_perda}.')
+        erro = aceitePerdaInvalido(corpo)
+        if erro:
+            return recusa(400, erro)
         if not (isinstance(corpo['usuario_uuid'], str) and UUID_V4.fullmatch(corpo['usuario_uuid'])):
             return recusa(400, '"usuario_uuid" must be a valid GUID')
         if not (isinstance(motivo, str) and 3 <= len(motivo.strip()) <= 1000):
@@ -1036,6 +1061,9 @@ def rotas(estado):
                 'conflito_versionamento',
                 {'sessao_id': 'sessao-1', 'repo_id': 'lote-10', 'conflitos': 1}
             )
+        recusada = perdaDoCampo(atividade, corpo, 'finalizar_com_servidor')
+        if recusada:
+            return recusada
         # A marca de campo que sobrou com o arquivo já recebido sai aqui.
         estado.emCampo.discard(atividade)
         estado.finalizadas[atividade] = dict(corpo, motivo=motivo.strip(), sem_arquivo=True)
@@ -1157,8 +1185,27 @@ def rotas(estado):
                 'conflito_versionamento',
                 {'sessao_id': 'sessao-1', 'repo_id': 'lote-10', 'conflitos': 1}
             )
+        recusada = perdaDoCampo(atividade, corpo, 'finalizar_modo_local')
+        if recusada:
+            return recusada
         estado.finalizadas[atividade] = corpo
         return 200, envelope(None, 'Atividade finalizada em modo local com sucesso')
+
+    def perdaDoCampo(atividade, corpo, rota):
+        # A subida forçada do modelo do clone na finalização (SAP 3.65.0): sem o aceite, o
+        # 409 `modelo_com_perda` com a medida; com ele, passa e fica registrado.
+        perda = estado.perdaCampo.get(atividade)
+        if not perda:
+            return None
+        aceite = corpo.get('aceitar_perda')
+        if not aceite:
+            return recusa(409, 'A atualização do modelo deste clone perde {0} valor(es) de edição ainda não integrada. '
+                               'Confira a lista e, se a perda for aceitável, repita o pedido com o motivo do aceite '
+                               '(aceitar_perda). Nada foi alterado.'.format(perda.get('total')),
+                          'modelo_com_perda', dict(perda))
+        estado.aceitesCampo.append({'rota': rota, 'atividade': atividade, 'aceitar_perda': dict(aceite)})
+        del estado.perdaCampo[atividade]
+        return None
 
     def statusRepo(m, corpo):
         # `GET status` do clone pelo repasse (gerente): repo_id, geração e a
@@ -1255,6 +1302,10 @@ def rotas(estado):
             # `classes_a_receber`) entra na linha do lote, como o SAP 3.64.0 manda.
             if linha.get('papel') == 'lote' and getattr(estado, 'classesLote', None) is not None:
                 linha.update(estado.classesLote)
+            # Fase 3 (P2, pedido da PLUGINS nos Desvios): `perdasAceitas` ({repo_id: lista})
+            # põe `perdas_aceitas` na linha do lote e da atividade; None é o SAP 3.64.0, sem a chave.
+            if linha.get('papel') in ('lote', 'atividade') and getattr(estado, 'perdasAceitas', None) is not None:
+                linha['perdas_aceitas'] = list(estado.perdasAceitas.get(linha.get('repo_id')) or [])
         return linhas
 
     ROTULOS = {1: 'EDGV Topo 2.0 0.20.0', 2: 'EDGV Topo 2.0 0.21.0', 3: 'EDGV Topo 2.0 0.22.0'}
@@ -1342,18 +1393,39 @@ def rotas(estado):
             return 200, envelope(dict(linha))
         if linha['estado'] == 'andamento' and registro['leituras'] > estado.leiturasModelo:
             corpo = registro['corpo']
+            naoIntegradas = (estado.perdasModelo if getattr(estado, 'perdasNaoIntegradas', None) is None
+                             else estado.perdasNaoIntegradas)
             relatorio = {'from_rev': linha['modelo_rev_de'], 'to_rev': linha['modelo_rev_para'], 'phase': 1,
                          'dry_run': corpo['simular'],
                          # Fase 2: `mudancasModelo` troca a lista (campo e classe acrescentados).
                          'changes': list(getattr(estado, 'mudancasModelo', None) or [
                              {'kind': 'value_added', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None},
                              {'kind': 'label_changed', 'class': 'cobter_massa_dagua_a', 'field': 'tipo', 'destructive': False, 'step': None}]),
-                         'losses': {'total': estado.perdasModelo, 'unintegrated': 0, 'by_class': {}},
-                         'accepted_loss': corpo.get('aceitar_perda'), 'warnings': []}
+                         # Fase 3: a perda por classe (`perdasPorClasse`, que soma `perdasModelo`)
+                         # e os passos do roteiro (`passosModelo`), como o relatório 3.3 do motor.
+                         'steps': list(getattr(estado, 'passosModelo', None) or []),
+                         # Rodada 2 (achado 3): `perdasNaoIntegradas` (None: todas) é o
+                         # `unintegrated`, a única que pede aceite na subida de clone; o
+                         # `accepted_loss` só se grava com ela (`upgrade_at` do motor), e
+                         # `amostraModelo` é o `sample` (as linhas, com `unintegrated`).
+                         # Rodada 3: `perdasNaoIntegradasPorClasse` é o `unintegrated_by_class`
+                         # do motor (None: o motor de antes, sem a chave), e `avisosRegra` o
+                         # `rules.warnings` (a forma do Rust, `{rule, class, field, code, message}`).
+                         'losses': dict({'total': estado.perdasModelo, 'unintegrated': naoIntegradas,
+                                         'by_class': dict(getattr(estado, 'perdasPorClasse', None) or {}),
+                                         'sample': list(getattr(estado, 'amostraModelo', None) or [])},
+                                        **({'unintegrated_by_class': dict(estado.perdasNaoIntegradasPorClasse)}
+                                           if getattr(estado, 'perdasNaoIntegradasPorClasse', None) is not None else {})),
+                         'rules': {'out_of_model': [], 'warnings': list(getattr(estado, 'avisosRegra', None) or [])},
+                         'accepted_loss': ({'by': 'gerente.teste', 'reason': corpo['aceitar_perda']['motivo'].strip(),
+                                            'at': '2026-12-13T05:20:00Z'} if corpo.get('aceitar_perda') and naoIntegradas else None),
+                         'warnings': []}
             linha['relatorio'] = relatorio
+            linha.update(perdaPartida(relatorio))
+            linha['aceite_perda_motivo'] = corpo['aceitar_perda']['motivo'].strip() if corpo.get('aceitar_perda') and naoIntegradas else None
             if corpo['simular']:
                 linha['estado'] = 'simulada'
-            elif estado.perdasModelo and not corpo.get('aceitar_perda'):
+            elif naoIntegradas and not corpo.get('aceitar_perda'):
                 linha.update(estado='recusada', erro='A atualização perde valores e a perda não foi aceita [model_loss_unaccepted].')
             else:
                 linha['estado'] = 'atualizado'
@@ -1361,6 +1433,54 @@ def rotas(estado):
                 if linha.get('classes_pedidas'):
                     ampliarNaLinha(linha, False)
         return 200, envelope(dict(linha))
+
+    def perdaPartida(relatorio):
+        # `modelo.paraTela` com `perda.daSubida` do SAP 3.65.0 (rodada 2): a perda NÃO
+        # integrada em `perdas`, `amostra` e `perdas_nao_integradas_medidas`, e a que veio
+        # da base em `ja_aceita_na_base`, com quem a aceitou (`perdaBaseAceita`).
+        perdas = relatorio.get('losses') or {}
+        total, nao = perdas.get('total') or 0, perdas.get('unintegrated') or 0
+        amostra = [{'classe': l['class'], 'geocodigo': l.get('dsg_id'), 'passo': l.get('step'), 'campo': l.get('field'),
+                    'antes': l.get('before'), 'depois': l.get('after'), 'nao_integrada': bool(l.get('unintegrated'))}
+                   for l in perdas.get('sample') or []]
+        def porClasse(linhas):
+            n = {}
+            for l in linhas:
+                n[l['classe']] = n.get(l['classe'], 0) + 1
+            return [{'classe': c, 'total': n[c]} for c in sorted(n)]
+        doMotor = [{'classe': c, 'total': n} for c, n in sorted((perdas.get('by_class') or {}).items())]
+        proprias = [l for l in amostra if l['nao_integrada']]
+        ja = [l for l in amostra if not l['nao_integrada']]
+        integradas = max(0, total - nao)
+        umLado = nao == 0 or integradas == 0
+        # Rodada 3: com `unintegrated_by_class`, os dois por classe são exatos.
+        exatas = perdas.get('unintegrated_by_class')
+        if isinstance(exatas, dict):
+            porNao = [{'classe': c, 'total': n} for c, n in sorted(exatas.items()) if n]
+            porBase = [{'classe': p['classe'], 'total': p['total'] - (exatas.get(p['classe']) or 0)}
+                       for p in doMotor if p['total'] - (exatas.get(p['classe']) or 0) > 0]
+            parcial = False
+        else:
+            porNao = [] if nao == 0 else (doMotor if integradas == 0 else porClasse(proprias))
+            porBase = [] if integradas == 0 else (doMotor if nao == 0 else porClasse(ja))
+            parcial = (not umLado) and len(amostra) < total
+        exige = getattr(estado, 'exigeAceite', None)
+        regras = (relatorio.get('rules') or {}).get('warnings') or []
+        return {
+            'perdas': porNao,
+            'amostra': proprias, 'perda_total': total, 'perdas_nao_integradas_medidas': nao,
+            'por_classe_parcial': parcial,
+            # `perda.exigeAceite` com `base: false` (`exigeAceite` troca a resposta no teste).
+            'exige_aceite': (nao > 0) if exige is None else exige,
+            'avisos_de_regra': [{'regra': w.get('rule'), 'classe': w.get('class'), 'campo': w.get('field'),
+                                 'codigo': w.get('code'), 'mensagem': w.get('message')} if isinstance(w, dict) else
+                                {'regra': None, 'classe': None, 'campo': None, 'codigo': None, 'mensagem': str(w)}
+                                for w in regras],
+            'ja_aceita_na_base': {'total': integradas,
+                                  'perdas': porBase,
+                                  'amostra': ja,
+                                  'aceites': [dict(estado.perdaBaseAceita, total=integradas)]
+                                  if integradas and getattr(estado, 'perdaBaseAceita', None) else []}}
 
     def modelosAtrasados(m, c):
         if not estado.modeloServidor:

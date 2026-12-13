@@ -87,6 +87,18 @@ class DevolverCampo(QtWidgets.QDialog):
             QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         return aceito
 
+    def aceitarPerda(self, dados, acao, mudou=False):
+        # 2.13.0, rodada 2 (achado 4 da revisão cruzada; regra 4): a subida forçada do modelo
+        # do clone na finalização perde edição não integrada. O diálogo da perda do Operador
+        # (cópia em `modules/versionamento`) mostra a medida, a já aceita na base à parte,
+        # e pede o motivo; None é "Não aceitar", e nada mais vai ao servidor.
+        from SAP_Gerente.modules.versionamento import painel
+        QtWidgets.QApplication.restoreOverrideCursor()
+        try:
+            return painel.ask_loss_acceptance(self, dados, acao, gerente='da atividade levada a campo', mudou=mudou)
+        finally:
+            QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+
     @QtCore.pyqtSlot(bool)
     def on_okBtn_clicked(self):
         arquivo = self.getFieldFile()
@@ -95,7 +107,8 @@ class DevolverCampo(QtWidgets.QDialog):
             return
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            mensagem = self.sap.returnFieldFile(arquivo, resolveConflict=self.resolverConflito)
+            mensagem = self.sap.returnFieldFile(arquivo, resolveConflict=self.resolverConflito,
+                                              aceitarPerda=self.aceitarPerda)
             QtWidgets.QApplication.restoreOverrideCursor()
             self.showInfo('Aviso', mensagem or 'Executado com sucesso!')
         except ErroVersionamento as e:

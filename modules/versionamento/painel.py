@@ -1702,26 +1702,64 @@ def set_loss_decider(decider):
 
 
 class LossDialog(QDialog):
-    """A perda na subida do modelo do clone (409 `modelo_com_perda`, resposta P2 do chefe):
-    a lista dos valores que se perdem e o motivo do aceite, que fica na trilha, visível ao
-    gerente. Na fase 1 do motor nenhuma revisão perde valor e a lista vem vazia; o
-    diálogo existe para a fase 3 (retirar valor, campo e classe)."""
-    def __init__(self,parent,dados,acao='Atualizar'):
+    """A perda na subida do modelo (409 `modelo_com_perda`, resposta P2 do chefe; no Gerente,
+    a simulação do "Atualizar modelo do lote"): a MEDIDA antes de mudar qualquer coisa, por
+    classe (a forma do SAP) ou valor a valor (as linhas do motor), e o motivo do aceite, que
+    fica na trilha, visível ao gerente. "Não aceitar" não muda nada (`gerente`: o aceite é
+    do gerente, no lote; `mudou`: o SAP mediu de novo depois do aceite anterior)."""
+    def __init__(self,parent,dados,acao='Atualizar',gerente=False,mudou=False,detalhe=None):
         super().__init__(parent)
         from . import evolucao
         self.setWindowTitle('Perda na atualização do modelo'); self.setObjectName('dsgModelLoss'); self.resize(720,420)
-        self.losses,self.total,self.updateId=evolucao.perdas_da_recusa(dados)
+        self.losses,_,self.updateId=evolucao.perdas_da_recusa(dados)
+        if self.updateId is None and isinstance(dados,dict): self.updateId=dados.get('atualizacao_id')
+        # Rodada 2 da fase 3: o aceite cobre só a perda NÃO integrada do próprio clone, e a
+        # que veio da base (já aceita na publicação) aparece à parte, sem somar.
+        self.measure=evolucao.medida_do_aceite(dados)
+        self.total=self.measure['total']
+        linhas=self.measure['linhas']
+        porClasse=not linhas
+        own=self.measure['por_classe']
         layout=QVBoxLayout(self)
-        head=QLabel(evolucao.texto_perdas(self.total,len(self.losses),acao,any(l.get('resumo') for l in self.losses)))
+        head=QLabel(evolucao.texto_perdas(self.total,len(self.losses),acao,porClasse,gerente,mudou))
         head.setWordWrap(True)
         head.setObjectName('modelLossHeader'); layout.addWidget(head)
-        self.table=QTableWidget(len(self.losses),6); self.table.setObjectName('modelLossTable')
-        self.table.setHorizontalHeaderLabels(['Classe','Feição','Campo','Antes','Depois','Edição'])
+        # O relatório da simulação (no Gerente): o que muda e os passos do roteiro.
+        self.detail=QLabel(detalhe or ''); self.detail.setObjectName('modelLossDetail'); self.detail.setWordWrap(True)
+        self.detail.setVisible(bool(detalhe)); layout.addWidget(self.detail)
+        if porClasse:
+            # A medida do aceite por classe, duas colunas; sem a classe (o SAP mandou a
+            # contagem da revisão inteira), uma linha só com o total do aceite.
+            self.table=QTableWidget(0,2)
+            self.table.setHorizontalHeaderLabels(['Classe','Valores que se perdem'])
+            rows=([(c,str(n)) for c,n in own] if own is not None else
+                  [('(classe não informada pelo SAP)',str(self.total))] if self.total else [])
+            self.table.setRowCount(len(rows))
+        else:
+            self.table=QTableWidget(len(self.losses),6)
+            self.table.setHorizontalHeaderLabels(['Classe','Feição','Campo','Antes','Depois','Edição'])
+            rows=[evolucao.linha_perda(loss) for loss in self.losses]
+        self.table.setObjectName('modelLossTable')
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        for row,loss in enumerate(self.losses):
-            for column,text in enumerate(evolucao.linha_perda(loss)):
+        for row,texts in enumerate(rows):
+            for column,text in enumerate(texts):
                 self.table.setItem(row,column,QTableWidgetItem(text))
         self.table.resizeColumnsToContents(); layout.addWidget(self.table,1)
+        # A amostra (SAP 3.65.0, `dados.amostra`; no Gerente, `losses.sample`): só as linhas do aceite.
+        amostra=self.measure['amostra'] if porClasse else []
+        self.sample=QTableWidget(len(amostra),6); self.sample.setObjectName('modelLossSample')
+        self.sample.setHorizontalHeaderLabels(['Classe','Feição','Campo','Antes','Depois','Edição'])
+        self.sample.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        for row,loss in enumerate(amostra):
+            for column,text in enumerate(evolucao.linha_perda(loss)):
+                self.sample.setItem(row,column,QTableWidgetItem(text))
+        self.sample.resizeColumnsToContents()
+        self.sampleLabel=QLabel(evolucao.texto_amostra(len(amostra),self.total)); self.sampleLabel.setObjectName('modelLossSampleLabel')
+        self.sampleLabel.setVisible(bool(amostra)); self.sample.setVisible(bool(amostra))
+        layout.addWidget(self.sampleLabel); layout.addWidget(self.sample,1)
+        # A perda já aceita na base: informação, fora do aceite e da contagem.
+        self.baseInfo=QLabel(evolucao.texto_perda_da_base(self.measure['base'],gerente)); self.baseInfo.setObjectName('modelLossBase')
+        self.baseInfo.setWordWrap(True); self.baseInfo.setVisible(bool(self.baseInfo.text())); layout.addWidget(self.baseInfo)
         layout.addWidget(QLabel('Motivo do aceite (pelo menos '+str(evolucao.MOTIVO_MINIMO)+' caracteres):'))
         self.reason=QPlainTextEdit(); self.reason.setObjectName('modelLossReason'); self.reason.setMaximumHeight(90)
         layout.addWidget(self.reason)
@@ -1745,10 +1783,10 @@ class LossDialog(QDialog):
         return self.reason.toPlainText().strip()
 
 
-def ask_loss_acceptance(parent,dados,acao='Atualizar'):
-    """O motivo do aceite da perda (o operador aceitou) ou None (não aceitou: nada muda)."""
+def ask_loss_acceptance(parent,dados,acao='Atualizar',gerente=False,mudou=False,detalhe=None):
+    """O motivo do aceite da perda (aceitou) ou None (não aceitou: nada muda)."""
     if callable(_loss_decider): return _loss_decider(dados,acao)
-    dialog=LossDialog(parent,dados,acao)
+    dialog=LossDialog(parent,dados,acao,gerente,mudou,detalhe)
     if dialog.exec()!=QDialog.DialogCode.Accepted: return None
     return dialog.motivo()
 

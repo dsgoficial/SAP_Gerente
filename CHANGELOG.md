@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 2.13.0
+
+O roteiro declarado da migração (obra "o motor de versionamento versiona o modelo", fase 3, decisões do chefe da DGEO de 2026-12-12). Requer o SAP 3.65.0; contra o 3.64.0, nenhuma revisão perde valor, e a coluna "Perda aceita" diz "não informada".
+
+Novas funcionalidades:
+- "Atualizar modelo do lote" com perda: a simulação mede a perda por classe e mostra os passos do roteiro, com as linhas regravadas e os valores perdidos de cada um; o aceite abre o mesmo diálogo do SAP Operador, com o relatório da simulação, a medida por classe e o motivo (pelo menos 10 caracteres). Não aceitar não muda nada, e o aviso diz que o lote continua na revisão em que estava. Aplicada, a mensagem diz o que se perdeu por classe, o motivo e o recibo (a atualização do modelo nº).
+- "Acompanhar Versionamento" ganha a coluna "Perda aceita" (decisão do chefe P2): a perda de edição não integrada que o operador aceitou na subida do modelo da atividade (e a do gerente, no lote), com quem aceitou; a dica diz cada aceite com a revisão, a hora de Brasília, o motivo, a medida por classe e o recibo.
+- "Atualizar modelo do lote" só pede o aceite e o motivo pela perda NÃO integrada do lote. A perda que veio da base e que ela já aceitou aparece na confirmação e no diálogo como informação, com quem a aceitou, e sem perda não integrada a subida não pergunta motivo nem diz "Perda aceita".
+- "Finalizar com o servidor" e a finalização em modo local do "Devolver campo" tratam o 409 `modelo_com_perda` da subida forçada do modelo do clone: abrem o mesmo diálogo da perda (a medida da atividade levada a campo, o motivo, aceitar ou não) e repetem o pedido com `aceitar_perda`. Não aceitar deixa tudo como estava e o aviso diz a medida e a saída.
+- Quem decide se a subida do lote pede o aceite é o SAP (`exige_aceite` da linha da simulação); o plugin só conta a perda não integrada quando a chave não vem. Os avisos de regra de topologia (`avisos_de_regra`) aparecem no relatório da simulação do lote e no resultado, como aviso que não bloqueia.
+- A 3.65.0 sobe o piso do SAP Gerente para 2.13.0: abaixo dele, o login recusa com a frase do SAP.
+- O diretório do versionamento copiado do SAP Operador 4.12.0: as recusas do roteiro com o detalhe, e a camada só para ver que acompanha o clone na troca de domínio.
+
 ## 2.12.0
 
 Campo e classe acrescentados numa revisão do modelo (obra "o motor de versionamento versiona o modelo", fase 2, decisão do chefe da DGEO de 2026-12-12). Requer o SAP 3.64.0, que tem migração de banco e sobe o piso do servidor; contra o 3.63.0, segue como na 2.11.0 (a coluna "Classes novas" fica vazia).

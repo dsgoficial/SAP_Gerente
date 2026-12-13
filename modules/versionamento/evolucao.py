@@ -58,14 +58,18 @@ RECUSAS={
                    'integrado; avise o gerente da produção com o código abaixo.'),
     'model_chain_diverged':('A revisão do modelo deste clone não é a do pai, embora o número seja o mesmo (cadeia '
                             'divergente){detalhe}. Nada mudou; o gerente confere a publicação do modelo na base.'),
-    'script_missing':('A revisão nova do modelo tem mudança que perde dado sem passo no roteiro da migração. Nada foi '
-                      'publicado; quem publica a EDGV completa o roteiro e publica de novo.'),
-    'script_extra':('O roteiro da migração tem passo para uma mudança que o modelo novo não tem. Nada foi publicado; '
-                    'corrija o roteiro.'),
-    'script_mismatch':('O roteiro da migração é de outro par de versões da EDGV (o "de" e o "para" não casam com a base). '
-                       'Nada foi publicado.'),
+    # As recusas do roteiro (fase 3): saem na publicação, que é do SAP web; o operador e
+    # o gerente só as leem (no detalhe da atualização recusada, por exemplo).
+    'script_missing':('A revisão nova do modelo tem mudança que perde dado sem passo no roteiro da migração (revisão '
+                      'destrutiva sem roteiro){detalhe}. Nada foi publicado nem atualizado; quem publica a EDGV completa '
+                      'o roteiro e publica de novo.'),
+    'script_extra':('O roteiro da migração tem passo para uma mudança que o modelo novo não tem{detalhe}. Nada foi '
+                    'publicado; quem publica a EDGV corrige o roteiro.'),
+    'script_mismatch':('O roteiro da migração é de outro par de versões da EDGV (o "de" e o "para" não casam com a '
+                       'base){detalhe}. Nada foi publicado; quem publica a EDGV gera o roteiro do par certo.'),
     'script_invalid':('O roteiro da migração é inválido: fora do esquema, com decisão pendente ("todo") ou com perda sem '
-                      'motivo. Nada foi publicado.'),
+                      'motivo{detalhe}. Nada foi publicado; quem publica a EDGV decide cada pendência no roteiro e '
+                      'publica de novo.'),
     'class_unknown':('O clone pediu para receber classe que o repositório pai ainda não tem{detalhe}. Nada mudou: '
                      'o gerente atualiza o modelo do lote ("Atualizar modelo do lote") antes, e a classe chega no '
                      'Atualizar seguinte.'),
@@ -98,6 +102,20 @@ RECUSAS={
 NOTA_LOTE_ATRAS='o lote está atrás da base; o gerente atualiza o lote.'
 PERDA_NAO_ACEITA=('Perda não aceita: nada mudou, e o clone continua na revisão do modelo em que estava. Para seguir, '
                   'repita e aceite a perda com o motivo.')
+# A saída de quem não aceitou (regra 4 da fase 3: nenhum estado sem saída para o
+# próprio operador): a atividade segue em execução e editável no modelo de antes.
+SAIDA_PERDA_NAO_ACEITA={
+    'Atualizar':('A atividade segue em execução no modelo de antes: você continua editando e salvando. O "Atualizar" '
+                 'repete a medida e o pedido do aceite; na dúvida, fale com o gerente antes de aceitar.'),
+    'Finalizar':('A atividade segue em execução no modelo de antes: você continua editando e salvando. A finalização '
+                 'só integra no modelo do lote, então o "Finalizar" repete a medida e o pedido do aceite; na dúvida, '
+                 'fale com o gerente antes de aceitar.'),
+    # Rodada 2 (achado 4 da revisão cruzada): o Gerente, na finalização do campo.
+    'Finalizar com o servidor':('A atividade segue como estava, com o arquivo de campo que o servidor recebeu guardado '
+                                'nele, e não se finalizou. "Finalizar com o servidor" repete a medida e o pedido do aceite.'),
+    'Devolver campo':('O arquivo de campo devolvido ficou no servidor, e a atividade não se finalizou. "Devolver campo" '
+                      'com o mesmo arquivo, ou "Finalizar com o servidor", repete a medida e o pedido do aceite.'),
+}
 
 # Os tipos de mudança do relatório (`changes[].kind`, seção 3.3), no singular e no
 # plural: EXATAMENTE os que o motor emite, copiados do código (`versionamento/backend/
@@ -131,6 +149,8 @@ MUDANCAS={
     'source_type_changed':('campo com o tipo de origem trocado','campos com o tipo de origem trocado'),
     'field_added':('campo novo','campos novos'),
     'field_removed':('campo retirado','campos retirados'),
+    # Fase 3: só com `rename_field` no roteiro (o par retirado e novo da mesma classe vira um).
+    'field_renamed':('campo renomeado','campos renomeados'),
     'field_nullable':('campo que passou a opcional','campos que passaram a opcionais'),
     'field_required':('campo que passou a obrigatório','campos que passaram a obrigatórios'),
     'kind_changed':('campo com tipo trocado','campos com tipo trocado'),
@@ -146,11 +166,32 @@ MUDANCAS={
     # Campo ou classe que a tabela já tem e que o modelo passa a reger (fase 1, não mexe nos dados).
     'rule_added':('regra nova para campo ou classe que o repositório já tem','regras novas para campos ou classes que o repositório já tem'),
     # Só no detalhe do `phase_unsupported` (o motor não os põe na diferença entre revisões).
-    'migration_script':('roteiro de migração','roteiros de migração'),
     'model_revision':('revisão do modelo que muda os dados','revisões do modelo que mudam os dados'),
+    # Fase 3: o passo do roteiro de fase 4 (`detail` diz qual), no `phase_unsupported`.
+    'script_step':('passo do roteiro de fase que o motor ainda não executa','passos do roteiro de fase que o motor ainda não executa'),
 }
 # O tipo que a tabela não conhece: a contagem e o nome cru, para não sumir do resumo.
 TIPO_DESCONHECIDO=('mudança de tipo não traduzido','mudanças de tipo não traduzido')
+# Os passos do roteiro `dsg-migration/1` (`steps[].op`, contrato seção 3.2), em frase de
+# gente, para o relatório da simulação e da subida (fase 3). O passo que a tabela não
+# conhece sai pelo nome cru.
+PASSOS={
+    'retire_value':'retirada de valor do domínio',
+    'narrow_allowed':'redução dos valores aceitos',
+    'add_field':'campo novo',
+    'remove_field':'retirada de campo',
+    'rename_field':'renome de campo',
+    'swap_domain':'troca de domínio',
+    'change_kind':'troca de tipo',
+    'require_field':'campo que passa a obrigatório',
+    'fill':'preenchimento de valor',
+    'rename_class':'renome de classe',
+    'retire_class':'retirada de classe',
+    'split_class':'divisão de classe',
+    'merge_classes':'fusão de classes',
+    'change_geometry':'troca de geometria',
+    'precision':'troca de precisão',
+}
 
 
 # Revisões ------------------------------------------------------------------------
@@ -341,21 +382,73 @@ def modelo_da_resposta(dados):
     de=rev_int(fonte.get('de',fonte.get('modelo_rev_de',relatorio.get('from_rev'))))
     para=rev_int(fonte.get('para',fonte.get('modelo_rev_para',relatorio.get('to_rev'))))
     if de is None or para is None: return None
-    return {'de':de,'para':para,'rotulo':fonte.get('rotulo') or fonte.get('label'),'relatorio':relatorio}
+    return {'de':de,'para':para,'rotulo':fonte.get('rotulo') or fonte.get('label'),'relatorio':relatorio,
+            'atualizacao_id':fonte.get('atualizacao_id'),
+            'avisos_de_regra':fonte.get('avisos_de_regra') if isinstance(fonte.get('avisos_de_regra'),list) else None}
 
 
-def frase_subida(de,para,rotulo_para=None,relatorio=None,quem='clone da atividade',quando=''):
+def perdas_do_relatorio(relatorio):
+    """A perda MEDIDA por classe de um relatório 3.3 (`losses.by_class`), na forma do 409
+    `modelo_com_perda`: [{classe, total}] em ordem de classe, só as classes com perda."""
+    perdas=(relatorio or {}).get('losses') if isinstance((relatorio or {}).get('losses'),dict) else {}
+    por_classe=perdas.get('by_class') if isinstance(perdas.get('by_class'),dict) else {}
+    return [{'classe':str(c),'total':n} for c,n in sorted(por_classe.items()) if isinstance(n,int) and n>0]
+
+
+def texto_por_classe(perdas):
+    """'infra_ferrovia_l: 412; cobter_massa_dagua_a: 1' de [{classe, total}]; '' sem nenhuma."""
+    return '; '.join(str(p.get('classe') or '?')+': '+str(p.get('total')) for p in perdas or []
+                     if isinstance(p,dict) and isinstance(p.get('total'),int))
+
+
+def texto_perda_aceita(relatorio,recibo=None,motivo=None):
+    """O que se perdeu numa subida aplicada e o recibo: "Perda aceita: 3 valores (infra_x:
+    2; infra_y: 1), com o motivo "...". Recibo: atualização do modelo nº 77; cada valor
+    perdido, com o antes e o depois, fica nele." '' sem perda. A perda aceita é a NÃO
+    integrada do clone (rodada 2 da fase 3); a que veio da base, já aceita na publicação,
+    sai à parte, como informação, e nunca como aceita aqui."""
+    medida=medida_do_aceite(relatorio)
+    total=medida['total']
+    base=medida['base']
+    if total<=0:
+        if not base: return ''
+        n=base['total']
+        return ('A revisão também perdeu '+str(n)+(' valor que veio' if n==1 else ' valores que vieram')+
+                ' da base, perda já aceita na publicação do modelo na base; nenhuma edição não integrada deste clone se perdeu, '
+                'e por isso não houve aceite aqui.')
+    aceite=(relatorio or {}).get('accepted_loss') if isinstance((relatorio or {}).get('accepted_loss'),dict) else {}
+    motivo=motivo or aceite.get('reason') or aceite.get('motivo')
+    classes=texto_por_classe([{'classe':c,'total':n} for c,n in medida['por_classe'] or []])
+    texto=('Perda aceita: '+str(total)+(' valor' if total==1 else ' valores')+(' ('+classes+')' if classes else '')+
+           (', com o motivo "'+str(motivo).strip()+'"' if motivo else '')+'.')
+    if recibo not in (None,''):
+        texto+=' Recibo: atualização do modelo nº '+str(recibo)+'; cada valor perdido, com o antes e o depois, fica nele.'
+    else:
+        texto+=' Cada valor perdido, com o antes e o depois, fica no recibo da atualização.'
+    if base:
+        n=base['total']
+        texto+=(' A revisão também perdeu '+str(n)+(' valor que veio' if n==1 else ' valores que vieram')+
+                ' da base, perda já aceita na publicação do modelo na base, fora deste aceite.')
+    return texto
+
+
+def frase_subida(de,para,rotulo_para=None,relatorio=None,quem='clone da atividade',quando='',recibo=None,motivo=None,
+                 avisos=None):
     """"O modelo do clone da atividade subiu de r1 para r2 (EDGV ...): 3 valores novos de
-    domínio." ('' quando não subiu). `quando` vai depois do verbo ("antes de integrar")."""
+    domínio." ('' quando não subiu). `quando` vai depois do verbo ("antes de integrar").
+    Com perda (fase 3), o que se perdeu por classe, o motivo e o recibo (`recibo`, o
+    `atualizacao_id` da trilha do SAP)."""
     de=rev_int(de); para=rev_int(para)
     if de is None or para is None or para<=de: return ''
     texto='O modelo do '+quem+' subiu de r'+str(de)+' para r'+str(para)+(' '+quando if quando else '')
     if rotulo_para: texto+=' ('+str(rotulo_para)+')'
     mudou=resumo_mudancas((relatorio or {}).get('changes'))
-    perdas=((relatorio or {}).get('losses') or {}).get('total') if isinstance((relatorio or {}).get('losses'),dict) else None
     texto+=(': '+mudou if mudou else '')+'.'
-    if isinstance(perdas,int) and perdas>0:
-        texto+=' '+str(perdas)+(' valor perdido ficou' if perdas==1 else ' valores perdidos ficaram')+' no recibo, com o motivo do aceite.'
+    perda=texto_perda_aceita(relatorio,recibo,motivo)
+    if perda: texto+=' '+perda
+    # Rodada 3: os avisos de regra (`avisos` da linha do SAP; senão, os do relatório).
+    regras=avisos_de_regra({'avisos_de_regra':avisos} if isinstance(avisos,list) else relatorio)
+    if regras: texto+=' '+' '.join(regras)
     return texto
 
 
@@ -364,7 +457,8 @@ def frase_da_resposta(dados,antes=None,depois=None,quem='clone da atividade',qua
     antes e depois (`antes`, `depois`: dicts de `revisao`)."""
     modelo=modelo_da_resposta(dados)
     if modelo:
-        return frase_subida(modelo['de'],modelo['para'],modelo.get('rotulo'),modelo.get('relatorio'),quem,quando)
+        return frase_subida(modelo['de'],modelo['para'],modelo.get('rotulo'),modelo.get('relatorio'),quem,quando,
+                            modelo.get('atualizacao_id'),avisos=modelo.get('avisos_de_regra'))
     antes=antes or {}; depois=depois or {}
     return frase_subida(antes.get('rev'),depois.get('rev'),depois.get('rotulo'),None,quem,quando)
 
@@ -391,7 +485,88 @@ def codigo_e_dados(erro):
 MODOS_SESSAO={'pull':'atualização com o pai','merge':'integração no pai'}
 # Os códigos do motor cujo resultado traz o detalhe (achado 2 da revisão cruzada): sem
 # ele, a frase vem seguida da mensagem do motor, nunca de uma lista vazia.
-COM_DETALHE=('open_session','phase_unsupported','label_reused','model_behind','model_ahead','class_unknown')
+COM_DETALHE=('open_session','phase_unsupported','label_reused','model_behind','model_ahead','class_unknown',
+             'script_missing','script_extra','script_mismatch','script_invalid')
+
+
+def _alvo_do_passo(passo):
+    """'troca de domínio em infra_ferrovia_l.limite_legal' de um passo (do roteiro, do
+    esqueleto ou do `todo`), com o que houver."""
+    op=passo.get('op')
+    nome=PASSOS.get(op,str(op)) if op else ''
+    classes=passo.get('class') or passo.get('classes') or passo.get('from')
+    if isinstance(classes,list): classes=', '.join(str(c) for c in classes)
+    campo=passo.get('field')
+    alvo=(str(classes) if classes else '')+(('.' if classes else '')+str(campo) if campo else '')
+    return (nome+(' em '+alvo if alvo and nome else alvo)).strip()
+
+
+def _detalhe_roteiro(codigo,dados):
+    """O detalhe das recusas do roteiro: as pendências `todo` (passo e texto), o
+    esqueleto dos passos que faltam, os passos a mais e o par de versões."""
+    if codigo=='script_invalid':
+        todos=dados.get('todo') if dados.get('todo') is not None else dados.get('todos')
+        if isinstance(todos,(str,dict)): todos=[todos]
+        partes=[]
+        for item in todos if isinstance(todos,list) else []:
+            if isinstance(item,dict):
+                passo=item.get('step',item.get('index',item.get('passo')))
+                texto=item.get('todo') or item.get('text') or item.get('texto') or item.get('note') or ''
+                alvo=_alvo_do_passo(item)
+                partes.append(('passo '+str(passo) if passo is not None else 'passo')+(' ('+alvo+')' if alvo else '')+
+                              (': '+str(texto) if texto else ''))
+            elif item not in (None,''):
+                partes.append(str(item))
+        # `errors` (as falhas de esquema e de regra, texto ou {index, message}), depois dos `todo`.
+        erros=dados.get('errors') if dados.get('errors') is not None else dados.get('erros')
+        if isinstance(erros,(str,dict)): erros=[erros]
+        falhas=[]
+        for item in erros if isinstance(erros,list) else []:
+            if isinstance(item,dict):
+                passo=item.get('index',item.get('step'))
+                texto=item.get('message') or item.get('mensagem') or ''
+                if texto or passo is not None:
+                    falhas.append(('passo '+str(passo)+': ' if passo is not None else '')+str(texto))
+            elif item not in (None,''):
+                falhas.append(str(item))
+        blocos=(['pendências: '+'; '.join(partes)] if partes else [])+(['erros: '+'; '.join(falhas)] if falhas else [])
+        return (' ('+'; '.join(blocos)+')') if blocos else ''
+    if codigo=='script_missing':
+        esqueleto=dados.get('steps_skeleton') or dados.get('esqueleto')
+        if isinstance(esqueleto,dict): esqueleto=esqueleto.get('steps')
+        passos=[p for p in esqueleto if isinstance(p,dict)] if isinstance(esqueleto,list) else []
+        if not passos: return ''
+        return (' ('+str(len(passos))+(' passo falta: ' if len(passos)==1 else ' passos faltam: ')+
+                '; '.join(_alvo_do_passo(p) or '?' for p in passos)+')')
+    if codigo=='script_extra':
+        passos=dados.get('steps') or dados.get('extra')
+        passos=[p for p in passos if isinstance(p,(dict,int))] if isinstance(passos,list) else []
+        if not passos: return ''
+        def um(p):
+            if isinstance(p,int): return 'passo '+str(p)
+            indice=p.get('index',p.get('step')); alvo=_alvo_do_passo(p)
+            return ('passo '+str(indice) if indice is not None else 'passo')+(' ('+alvo+')' if alvo else '')
+        return ' (passo a mais: '+'; '.join(um(p) for p in passos)+')'
+    if codigo=='script_mismatch':
+        # A forma da MOTOR (fase 3): `from` e `to` com `expected` (o rótulo da revisão
+        # corrente e o `version` do documento novo) e `got` (o que o roteiro declara).
+        de=dados.get('from') or dados.get('de'); para=dados.get('to') or dados.get('para')
+        if isinstance(de,dict) and ('got' in de or 'expected' in de) or isinstance(para,dict) and ('got' in para or 'expected' in para):
+            de=de if isinstance(de,dict) else {}; para=para if isinstance(para,dict) else {}
+            # MOTOR, fase 3, rodada 2: `model` `{expected, got}`, o nome da modelagem.
+            modelo=dados.get('model') if isinstance(dados.get('model'),dict) else {}
+            outro=modelo.get('got') and modelo.get('expected') and modelo.get('got')!=modelo.get('expected')
+            return (' (o roteiro'+(' é da modelagem "'+str(modelo['got'])+'" e' if outro else '')+
+                    ' vai de "'+str(de.get('got') or '?')+'" para "'+str(para.get('got') or '?')+
+                    '", e a passagem é '+('da "'+str(modelo['expected'])+'", ' if outro else '')+
+                    'de "'+str(de.get('expected') or '?')+'" para "'+str(para.get('expected') or '?')+'")')
+        esperado=dados.get('expected') or dados.get('esperado')
+        de=de.get('version') if isinstance(de,dict) else de
+        para=para.get('version') if isinstance(para,dict) else para
+        if not (de or para): return ''
+        return (' (o roteiro vai de "'+str(de or '?')+'" para "'+str(para or '?')+'"'+
+                (', e a base pede '+json.dumps(esperado,ensure_ascii=False) if esperado else '')+')')
+    return ''
 
 
 def _fonte(dados):
@@ -415,6 +590,7 @@ def texto_sessao(sessao):
 
 def _detalhe(codigo,dados):
     dados=_fonte(dados)
+    if codigo.startswith('script_'): return _detalhe_roteiro(codigo,dados)
     if codigo=='open_session':
         sessoes=dados.get('sessions') or dados.get('sessoes') or ([dados['sessao_id']] if dados.get('sessao_id') else [])
         if not isinstance(sessoes,list) or not sessoes: return ''
@@ -478,7 +654,7 @@ def frase_do_erro(erro):
     return frase_propria_do_sap(codigo,str(erro),dados) or frase_da_recusa(codigo,str(erro),dados)
 
 
-# A perda (fase 3; na fase 1 a lista vem vazia) -------------------------------------
+# A perda (fase 3, roteiro declarado): medida antes, aceita com motivo, com recibo ---
 
 def perdas_da_recusa(dados):
     """(linhas, total, atualizacao_id) do 409 `modelo_com_perda` (`dados: {atualizacao_id,
@@ -493,12 +669,212 @@ def perdas_da_recusa(dados):
         if 'total' in perda and not any(k in perda for k in ('dsg_id','feicao','field','campo','before','antes')):
             linhas.append({'classe':perda.get('classe',perda.get('class')),'quantidade':perda.get('total'),'resumo':True})
             continue
-        linhas.append({'classe':perda.get('class',perda.get('classe')),'feicao':perda.get('dsg_id',perda.get('feicao')),
+        linhas.append({'classe':perda.get('class',perda.get('classe')),
+                       'feicao':perda.get('dsg_id',perda.get('feicao',perda.get('geocodigo'))),
                        'passo':perda.get('step',perda.get('passo')),'campo':perda.get('field',perda.get('campo')) or '',
                        'antes':perda.get('before',perda.get('antes')),'depois':perda.get('after',perda.get('depois')),
                        'nao_integrada':bool(perda.get('unintegrated',perda.get('nao_integrada')))})
     total=dados.get('total') if isinstance(dados.get('total'),int) else len(linhas)
     return linhas,total,dados.get('atualizacao_id')
+
+
+def amostra_da_recusa(dados):
+    """As linhas de amostra do 409 `modelo_com_perda` (SAP 3.65.0: `dados.amostra`, até 50
+    linhas `{classe, geocodigo, passo, campo, antes, depois, nao_integrada}`, o
+    `losses.sample` do motor nos nomes do SAP), na forma das linhas de `perdas_da_recusa`;
+    [] sem elas."""
+    lista=(dados or {}).get('amostra') if isinstance(dados,dict) else None
+    if not isinstance(lista,list): return []
+    return [l for l in perdas_da_recusa({'perdas':[p for p in lista if isinstance(p,dict)]})[0] if not l.get('resumo')]
+
+
+# A perda da revisão que a base já aceitou na publicação, que o SAP manda à parte no 409
+# (rodada 2 da fase 3, achado 2 da revisão cruzada). As chaves que o plugin lê, na ordem.
+CHAVES_PERDA_DA_BASE=('ja_aceita_na_base','perda_ja_aceita','perda_da_base','ja_aceita')
+
+
+def _contagem_por_classe(valor):
+    """[(classe, n)] em ordem de classe, só n > 0, de [{classe, total}] ou de {classe: n};
+    None quando não se lê nada."""
+    pares=[]
+    if isinstance(valor,dict):
+        pares=[(str(c),n) for c,n in valor.items()]
+    elif isinstance(valor,list):
+        for item in valor:
+            if not isinstance(item,dict): return None
+            if any(k in item for k in ('dsg_id','feicao','geocodigo','field','campo','before','antes')): return None
+            pares.append((str(item.get('classe',item.get('class')) or '?'),item.get('total',item.get('quantidade'))))
+    else:
+        return None
+    return sorted((c,n) for c,n in pares if isinstance(n,int) and not isinstance(n,bool) and n>0)
+
+
+def _soma(pares):
+    return sum(n for _,n in pares or [])
+
+
+def _amostra_do_relatorio(relatorio):
+    perdas=relatorio.get('losses') if isinstance(relatorio.get('losses'),dict) else {}
+    lista=perdas.get('sample')
+    if not isinstance(lista,list): return []
+    return [l for l in perdas_da_recusa({'perdas':[p for p in lista if isinstance(p,dict)]})[0] if not l.get('resumo')]
+
+
+def medida_do_aceite(fonte):
+    """A perda que o aceite cobre e a que só se informa (rodada 2 da fase 3, achados 2 e 3 da
+    revisão cruzada). Na subida de um clone, o aceite cobre só a perda NÃO integrada do
+    próprio clone (o motor exige o aceite só dela, `losses.unintegrated`); a perda dos
+    valores que vieram do pai já foi aceita na publicação da base e não se soma.
+
+    `fonte` é o 409 `modelo_com_perda` (`dados`) ou o relatório 3.3 (com `losses`).
+    Devolve {total, por_classe, amostra, linhas, base}: `total` a perda não integrada,
+    `por_classe` [(classe, n)] dela ou None quando não se sabe por classe, `amostra` as
+    linhas dela (até 50), `linhas` True quando o 409 trouxe as linhas do motor no lugar da
+    contagem, e `base` {total, por_classe, por, em, motivo} da perda já aceita na base, ou
+    None. O 409 da 3.65.0 mandava por classe a perda inteira e no total só a não
+    integrada: a classe só vale como a do aceite quando soma o total."""
+    fonte=fonte if isinstance(fonte,dict) else {}
+    base=None
+    if isinstance(fonte.get('losses'),dict):
+        perdas=fonte['losses']
+        total_revisao=perdas.get('total') if isinstance(perdas.get('total'),int) else 0
+        propria=perdas.get('unintegrated') if isinstance(perdas.get('unintegrated'),int) else total_revisao
+        todas=_contagem_por_classe(perdas.get('by_class')) or []
+        amostra=[l for l in _amostra_do_relatorio(fonte) if l.get('nao_integrada')]
+        linhas=False
+        sobra=max(total_revisao-propria,0)
+        # Rodada 3: o motor dá a não integrada por classe (`unintegrated_by_class`): exata.
+        exatas=(_contagem_por_classe(perdas.get('unintegrated_by_class'))
+                if isinstance(perdas.get('unintegrated_by_class'),dict) else None)
+    else:
+        exatas=None
+        lidas,total,_=perdas_da_recusa(fonte)
+        linhas=bool(lidas) and not any(l.get('resumo') for l in lidas)
+        if linhas:
+            amostra=[l for l in lidas if l.get('nao_integrada')]
+            por={}
+            for l in lidas: por[str(l.get('classe') or '?')]=por.get(str(l.get('classe') or '?'),0)+1
+            todas=sorted(por.items())
+            propria=total if isinstance(total,int) else len(amostra)
+        else:
+            todas=_contagem_por_classe(fonte.get('perdas')) or []
+            amostra=[l for l in amostra_da_recusa(fonte) if l.get('nao_integrada')]
+            propria=total if isinstance(total,int) else _soma(todas)
+        sobra=max(_soma(todas)-propria,0)
+        for chave in CHAVES_PERDA_DA_BASE:
+            if isinstance(fonte.get(chave),dict):
+                lida=fonte[chave]
+                base_classes=_contagem_por_classe(lida.get('perdas',lida.get('por_classe',lida.get('by_class'))))
+                base_total=lida.get('total') if isinstance(lida.get('total'),int) else _soma(base_classes)
+                base={'total':base_total,'por_classe':base_classes,
+                      'por':lida.get('por',lida.get('aceita_por',lida.get('by'))),
+                      'em':lida.get('em',lida.get('at')),'motivo':lida.get('motivo',lida.get('reason')),
+                      # SAP 3.65.0, rodada 2: quem aceitou, publicação a publicação.
+                      'aceites':[a for a in lida.get('aceites') or [] if isinstance(a,dict)]}
+                break
+    # A perda do aceite por classe: a lista que soma o total; senão, a amostra que a cobre inteira.
+    # `por_classe_parcial` (SAP 3.65.0, rodada 2): a classe saiu da amostra e não cobre a perda.
+    if propria<=0:
+        por_classe=[]
+    elif exatas is not None and _soma(exatas)==propria:
+        por_classe=exatas
+    elif fonte.get('por_classe_parcial') is True and len(amostra)!=propria:
+        por_classe=None
+    elif todas and _soma(todas)==propria and (base is not None or not sobra):
+        por_classe=todas
+    elif len(amostra)==propria:
+        contagem={}
+        for l in amostra: contagem[str(l.get('classe') or '?')]=contagem.get(str(l.get('classe') or '?'),0)+1
+        por_classe=sorted(contagem.items())
+    else:
+        por_classe=None
+    if base is None and sobra>0:
+        restante=None
+        if por_classe is not None and todas:
+            mapa=dict(por_classe)
+            restante=[(c,n-mapa.get(c,0)) for c,n in todas if n-mapa.get(c,0)>0]
+        base={'total':sobra,'por_classe':restante,'por':None,'em':None,'motivo':None}
+    if base is not None and not base.get('total'): base=None
+    return {'total':propria,'por_classe':por_classe,'amostra':amostra,'linhas':linhas,'base':base}
+
+
+def exige_aceite(linha=None,relatorio=None):
+    """Se a subida pede o aceite da perda (rodada 3 da fase 3): a chave de decisão do SAP
+    (`exige_aceite` na linha da trilha e na simulação: no clone, a perda NÃO integrada
+    medida); sem ela (o SAP de antes), a medida do aceite do relatório."""
+    if isinstance(linha,dict) and isinstance(linha.get('exige_aceite'),bool):
+        return linha['exige_aceite']
+    return medida_do_aceite(relatorio if relatorio is not None else linha)['total']>0
+
+
+def avisos_de_regra(fonte):
+    """Os avisos de regra de topologia (regra que cita código que sai do domínio, que não
+    bloqueia), rodada 3 da fase 3: `avisos_de_regra` do SAP (`[{regra, classe, campo,
+    codigo, mensagem}]`) ou, no relatório do motor, `rules.warnings` (`{rule, class, field,
+    code, message}`; o texto do serviço anterior vale como a mensagem). Uma frase por aviso."""
+    fonte=fonte if isinstance(fonte,dict) else {}
+    lista=fonte.get('avisos_de_regra')
+    if not isinstance(lista,list):
+        regras=fonte.get('rules') if isinstance(fonte.get('rules'),dict) else {}
+        lista=regras.get('warnings') if isinstance(regras.get('warnings'),list) else []
+    frases=[]
+    for aviso in lista:
+        if not isinstance(aviso,dict): aviso={'mensagem':aviso}
+        um=lambda *chaves:next((aviso[k] for k in chaves if aviso.get(k) not in (None,'')),None)
+        regra,classe,campo,codigo,mensagem=(um('regra','rule'),um('classe','class'),um('campo','field'),
+                                            um('codigo','code'),um('mensagem','message'))
+        if isinstance(codigo,list): codigo=', '.join(str(c) for c in codigo)
+        onde=('.'.join(str(x) for x in (classe,campo) if x))
+        detalhe='; '.join(x for x in (('regra '+str(regra)) if regra else '',onde,('código '+str(codigo)) if codigo else '') if x)
+        texto=str(mensagem) if mensagem else ('a regra cita código que sai do domínio' if (regra or onde) else '')
+        if not texto: continue
+        frases.append('Aviso de regra (não bloqueia): '+texto+(' ('+detalhe+')' if detalhe else '')+'.')
+    return frases
+
+
+def texto_perda_da_base(base,gerente=False):
+    """A perda já aceita na base, só como informação: ela não entra no aceite."""
+    if not isinstance(base,dict) or not base.get('total'): return ''
+    n=base['total']
+    # A classe só quando soma o total (a do SAP sai da amostra, que pode não cobrir a perda).
+    classes=(texto_por_classe([{'classe':c,'total':k} for c,k in base.get('por_classe') or []])
+             if _soma(base.get('por_classe'))==n else '')
+    def um(por,em,motivo):
+        return ((' por '+str(por) if por else '')+(' em '+hora_brasilia(em) if em else '')+
+                (', com o motivo "'+str(motivo).strip()+'"' if motivo else ''))
+    aceites=base.get('aceites') or []
+    if aceites:
+        # SAP 3.65.0, rodada 2: cada publicação da base que perdeu valor, com quem aceitou.
+        quem=' ('+'; '.join(('r'+str(a.get('modelo_rev')) if a.get('modelo_rev') is not None else 'publicação')+
+                            (', '+str(a['rotulo']) if a.get('rotulo') else '')+
+                            (': '+str(a['total'])+(' valor' if a.get('total')==1 else ' valores') if isinstance(a.get('total'),int) else '')+
+                            um(a.get('por'),a.get('em'),a.get('motivo')) for a in aceites)+')'
+    else:
+        quem=um(base.get('por'),base.get('em'),base.get('motivo'))
+    return ('Só para informação: a revisão também perde '+str(n)+(' valor' if n==1 else ' valores')+
+            (' ('+classes+')' if classes else '')+' que '+('veio' if n==1 else 'vieram')+' da base, e essa perda '
+            'já foi aceita na publicação do modelo na base'+quem+'. Ela não entra neste aceite nem nesta contagem.')
+
+
+def perda_da_linha(linha):
+    """A perda de uma linha da trilha da subida (`GET /modelo/atualizacao/:id`, SAP 3.65.0,
+    rodada 2) na forma do 409: `perdas`, `amostra` e `perdas_nao_integradas_medidas` da
+    perda NÃO integrada, `ja_aceita_na_base` com quem aceitou; None sem a chave (o SAP de
+    antes: quem chama lê o relatório)."""
+    linha=linha if isinstance(linha,dict) else {}
+    if not isinstance(linha.get('ja_aceita_na_base'),dict): return None
+    total=linha.get('perdas_nao_integradas_medidas')
+    return {'atualizacao_id':linha.get('id'),'total':total if isinstance(total,int) else 0,
+            'perdas':linha.get('perdas') if isinstance(linha.get('perdas'),list) else [],
+            'amostra':linha.get('amostra') if isinstance(linha.get('amostra'),list) else [],
+            'por_classe_parcial':linha.get('por_classe_parcial'),'ja_aceita_na_base':linha['ja_aceita_na_base']}
+
+
+def texto_amostra(mostradas,total):
+    """A legenda da tabela da amostra no diálogo da perda."""
+    if not mostradas: return ''
+    return ('Amostra: '+str(mostradas)+(' valor' if mostradas==1 else ' valores')+
+            (' de '+str(total) if isinstance(total,int) and total>mostradas else '')+', com o antes e o depois.')
 
 
 def valor_texto(valor):
@@ -520,16 +896,43 @@ def linha_perda(perda):
             'não integrada' if perda.get('nao_integrada') else 'veio do pai')
 
 
-def texto_perdas(total,mostradas,acao='Atualizar',por_classe=False):
-    """O cabeçalho do diálogo de perda (`por_classe`: a lista é a contagem por classe)."""
+def texto_perdas(total,mostradas,acao='Atualizar',por_classe=False,gerente=False,mudou=False):
+    """O cabeçalho do diálogo de perda (`por_classe`: a lista é a contagem por classe;
+    `gerente`: o aceite é do gerente, na atualização do lote; `mudou`: a medida é nova,
+    o SAP mediu de novo depois do aceite anterior). A medida vem ANTES: nada mudou ainda."""
     if not total:
-        return ('O SAP pediu o aceite de perda, mas não mandou a lista. Nesta fase do motor nenhuma revisão perde '
-                'valor; se o pedido se repetir, avise o gerente antes de aceitar.')
-    texto=(str(total)+(' valor de edição não integrada se perde' if total==1 else ' valores de edições não integradas se perdem')+
-           ' na revisão nova do modelo. O "'+acao+'" só segue com o aceite, e o motivo fica na trilha, visível ao gerente.')
-    if por_classe: texto+=' A lista conta os valores por classe; cada valor fica no recibo da atualização.'
+        return ('O SAP pediu o aceite de perda, mas não mandou a medida. Nada mudou ainda; não aceite sem a lista: '
+                'avise o '+('responsável pela publicação do modelo' if gerente else 'gerente')+' com o código da recusa.')
+    # `gerente` em texto: de quem é a edição (rodada 2: "da atividade levada a campo", no
+    # Gerente, na finalização do campo); True, a do lote.
+    quem=(' '+gerente.strip()) if isinstance(gerente,str) and gerente.strip() else (' do lote' if gerente else '')
+    texto=('Nada mudou ainda. '+('A medida mudou desde o aceite anterior: ' if mudou else '')+
+           str(total)+(' valor de edição não integrada'+quem+' se perde' if total==1 else
+                       ' valores de edições não integradas'+quem+' se perdem')+
+           ' na revisão nova do modelo. O "'+acao+'" só segue com o aceite, e o motivo fica na trilha'+
+           ('.' if gerente else ', visível ao gerente.'))
+    if por_classe: texto+=' A lista conta os valores por classe; cada valor, com o antes e o depois, fica no recibo da atualização.'
     elif mostradas<total: texto+=' A lista mostra '+str(mostradas)+' de '+str(total)+'.'
     return texto
+
+
+def medida_da_perda(dados):
+    """A medida de um 409 `modelo_com_perda` para comparar duas medidas: (total, [(classe,
+    quantidade)...]) da perda NÃO integrada que o aceite cobre (`medida_do_aceite`); a
+    lista vazia quando não se sabe por classe."""
+    medida=medida_do_aceite(dados)
+    return medida['total'],list(medida['por_classe'] or [])
+
+
+def texto_perda_nao_aceita(dados=None,acao='Atualizar'):
+    """A frase de quem não aceitou a perda: nada mudou, o que se perderia (a medida por
+    classe) e a saída (regra 4: a atividade segue em execução no modelo de antes)."""
+    total,por_classe=medida_da_perda(dados)
+    classes=texto_por_classe([{'classe':c,'total':n} for c,n in por_classe])
+    medida=(' (perderia '+str(total)+(' valor' if total==1 else ' valores')+(': '+classes if classes else '')+')'
+            if isinstance(total,int) and total>0 else '')
+    return (PERDA_NAO_ACEITA.replace('nada mudou,','nada mudou'+medida+',',1)+' '+
+            SAIDA_PERDA_NAO_ACEITA.get(acao,SAIDA_PERDA_NAO_ACEITA['Atualizar']))
 
 
 def corpo_aceite(motivo):
@@ -677,8 +1080,9 @@ def job_da_atualizacao(linha):
             'error':linha.get('erro'),'linha':linha}
 
 
-def resumo_relatorio(relatorio,de=None,para=None):
-    """O relatório da simulação ou da atualização (seção 3.3) em linhas para o gerente ler."""
+def resumo_relatorio(relatorio,de=None,para=None,avisos=None):
+    """O relatório da simulação ou da atualização (seção 3.3) em linhas para o gerente ler.
+    `avisos`: os `avisos_de_regra` da linha do SAP (senão, os `rules.warnings` do relatório)."""
     relatorio=relatorio if isinstance(relatorio,dict) else {}
     de=rev_int(relatorio.get('from_rev',de)); para=rev_int(relatorio.get('to_rev',para))
     linhas=['De '+('r'+str(de) if de else '?')+' para '+('r'+str(para) if para else '?')+
@@ -688,10 +1092,26 @@ def resumo_relatorio(relatorio,de=None,para=None):
     novas=classes_novas(relatorio)
     if novas: linhas.append('Classes novas: '+', '.join(novas)+'.')
     perdas=relatorio.get('losses') if isinstance(relatorio.get('losses'),dict) else {}
-    total=perdas.get('total') or 0; nao_integradas=perdas.get('unintegrated') or 0
-    linhas.append('Perdas: '+str(total)+(' (das quais '+str(nao_integradas)+' em edição não integrada)' if nao_integradas else '')+'.')
+    total=perdas.get('total') or 0
+    linhas.append('Perdas na revisão: '+str(total)+'.')
+    # Fase 3: a perda medida por classe e os passos do roteiro, com as linhas regravadas.
+    classes=texto_por_classe(perdas_do_relatorio(relatorio))
+    if classes: linhas.append('Perdas por classe na revisão: '+classes+'.')
+    # Rodada 2: o aceite cobre só a perda não integrada; a que veio da base já foi aceita lá.
+    if total:
+        medida=medida_do_aceite(relatorio)
+        propria=texto_por_classe([{'classe':c,'total':n} for c,n in medida['por_classe'] or []])
+        linhas.append('Em edição não integrada deste clone, a perda que pede o aceite: '+str(medida['total'])+
+                      (' ('+propria+')' if propria else '')+'.')
+        if medida['base']:
+            linhas.append('Já aceitas na publicação do modelo na base (só informação, fora do aceite): '+
+                          str(medida['base']['total'])+'.')
+    passos=resumo_passos(relatorio)
+    if passos: linhas.append('Passos do roteiro: '+passos+'.')
     for aviso in relatorio.get('warnings') or []:
         linhas.append('Aviso: '+str(aviso))
+    # Rodada 3: os avisos de regra de topologia, que não bloqueiam.
+    linhas.extend(avisos_de_regra({'avisos_de_regra':avisos} if isinstance(avisos,list) else relatorio))
     return linhas
 
 
@@ -1078,6 +1498,81 @@ def total_perdas(relatorio):
     perdas=(relatorio or {}).get('losses') if isinstance((relatorio or {}).get('losses'),dict) else {}
     total=perdas.get('total')
     return total if isinstance(total,int) else 0
+
+
+def resumo_passos(relatorio):
+    """Os passos do roteiro de um relatório 3.3 (`steps`, ligados às mudanças por `step`):
+    'troca de domínio em infra_ferrovia_l.limite_legal (1834 linhas regravadas, 412 valores
+    perdidos)'; '' sem passos."""
+    relatorio=relatorio if isinstance(relatorio,dict) else {}
+    mudancas=[m for m in relatorio.get('changes') or [] if isinstance(m,dict)]
+    partes=[]
+    for passo in relatorio.get('steps') or []:
+        if not isinstance(passo,dict): continue
+        indice=passo.get('index')
+        alvos=[]
+        for m in mudancas:
+            if m.get('step')!=indice or indice is None: continue
+            alvo=(str(m.get('class') or '')+('.'+str(m['field']) if m.get('field') else '')).strip('.')
+            if alvo and alvo not in alvos: alvos.append(alvo)
+        nome=PASSOS.get(passo.get('op'),str(passo.get('op') or '?'))
+        numeros=[]
+        if isinstance(passo.get('rows_rewritten'),int):
+            n=passo['rows_rewritten']; numeros.append(str(n)+(' linha regravada' if n==1 else ' linhas regravadas'))
+        if isinstance(passo.get('losses'),int):
+            n=passo['losses']; numeros.append(str(n)+(' valor perdido' if n==1 else ' valores perdidos'))
+        partes.append(nome+(' em '+', '.join(alvos) if alvos else '')+(' ('+', '.join(numeros)+')' if numeros else ''))
+    return '; '.join(partes)
+
+
+def perdas_aceitas_da_linha(linha):
+    """As perdas aceitas de uma linha de `GET /versionamento/repositorios` (`perdas_aceitas`,
+    pedido da PLUGINS nos Desvios da fase 3), cada uma {atualizacao_id, de, para, total,
+    por_classe, motivo, por, em, origem}; a linha que traz só os campos soltos da trilha
+    (`aceite_perda_motivo`) vira uma entrada. None quando o SAP não manda nada disso."""
+    linha=linha if isinstance(linha,dict) else {}
+    lista=linha.get('perdas_aceitas')
+    if lista is None and isinstance(linha.get('perda_aceita'),dict): lista=[linha['perda_aceita']]
+    if lista is None and linha.get('aceite_perda_motivo'):
+        lista=[{'motivo':linha.get('aceite_perda_motivo'),'por':linha.get('aceite_perda_por'),
+                'total':linha.get('perdas_nao_integradas')}]
+    if lista is None: return None
+    return [p for p in lista if isinstance(p,dict)]
+
+
+def coluna_perda(linha):
+    """A coluna "Perda aceita" do Acompanhar Versionamento: '' sem perda aceita, "não
+    informada" quando o SAP não manda a chave, senão '12 valores, por Cb Silva' (a última;
+    com mais de uma, o número delas)."""
+    if isinstance(linha,dict) and linha.get('papel')=='base': return ''
+    perdas=perdas_aceitas_da_linha(linha)
+    if perdas is None: return NAO_INFORMADA
+    if not perdas: return ''
+    ultima=perdas[-1]
+    total=sum(p.get('total') for p in perdas if isinstance(p.get('total'),int))
+    texto=(str(total)+(' valor' if total==1 else ' valores')) if total else 'perda aceita'
+    if ultima.get('por'): texto+=', por '+str(ultima['por'])
+    if len(perdas)>1: texto+=' ('+str(len(perdas))+' aceites)'
+    return texto
+
+
+def dica_perda(linha):
+    """A dica da coluna "Perda aceita": cada aceite com a revisão, quem, quando (Brasília),
+    o motivo, a medida por classe e o recibo."""
+    linhas=[]
+    for p in perdas_aceitas_da_linha(linha) or []:
+        de=rev_int(p.get('de')); para=rev_int(p.get('para'))
+        cabeca=('r'+str(de)+' para r'+str(para)+': ' if de is not None and para is not None else '')
+        total=p.get('total')
+        texto=cabeca+((str(total)+(' valor perdido' if total==1 else ' valores perdidos')) if isinstance(total,int) else 'perda')
+        if p.get('por'): texto+=', aceita por '+str(p['por'])
+        if p.get('em'): texto+=' em '+hora_brasilia(p['em'])
+        classes=texto_por_classe(p.get('por_classe'))
+        if classes: texto+=' ('+classes+')'
+        if p.get('motivo'): texto+='. Motivo: "'+str(p['motivo']).strip()+'"'
+        if p.get('atualizacao_id') is not None: texto+='. Recibo: atualização do modelo nº '+str(p['atualizacao_id'])
+        linhas.append(texto+'.')
+    return '\n'.join(linhas)
 
 
 def hora_brasilia(texto):

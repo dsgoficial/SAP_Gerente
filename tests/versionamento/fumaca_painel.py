@@ -124,6 +124,15 @@ try:
 except ImportError:
     moduloVersionamento = None
 
+# O diálogo da perda (2.13.0: o do SAP Operador, copiado em `modules/versionamento`) não
+# abre na fumaça: decide pelo RESPOSTA_INPUT, como as caixas de texto.
+try:
+    from SAP_Gerente.modules.versionamento import painel as _painelVersionamento
+    _painelVersionamento.set_loss_decider(
+        lambda dados, acao: RESPOSTA_INPUT['texto'] if RESPOSTA_INPUT['ok'] else None)
+except ImportError:
+    pass
+
 
 def esperar(condicao, teto=15.0):
     fim = time.time() + teto
@@ -557,6 +566,308 @@ def modelo_classes_novas_persistentes():
         ESTADO.classesBase = None
         ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade = 2, 1, 1
     return 'sem camada e a receber no lote, sem camada na base'
+
+
+@cenario
+def modelo_lote_com_perda_e_perda_aceita():
+    """"Atualizar modelo do lote" com perda (2.13.0, obra "o motor de versionamento versiona o modelo", fase 3, roteiro declarado): a simulação mede a perda por classe e os passos do roteiro; o aceite abre o diálogo do SAP Operador (a cópia em `modules/versionamento`) com a medida por classe, o relatório da simulação e o cabeçalho do gerente; não aceitar não aplica nada (só o POST da simulação) e diz que o lote continua na revisão; aceito, o motivo vai em aceitar_perda, e a mensagem diz a perda por classe, o motivo e o recibo. A coluna "Perda aceita" do Acompanhar diz a perda que o operador aceitou, com quem, e a dica com a revisão, a hora de Brasília, o motivo, a classe e o recibo; "não informada" sem a chave (o SAP 3.64.0). Reprova a 2.12.0 (o QInputDialog sem a medida por classe, a mensagem só com a contagem e sem a coluna)."""
+    from SAP_Gerente.modules.versionamento import painel as painelVersionamento
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.2
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 3
+    ESTADO.atualizacoesModelo = {}
+    ESTADO.perdasPorClasse = {'edgv.infra_ferrovia_l': 2, 'edgv.cobter_massa_dagua_a': 1}
+    ESTADO.passosModelo = [{'index': 0, 'op': 'swap_domain', 'rows_rewritten': 1834, 'losses': 3, 'unintegrated_losses': 3}]
+    ESTADO.mudancasModelo = [{'kind': 'domain_swapped', 'class': 'edgv.infra_ferrovia_l', 'field': 'limite_legal',
+                              'destructive': True, 'step': 0}]
+    ESTADO.perdasAceitas = {'atividade-90': [{'atualizacao_id': 41, 'de': 1, 'para': 2, 'total': 2,
+                                              'por_classe': [{'classe': 'edgv.infra_ferrovia_l', 'total': 2}],
+                                              'motivo': 'O Sim vai a 9999 pelo roteiro', 'por': 'Cb Silva',
+                                              'em': '2026-12-13T05:10:00Z', 'origem': 'atualizar'}]}
+    vistos = []
+    original = painelVersionamento.ask_loss_acceptance
+    decisoes = [None, 'A EDGV nova troca o domínio do limite legal']
+
+    def perguntar(parent, dados, acao='Atualizar', gerente=False, mudou=False, detalhe=None):
+        # O diálogo de verdade, com o que o Gerente passou; a decisão vem da lista.
+        dialogo = painelVersionamento.LossDialog(parent, dados, acao, gerente, mudou, detalhe)
+        vistos.append({'acao': acao, 'gerente': gerente, 'cabeca': dialogo.findChild(QtWidgets.QLabel, 'modelLossHeader').text(),
+                       'detalhe': dialogo.detail.text() if not dialogo.detail.isHidden() else '',
+                       'tabela': [[dialogo.table.item(r, c).text() for c in range(dialogo.table.columnCount())]
+                                  for r in range(dialogo.table.rowCount())]})
+        dialogo.close()
+        return decisoes.pop(0)
+    painelVersionamento.ask_loss_acceptance = perguntar
+    try:
+        w = abrir('Acompanhar Versionamento')
+        cabecalhos = [w.tabela.horizontalHeaderItem(i).text() for i in range(w.tabela.columnCount())]
+        assert 'Perda aceita' in cabecalhos, cabecalhos
+        col = cabecalhos.index('Perda aceita')
+        linhas = {w.tabela.item(i, 2).text(): w.tabela.item(i, col) for i in range(w.tabela.rowCount())}
+        assert linhas['atividade-90'].text() == '2 valores, por Cb Silva', linhas['atividade-90'].text()
+        dica = linhas['atividade-90'].toolTip()
+        assert dica == ('r1 para r2: 2 valores perdidos, aceita por Cb Silva em 13/12/2026 02:10 (edgv.infra_ferrovia_l: 2). '
+                        'Motivo: "O Sim vai a 9999 pelo roteiro". Recibo: atualização do modelo nº 41.'), dica
+        assert linhas['lote-10'].text() == '', linhas['lote-10'].text()
+        # Não aceitar: só a simulação vai ao SAP, e o lote fica.
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: vistos and not w.acompanhador.emAndamento(), 20), (w.statusLb.text(), textos(None, inicio))
+        esperar(lambda: any('Perda não aceita' in t for t in textos('information', inicio)), 5)
+        posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+        assert [p['corpo']['simular'] for p in posts] == [True] and ESTADO.revLote == 1, (posts, ESTADO.revLote)
+        assert any('Perda não aceita: nada mudou, e o lote lote-10 continua em r1.' in t for t in textos('information', inicio)), \
+            textos(None, inicio)
+        v = vistos[0]
+        assert v['acao'] == 'Atualizar modelo do lote' and v['gerente'], v
+        assert v['tabela'] == [['edgv.cobter_massa_dagua_a', '1'], ['edgv.infra_ferrovia_l', '2']], v['tabela']
+        assert v['cabeca'].startswith('Nada mudou ainda. 3 valores de edições não integradas do lote se perdem') and \
+            'visível ao gerente' not in v['cabeca'], v['cabeca']
+        assert 'Perdas por classe na revisão: edgv.cobter_massa_dagua_a: 1; edgv.infra_ferrovia_l: 2.' in v['detalhe'] and \
+            'Passos do roteiro: troca de domínio em edgv.infra_ferrovia_l.limite_legal (1834 linhas regravadas, 3 valores perdidos).' \
+            in v['detalhe'], v['detalhe']
+        # Aceitar: o motivo vai em aceitar_perda, e a mensagem diz a perda, o motivo e o recibo.
+        inicio = len(MENSAGENS)
+        desde = len(ESTADO.chamadas)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: ESTADO.revLote == 2 and not w.acompanhador.emAndamento(), 20), (ESTADO.revLote, w.statusLb.text())
+        esperar(lambda: any('subiu de r1 para r2' in t for t in textos('information', inicio)), 5)
+        posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+        assert [p['corpo'].get('aceitar_perda') for p in posts] == [None, {'motivo': 'A EDGV nova troca o domínio do limite legal'}], posts
+        aplicada = max(ESTADO.atualizacoesModelo)
+        infos = textos('information', inicio)
+        assert any('Perda aceita: 3 valores (edgv.cobter_massa_dagua_a: 1; edgv.infra_ferrovia_l: 2), com o motivo '
+                   '"A EDGV nova troca o domínio do limite legal". Recibo: atualização do modelo nº {0};'.format(aplicada) in t
+                   for t in infos), infos
+        # O SAP 3.64.0, sem a chave: "não informada".
+        ESTADO.perdasAceitas = None
+        w.atualizar()
+        linhas = {w.tabela.item(i, 2).text(): w.tabela.item(i, col) for i in range(w.tabela.rowCount())}
+        assert linhas['atividade-90'].text() == 'não informada', linhas['atividade-90'].text()
+        w.close()
+    finally:
+        painelVersionamento.ask_loss_acceptance = original
+        ESTADO.perdasPorClasse = None
+        ESTADO.passosModelo = None
+        ESTADO.mudancasModelo = None
+        ESTADO.perdasAceitas = None
+        ESTADO.revBase, ESTADO.revLote, ESTADO.perdasModelo = 2, 1, 0
+    return 'perda medida por classe, não aceita e aceita com recibo; coluna Perda aceita'
+
+
+def _dialogoDaPerda(vistos, decisoes):
+    # Troca `painel.ask_loss_acceptance` por uma que monta o diálogo de verdade com o que o
+    # Gerente passou, lê o que ele mostra e decide pela lista (None: "Não aceitar").
+    from SAP_Gerente.modules.versionamento import painel as painelVersionamento
+    original = painelVersionamento.ask_loss_acceptance
+
+    def texto(dialogo, nome):
+        w = getattr(dialogo, nome, None)
+        return w.text() if w is not None and not w.isHidden() else ''
+
+    def perguntar(parent, dados, acao='Atualizar', gerente=False, mudou=False, detalhe=None):
+        # Roda dentro de um slot do Qt: exceção aqui derruba o QGIS (o PyQt6 aborta), e
+        # por isso o que falha vira registro, e a decisão volta assim mesmo.
+        visto = {'acao': acao, 'gerente': gerente, 'mudou': mudou}
+        try:
+            dialogo = painelVersionamento.LossDialog(parent, dados, acao, gerente, mudou, detalhe)
+            amostra = getattr(dialogo, 'sample', None)
+            visto.update({'cabeca': dialogo.findChild(QtWidgets.QLabel, 'modelLossHeader').text(),
+                          'detalhe': texto(dialogo, 'detail'), 'base': texto(dialogo, 'baseInfo'),
+                          'tabela': [[dialogo.table.item(r, c).text() for c in range(dialogo.table.columnCount())]
+                                     for r in range(dialogo.table.rowCount())],
+                          'amostra': [[amostra.item(r, c).text() for c in range(amostra.columnCount())]
+                                      for r in range(amostra.rowCount())]
+                          if amostra is not None and not amostra.isHidden() else []})
+            dialogo.close()
+        except Exception:
+            visto['erro'] = traceback.format_exc()[-600:]
+        vistos.append(visto)
+        return decisoes.pop(0) if decisoes else None
+    painelVersionamento.ask_loss_acceptance = perguntar
+    return lambda: setattr(painelVersionamento, 'ask_loss_acceptance', original)
+
+
+@cenario
+def modelo_lote_perda_da_base_nao_pede_aceite():
+    """"Atualizar modelo do lote" (2.13.0, rodada 2, achado 3 da revisão cruzada): o aceite e o motivo só se pedem pela perda NÃO integrada do lote (`losses.unintegrated`, a régua do motor na subida de clone). Com 412 valores perdidos na revisão e nenhum não integrado, a subida não abre o diálogo da perda: a confirmação diz que a perda já foi aceita na base, nada vai em aceitar_perda, e a mensagem não diz "Perda aceita". Com 3 não integrados (de 415), o diálogo mostra 3, por classe pela amostra, e os 412 da base à parte, sem somar; aceito, a mensagem diz os 3 e os 412 como informação. Reprova a entrega de 2026-12-13 (o motivo pedido pelos 412)."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.2
+    FER, COB = 'edgv.infra_ferrovia_l', 'edgv.cobter_massa_dagua_a'
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade = 2, 1, 1
+    ESTADO.perdasModelo, ESTADO.perdasNaoIntegradas = 412, 0
+    ESTADO.perdasPorClasse = {FER: 412}
+    ESTADO.mudancasModelo = [{'kind': 'domain_swapped', 'class': FER, 'field': 'limite_legal', 'destructive': True, 'step': 0}]
+    ESTADO.passosModelo = [{'index': 0, 'op': 'swap_domain', 'rows_rewritten': 1834, 'losses': 412, 'unintegrated_losses': 0}]
+    vistos = []
+    restaurar = _dialogoDaPerda(vistos, [MOTIVO_LOTE_R2])
+    try:
+        w = abrir('Acompanhar Versionamento')
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+        inicio = len(MENSAGENS); desde = len(ESTADO.chamadas)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: ESTADO.revLote == 2 and not w.acompanhador.emAndamento(), 20), (ESTADO.revLote, w.statusLb.text(), textos(None, inicio))
+        esperar(lambda: any('subiu de r1 para r2' in t for t in textos('information', inicio)), 5)
+        assert not vistos, vistos
+        posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+        assert [p['corpo'].get('aceitar_perda') for p in posts] == [None, None], posts
+        perguntas = textos('question', inicio)
+        assert perguntas and 'Em edição não integrada deste clone, a perda que pede o aceite: 0.' in perguntas[-1] and \
+            'Já aceitas na publicação do modelo na base (só informação, fora do aceite): 412.' in perguntas[-1], perguntas
+        infos = textos('information', inicio)
+        assert any('A revisão também perdeu 412 valores que vieram da base' in t and 'Perda aceita' not in t for t in infos), infos
+        # 3 não integrados de 415: o diálogo pede o aceite dos 3, e os 412 vão como informação.
+        ESTADO.revBase, ESTADO.revLote = 3, 2
+        ESTADO.perdasModelo, ESTADO.perdasNaoIntegradas = 415, 3
+        ESTADO.perdaBaseAceita = {'modelo_rev': 3, 'rotulo': 'EDGV Topo 2.0 0.22.0', 'motivo': 'Roteiro da EDGV 0.22.0',
+                                  'por': 'Cap Publicador', 'em': '2026-12-12T18:00:00Z'}
+        ESTADO.perdasPorClasse = {FER: 414, COB: 1}
+        ESTADO.amostraModelo = [
+            {'class': COB, 'dsg_id': 'c-1', 'step': 0, 'field': 'tipo', 'before': '1', 'after': '9999', 'unintegrated': True},
+            {'class': FER, 'dsg_id': 'f-1', 'step': 0, 'field': 'limite_legal', 'before': '1', 'after': '9999', 'unintegrated': True},
+            {'class': FER, 'dsg_id': 'f-2', 'step': 0, 'field': 'limite_legal', 'before': '2', 'after': '1', 'unintegrated': True},
+            {'class': FER, 'dsg_id': 'f-3', 'step': 0, 'field': 'limite_legal', 'before': '1', 'after': '9999', 'unintegrated': False}]
+        inicio = len(MENSAGENS); desde = len(ESTADO.chamadas)
+        w.atualizar()
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: ESTADO.revLote == 3 and not w.acompanhador.emAndamento(), 20), (ESTADO.revLote, w.statusLb.text(), textos(None, inicio))
+        esperar(lambda: any('subiu de r2 para r3' in t for t in textos('information', inicio)), 5)
+        assert vistos and 'erro' not in vistos[0], vistos
+        v = vistos[0]
+        assert v['cabeca'].startswith('Nada mudou ainda. 3 valores de edições não integradas do lote se perdem'), v['cabeca']
+        assert v['tabela'] == [[COB, '1'], [FER, '2']], v['tabela']
+        assert len(v['amostra']) == 3 and all(l[5] == 'não integrada' for l in v['amostra']), v['amostra']
+        # A classe da base sai da amostra do SAP (1 linha de 412): o diálogo não a diz.
+        assert v['base'].startswith('Só para informação: a revisão também perde 412 valores que vieram da base') and \
+            '(r3, EDGV Topo 2.0 0.22.0: 412 valores por Cap Publicador em 12/12/2026 15:00, com o motivo "Roteiro da EDGV 0.22.0")' \
+            in v['base'] and 'não entra neste aceite' in v['base'], v['base']
+        posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+        assert [p['corpo'].get('aceitar_perda') for p in posts] == [None, {'motivo': MOTIVO_LOTE_R2}], posts
+        infos = textos('information', inicio)
+        assert any('Perda aceita: 3 valores ({0}: 1; {1}: 2), com o motivo "{2}".'.format(COB, FER, MOTIVO_LOTE_R2) in t and
+                   'A revisão também perdeu 412 valores que vieram da base' in t for t in infos), infos
+        w.close()
+    finally:
+        restaurar()
+        ESTADO.perdasNaoIntegradas = None
+        ESTADO.perdasPorClasse = None
+        ESTADO.amostraModelo = None
+        ESTADO.perdaBaseAceita = None
+        ESTADO.passosModelo = None
+        ESTADO.mudancasModelo = None
+        ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 0
+    return 'sem perda não integrada, sem aceite; com 3 de 415, o aceite dos 3 e os 412 como informação'
+
+
+
+@cenario
+def modelo_lote_exige_aceite_e_avisos_de_regra():
+    """"Atualizar modelo do lote" (2.13.0, rodada 3): a decisão do aceite é a chave do SAP (`exige_aceite` da linha da simulação), nunca a conta do plugin: com a chave verdadeira e nenhuma perda não integrada no relatório, o diálogo da perda abre, e não aceitar não manda nada. Os avisos de regra de topologia (`avisos_de_regra`, a regra que cita código que sai do domínio) aparecem no relatório da simulação e no resultado, como aviso que não bloqueia. Reprova a entrega da rodada 2 (a conta própria e o aviso calado)."""
+    if moduloVersionamento is not None:
+        moduloVersionamento.VersionamentoJobTask.INTERVALO = 0.2
+    FER = 'edgv.infra_ferrovia_l'
+    AVISO = 'a regra R-7 lê o campo limite_legal, do qual a revisão tira o código 2'
+    ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade = 2, 1, 1
+    ESTADO.perdasModelo, ESTADO.perdasNaoIntegradas = 412, 0
+    ESTADO.perdasPorClasse, ESTADO.perdasNaoIntegradasPorClasse = {FER: 412}, {}
+    ESTADO.avisosRegra = [{'rule': 'R-7', 'class': FER, 'field': 'limite_legal', 'code': '2', 'message': AVISO}]
+    ESTADO.exigeAceite = True
+    ESTADO.mudancasModelo = [{'kind': 'domain_swapped', 'class': FER, 'field': 'limite_legal', 'destructive': True, 'step': 0}]
+    linhaAviso = 'Aviso de regra (não bloqueia): {0} (regra R-7; {1}.limite_legal; código 2).'.format(AVISO, FER)
+    vistos = []
+    restaurar = _dialogoDaPerda(vistos, [None])
+    try:
+        w = abrir('Acompanhar Versionamento')
+        w.tabela.selectRow([w.tabela.item(i, 2).text() for i in range(w.tabela.rowCount())].index('lote-10'))
+        inicio = len(MENSAGENS); desde = len(ESTADO.chamadas)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: any('Perda não aceita' in t for t in textos('information', inicio)), 20), textos(None, inicio)
+        assert len(vistos) == 1 and 'erro' not in vistos[0], vistos
+        assert linhaAviso in vistos[0]['detalhe'], vistos[0]
+        posts = chamadas('POST', '/api/versionamento/modelo/lote/', desde)
+        assert [p['corpo'].get('simular') for p in posts] == [True] and ESTADO.revLote == 1, posts
+        # Sem a exigência, a confirmação diz o aviso, e o resultado também.
+        ESTADO.exigeAceite = None
+        inicio = len(MENSAGENS); desde = len(ESTADO.chamadas)
+        w.atualizarModeloBtn.click()
+        assert esperar(lambda: ESTADO.revLote == 2 and not w.acompanhador.emAndamento(), 20), (ESTADO.revLote, textos(None, inicio))
+        esperar(lambda: any('subiu de r1 para r2' in t for t in textos('information', inicio)), 5)
+        assert len(vistos) == 1, vistos
+        perguntas = textos('question', inicio)
+        assert perguntas and linhaAviso in perguntas[-1], perguntas
+        infos = [t for t in textos('information', inicio) if 'subiu de r1 para r2' in t]
+        assert infos and linhaAviso in infos[-1], infos
+        w.close()
+    finally:
+        restaurar()
+        ESTADO.exigeAceite = None
+        ESTADO.avisosRegra = None
+        ESTADO.perdasNaoIntegradas = None
+        ESTADO.perdasNaoIntegradasPorClasse = None
+        ESTADO.perdasPorClasse = None
+        ESTADO.mudancasModelo = None
+        ESTADO.revBase, ESTADO.revLote, ESTADO.revAtividade, ESTADO.perdasModelo = 2, 1, 1, 0
+    return 'a chave exige_aceite decide; o aviso de regra na simulação e no resultado'
+
+
+MOTIVO_LOTE_R2 = 'O roteiro da EDGV troca o domínio do limite legal'
+MOTIVO_PERDA_CAMPO = 'O valor de campo cai no A SER PREENCHIDO pelo roteiro'
+PERDA_CAMPO = {
+    'atualizacao_id': 91, 'total': 1, 'perdas': [{'classe': 'edgv.infra_ferrovia_l', 'total': 1}],
+    'amostra': [{'classe': 'edgv.infra_ferrovia_l', 'geocodigo': 'g-1', 'passo': 0, 'campo': 'limite_legal',
+                 'antes': '1', 'depois': '9999', 'nao_integrada': True}],
+    'ja_aceita_na_base': {'total': 412, 'perdas': [{'classe': 'edgv.infra_ferrovia_l', 'total': 412}],
+                          'por': 'Cap Publicador', 'em': '2026-12-12T18:00:00Z'}}
+
+
+@cenario
+def campo_finalizacao_com_perda_aceita_ou_nao():
+    """Finalização do campo com perda (2.13.0, rodada 2, achado 4 da revisão cruzada; regra 4): a subida forçada do modelo do clone recusa 409 `modelo_com_perda`. "Finalizar com o servidor" abre o diálogo da perda do Operador (a medida da atividade levada a campo, a já aceita na base à parte); não aceitar não manda mais nada, a atividade fica e o aviso diz a medida e a saída; aceitar repete o POST com aceitar_perda e finaliza. "Devolver campo" faz o mesmo no finalizar_modo_local. Reprova a entrega de 2026-12-13 (só avisava o 409)."""
+    vistos = []
+    restaurar = _dialogoDaPerda(vistos, [None, MOTIVO_PERDA_CAMPO, MOTIVO_PERDA_CAMPO])
+    try:
+        arquivo = _campoReal()
+        _devolverComConflito(arquivo)
+        ESTADO.perdaCampo[77] = dict(PERDA_CAMPO)
+        rota = ROTA_FINALIZAR_SERVIDOR.format(77)
+        desde = len(ESTADO.chamadas)
+        vistas = _finalizarComServidorNoPainel(77)
+        assert [c['status'] for c in chamadas('POST', rota, desde)] == [409], vistas
+        assert 77 not in ESTADO.finalizadas, ESTADO.finalizadas
+        avisos = [m['texto'] for m in vistas if m['tipo'] == 'warning']
+        assert avisos and avisos[-1].startswith('Perda não aceita: nada mudou (perderia 1 valor: edgv.infra_ferrovia_l: 1)') and \
+            '"Finalizar com o servidor" repete a medida e o pedido do aceite.' in avisos[-1], vistas
+        assert not any(m['tipo'] == 'critical' for m in vistas), vistas
+        assert vistos and 'erro' not in vistos[0], (vistos, vistas)
+        v = vistos[0]
+        assert v['acao'] == 'Finalizar com o servidor' and 'da atividade levada a campo se perde' in v['cabeca'], v
+        assert v['tabela'] == [['edgv.infra_ferrovia_l', '1']] and len(v['amostra']) == 1, v
+        assert '412 valores' in v['base'] and 'por Cap Publicador em 12/12/2026 15:00' in v['base'], v['base']
+        desde = len(ESTADO.chamadas)
+        vistas = _finalizarComServidorNoPainel(77)
+        finais = chamadas('POST', rota, desde)
+        assert [c['status'] for c in finais] == [409, 200], vistas
+        assert finais[1]['corpo'] == {'usuario_uuid': EXECUTOR, 'motivo': MOTIVO_FINALIZAR,
+                                      'aceitar_perda': {'motivo': MOTIVO_PERDA_CAMPO}}, finais[1]['corpo']
+        assert ESTADO.finalizadas.get(77, {}).get('sem_arquivo') is True, ESTADO.finalizadas
+        # "Devolver campo": o mesmo no finalizar_modo_local.
+        arquivo = _prepararCampo()
+        ESTADO.perdaCampo[77] = dict(PERDA_CAMPO)
+        desde = len(ESTADO.chamadas)
+        vistas = _devolverCampo(arquivo)
+        puts = chamadas('PUT', ROTA_FINALIZAR, desde)
+        assert [c['status'] for c in puts] == [409, 200], vistas
+        assert puts[1]['corpo'].get('aceitar_perda') == {'motivo': MOTIVO_PERDA_CAMPO}, puts[1]['corpo']
+        assert vistos[-1]['acao'] == 'Devolver campo', vistos[-1]
+        assert [a['rota'] for a in ESTADO.aceitesCampo[-2:]] == ['finalizar_com_servidor', 'finalizar_modo_local'], ESTADO.aceitesCampo
+        assert any('finalizada' in m['texto'] for m in vistas if m['tipo'] == 'information'), vistas
+    finally:
+        restaurar()
+        ESTADO.perdaCampo.clear()
+    return 'não aceita (aviso com a saída), aceita no Finalizar com o servidor e no Devolver campo'
 
 
 @cenario
@@ -4110,6 +4421,9 @@ def tipos_1_a_3_fora_do_painel_e_das_rotas():
 
 
 for funcao in CENARIOS:
+    # O nome no stderr antes de rodar: se o QGIS cair (a entrega que trava), a saída diz onde.
+    sys.stderr.write('cenário: {0}\n'.format(funcao.__name__))
+    sys.stderr.flush()
     inicio = len(MENSAGENS)
     try:
         detalhe = funcao()

@@ -26,6 +26,8 @@ class FinalizarCampoServidor(QtWidgets.QDialog):
 
     # A resolução do 409 `conflito_versionamento` é a mesma do "Devolver campo".
     resolverConflito = DevolverCampo.resolverConflito
+    # 2.13.0, rodada 2: o mesmo diálogo da perda da devolução.
+    aceitarPerda = DevolverCampo.aceitarPerda
 
     def __init__(self,
             controller,
@@ -192,7 +194,8 @@ class FinalizarCampoServidor(QtWidgets.QDialog):
         try:
             mensagem, dados = self.sap.finishFieldWithServerCopy(
                 atividadeId, executorUuid, motivo,
-                resolveConflict=self.resolverConflito, pacote=devolvido.get('pacote')
+                resolveConflict=self.resolverConflito, pacote=devolvido.get('pacote'),
+                aceitarPerda=self.aceitarPerda
             )
         except ErroVersionamento as e:
             QtWidgets.QApplication.restoreOverrideCursor()

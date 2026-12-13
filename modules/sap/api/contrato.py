@@ -105,6 +105,12 @@ CODIGO_INTEGRACAO_LOTE_PELO_PORTAO = 'integracao_lote_pelo_portao'
 # é aviso com a frase dele.
 CODIGO_OPERACAO_EM_ANDAMENTO = 'operacao_em_andamento'
 CODIGO_RECUSA_VERSIONAMENTO = 'recusa_versionamento'
+# A subida forçada do modelo do clone na finalização do campo perde edição não
+# integrada (SAP 3.65.0): o gerente vê a medida e aceita com motivo, ou não aceita.
+# `perda_nao_aceita` é do plugin (o gerente não aceitou: nada foi ao servidor), e
+# sai como aviso, com a medida e a saída.
+CODIGO_MODELO_COM_PERDA = 'modelo_com_perda'
+CODIGO_PERDA_NAO_ACEITA = 'perda_nao_aceita'
 
 
 def avisoDoVersionamento(erro, mostrarAviso):
@@ -112,7 +118,8 @@ def avisoDoVersionamento(erro, mostrarAviso):
     # são erro do plugin: o aviso sai por `mostrarAviso(titulo, texto)`, com a
     # frase do servidor, ou não sai quando a espera já avisou. False para o
     # resto, que quem chama mostra como sempre.
-    if getattr(erro, 'codigo', None) not in (CODIGO_OPERACAO_EM_ANDAMENTO, CODIGO_RECUSA_VERSIONAMENTO):
+    if getattr(erro, 'codigo', None) not in (CODIGO_OPERACAO_EM_ANDAMENTO, CODIGO_RECUSA_VERSIONAMENTO,
+                                             CODIGO_PERDA_NAO_ACEITA):
         return False
     if not getattr(erro, 'avisado', False):
         mostrarAviso('Aviso', getattr(erro, 'mensagem', None) or str(erro))

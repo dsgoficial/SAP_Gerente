@@ -345,13 +345,16 @@ class AcompanharVersionamento(DialogoVersionamento):
     # a revisão do modelo de cada repositório e, no atrasado, a do pai, com a
     # frase do que fazer na dica.
     COLUNAS = ['Id', 'Papel', 'Repositório', 'Lote', 'Atividade', 'Estado', 'Tarefa',
-               'Sessão de conflito', 'Integração na base', 'Modelo', 'Classes novas']
+               'Sessão de conflito', 'Integração na base', 'Modelo', 'Classes novas', 'Perda aceita']
     COLUNA_SESSAO = 7
     COLUNA_INTEGRACAO = 8
     COLUNA_MODELO = 9
     # 2.12.0 (P10 e P12): na linha da base e do lote, a classe nova sem camada de subfase
     # e a cadastrada que o lote ainda não recebeu, enquanto durar o estado.
     COLUNA_CLASSES = 10
+    # 2.13.0 (fase 3, P2): a perda de edição não integrada que o operador (ou o gerente,
+    # no lote) aceitou na subida do modelo, com quem, o motivo e o recibo na dica.
+    COLUNA_PERDA = 11
     COR_ATRASADO = QtGui.QColor('#a23434')
 
     def __init__(self, controller, sap):
@@ -493,10 +496,13 @@ class AcompanharVersionamento(DialogoVersionamento):
                 repo.get('lote_id'), repo.get('atividade_id'),
                 repo.get('estado'), self.tarefaDaLinha(repo),
                 repo.get('sessao_id'), textoIntegracao, evolucao.coluna_modelo(repo, self.paiDaLinha(repo)),
-                evolucao.coluna_classes(repo)
+                evolucao.coluna_classes(repo), evolucao.coluna_perda(repo)
             ]
             for col, valor in enumerate(valores):
                 self.tabela.setItem(idx, col, QtWidgets.QTableWidgetItem('' if valor is None else str(valor)))
+            dicaPerda = evolucao.dica_perda(repo)
+            if dicaPerda:
+                self.tabela.item(idx, self.COLUNA_PERDA).setToolTip(dicaPerda)
             dica = evolucao.dica_classes(repo)
             if dica:
                 self.tabela.item(idx, self.COLUNA_CLASSES).setToolTip(dica)
@@ -629,8 +635,11 @@ class AcompanharVersionamento(DialogoVersionamento):
             return self.recepcaoTerminou(pedido, linha)
         relatorio = linha.get('relatorio') if isinstance(linha.get('relatorio'), dict) else {}
         if not pedido['simular']:
+            # Com perda (2.13.0), o que se perdeu por classe, o motivo e o recibo (a linha da trilha).
             frase = evolucao.frase_subida(linha.get('modelo_rev_de'), linha.get('modelo_rev_para'), None,
-                                          relatorio, 'lote') or 'O modelo do lote já estava na revisão da base.'
+                                          relatorio, 'lote', recibo=linha.get('id'),
+                                          motivo=linha.get('aceite_perda_motivo'),
+                                          avisos=linha.get('avisos_de_regra')) or 'O modelo do lote já estava na revisão da base.'
             # Fase 2: a classe nova chega aos operadores pela subfase, que o gerente configura.
             classes = evolucao.texto_classes_novas(evolucao.classes_novas(relatorio), gerente=True)
             # P12: a subida que pediu classes as recebe em seguida (etapa da ampliação).
@@ -645,7 +654,8 @@ class AcompanharVersionamento(DialogoVersionamento):
                 self.showInfo('Aviso', texto)
             self.atualizar()
             return linha
-        resumo = '\n'.join(evolucao.resumo_relatorio(relatorio, linha.get('modelo_rev_de'), linha.get('modelo_rev_para')))
+        resumo = '\n'.join(evolucao.resumo_relatorio(relatorio, linha.get('modelo_rev_de'), linha.get('modelo_rev_para'),
+                                                     linha.get('avisos_de_regra')))
         pedidas, _, _ = evolucao.classes_da_atualizacao(linha)
         if pedidas:
             resumo += '\nDepois de subir, o lote recebe {0}: {1}.'.format(
@@ -653,24 +663,41 @@ class AcompanharVersionamento(DialogoVersionamento):
         if evolucao.rev_int(linha.get('modelo_rev_de')) == evolucao.rev_int(linha.get('modelo_rev_para')):
             self.showInfo('Aviso', 'O lote {0} já está na revisão do modelo da base.\n{1}'.format(repo.get('repo_id'), resumo))
             return linha
-        perdas = evolucao.total_perdas(relatorio)
+        # 2.13.0, rodada 2 (achado 3 da revisão cruzada): o aceite e o motivo só se pedem pela
+        # perda NÃO integrada do lote (`losses.unintegrated`, a régua do motor na subida de
+        # clone); a perda que veio da base já foi aceita na publicação e vai só no resumo.
+        # Rodada 3: quem decide é o SAP (`exige_aceite` da linha); a medida, só sem a chave.
         motivo = None
-        if perdas:
-            texto, ok = QtWidgets.QInputDialog.getMultiLineText(
-                self, 'Atualizar modelo do lote',
-                '{0}\n\nA atualização perde valores. Para aplicar, escreva o motivo do aceite '
-                '(pelo menos {1} caracteres; fica na trilha):'.format(resumo, evolucao.MOTIVO_MINIMO))
-            if not ok:
-                return linha
-            try:
-                motivo = evolucao.corpo_aceite(texto)['motivo']
-            except ValueError as e:
-                self.showError('Aviso', str(e))
+        if evolucao.exige_aceite(linha, relatorio):
+            # 2.13.0 (fase 3, roteiro declarado): a perda MEDIDA na simulação, por classe,
+            # no diálogo do Operador (cópia em `modules/versionamento`), com o motivo do
+            # aceite; "Não aceitar" não muda nada e o lote fica na revisão em que está.
+            motivo = self.aceitarPerdaDoLote(repo, linha, relatorio, resumo)
+            if not motivo:
                 return linha
         elif not self.showQuestion('Atualizar modelo do lote', '{0}\n\nAplicar no lote {1}?'.format(resumo, repo.get('repo_id'))):
             return linha
         self.pedirAtualizacaoModelo(repo, simular=False, motivo=motivo)
         return linha
+
+    def aceitarPerdaDoLote(self, repo, linha, relatorio, resumo):
+        # O motivo do aceite, ou None (não aceitou: nada muda, e o aviso diz isso).
+        from SAP_Gerente.modules.versionamento import painel
+        # O relatório da simulação inteiro: o diálogo separa a perda do aceite (não integrada)
+        # da já aceita na base, e a amostra (`losses.sample`) fica só com as linhas do aceite.
+        # A linha da trilha do SAP 3.65.0 traz a perda já partida, com quem aceitou na base.
+        dados = evolucao.perda_da_linha(linha) or dict(relatorio, atualizacao_id=linha.get('id'))
+        motivo = painel.ask_loss_acceptance(self, dados, 'Atualizar modelo do lote', gerente=True, detalhe=resumo)
+        if not motivo:
+            self.showInfo('Aviso', 'Perda não aceita: nada mudou, e o lote {0} continua em r{1}. Para seguir, '
+                          'atualize de novo e aceite a perda com o motivo.\n\n{2}'.format(
+                              repo.get('repo_id'), evolucao.rev_int(linha.get('modelo_rev_de')), resumo))
+            return None
+        try:
+            return evolucao.corpo_aceite(motivo)['motivo']
+        except ValueError as e:
+            self.showError('Aviso', str(e))
+            return None
 
     def recepcaoTerminou(self, pedido, linha):
         # O "receber classes" (P12): simulada, mostra o que o lote recebe e pede a
