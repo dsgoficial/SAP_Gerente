@@ -333,6 +333,39 @@ def record_answer_fates(service,repo,dados,extra=None):
                                   evolucao.geometrias_trocadas(modelo))
 
 
+def layer_dataset(layer):
+    """O dataset da camada do provedor (pelo endereço), ou ''."""
+    try: return str(versioning.parse_uri(layer.source())['dataset'] or '')
+    except (ValueError,KeyError,RuntimeError): return ''
+
+
+def apply_write_loss(layers,lost,package_layers=None,regain=True):
+    """4.14.0 (linha de produção editável): as camadas do clone cuja classe perdeu a
+    escrita (`lost`, o `permissoes.somente_leitura` do SAP) saem do modo de edição e
+    travam (`provider.lose_write`); a com edição não salva fica com ela, e o salvamento
+    recusa antes de enviar, com a saída, até o operador descartar. Com `regain`, a camada
+    travada antes cuja classe voltou à subfase (camada do pacote relido, `package_layers`,
+    fora de `lost`) volta a aceitar edição. Devolve {'travadas', 'pendentes', 'liberadas'},
+    com os nomes das camadas."""
+    from . import evolucao
+    report={'travadas':[],'pendentes':[],'liberadas':[]}
+    for layer in layers or []:
+        try:
+            if layer.providerType()!=versioning.PROVIDER_KEY or getattr(layer.dataProvider(),'read_only',False): continue
+            dataset=layer_dataset(layer); name=layer.name()
+        except RuntimeError:
+            continue
+        if not dataset: continue
+        if evolucao.classe_da_lista(dataset,lost):
+            outcome=versioning.lose_write(layer,evolucao.texto_sem_escrita_pendente(name))
+            if outcome=='travada': report['travadas'].append(name)
+            elif outcome=='pendente': report['pendentes'].append(name)
+        elif regain and versioning.has_lost_write(layer) and package_layers is not None and \
+                (evolucao._no_pacote(dataset,package_layers) or evolucao._no_pacote(dataset.split('.')[-1],package_layers)):
+            if versioning.regain_write(layer): report['liberadas'].append(name)
+    return report
+
+
 def reload_layers(layers):
     """Relê as camadas do clone. Quando o clone subiu de revisão do modelo, cada camada
     refaz os campos (o campo novo aparece, com o valor inicial projetado nas feições
@@ -1225,6 +1258,10 @@ def lineage_target(layer):
     """(partes do endereço, provedor, [(dsg_id, estado, geometria)]) das selecionadas na camada."""
     if layer is None or not isinstance(layer,QgsVectorLayer) or layer.providerType()!=versioning.PROVIDER_KEY or not layer.isValid():
         raise ValueError('Ative uma camada da atividade versionada e selecione nela as feições.')
+    if versioning.has_lost_write(layer):
+        # 4.14.0: a classe perdeu a escrita no clone; o motor recusaria a operação.
+        raise ValueError('A camada '+layer.name()+' está somente leitura: o gerente tirou a classe dela desta subfase, '
+                         'e nada mais se grava nela. Nada foi enviado.')
     if layer.isEditable() and layer.isModified():
         raise ValueError('Salve ou descarte as edições pendentes da camada antes da operação: divisão e fusão são salvamentos próprios.')
     parts=versioning.parse_uri(layer.source()); source=layer.dataProvider()

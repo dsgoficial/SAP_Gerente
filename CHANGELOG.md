@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2.15.0
+
+A linha de produção editável com o lote rodando. Requer o SAP 3.67.0.
+
+- A cópia do versionamento sai do SAP Operador 4.14.0: a camada cuja classe perde a escrita no clone (a camada tirada da subfase) fica somente leitura no QGIS, e o salvamento nela recusa antes de ir ao servidor. No SAP Gerente nada muda na tela; a versão sobe porque a cópia é a mesma do SAP Operador.
+
 ## 2.14.0
 
 Classe e geometria (obra "o motor de versionamento versiona o modelo", fase 4). Requer o SAP 3.66.0; contra o 3.65.0, nenhuma revisão mexe em classe, e o plugin segue como na 2.13.0.

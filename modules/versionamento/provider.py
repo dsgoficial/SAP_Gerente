@@ -552,7 +552,73 @@ def retarget_layer(layer):
     if layer.isValid() and layer.providerType()==PROVIDER_KEY:
         layer.dataProvider()._layer=weakref.ref(layer)
         settle_layer_fields(layer)
+        reapply_lost_write(layer)
     return layer.isValid()
+
+
+# A classe que perde a escrita no clone (4.14.0, linha de produção editável) --------
+# O gerente tirou a camada da subfase, e o SAP 3.67.0 regravou a permissão do clone
+# (`permissoes.somente_leitura` no Atualizar e no Finalizar). A camada aberta da classe
+# sai do modo de edição e fica somente leitura no QGIS; com edição não salva, fica com
+# ela e o salvamento recusa antes de enviar (`_no_write`), até o operador descartar. A
+# marca (`NO_WRITE_PROPERTY`, propriedade da camada) vai no projeto salvo: reaberto, a
+# camada volta somente leitura. Não é a camada só para ver do gerente (`read_only`, do
+# endereço), que não se toca aqui.
+NO_WRITE_PROPERTY='sap_versionamento/sem_escrita'
+NO_WRITE_PREFIX='Salvamento recusado antes de enviar; nada foi gravado. '
+
+
+def has_lost_write(layer):
+    """A camada marcada com a escrita perdida (`lose_write`)."""
+    try: return bool(layer.customProperty(NO_WRITE_PROPERTY))
+    except (AttributeError,RuntimeError): return False
+
+
+def lose_write(layer,text):
+    """A classe da camada perdeu a escrita no clone. Sem edição pendente, a camada sai do
+    modo de edição (nada a perder: o buffer está vazio) e fica somente leitura no QGIS
+    ('travada'). Com edição pendente, a camada fica com ela, e o salvamento recusa antes
+    de enviar com `text`, a saída; descartada a edição, ela trava ('pendente'). A marca
+    vale também para o projeto salvo. None quando a camada não é do provedor."""
+    if layer is None or layer.providerType()!=PROVIDER_KEY: return None
+    layer.setCustomProperty(NO_WRITE_PROPERTY,str(text or '1'))
+    provider=layer.dataProvider()
+    if provider is not None: provider._no_write=str(text or '')
+    if layer.isEditable() and layer.isModified():
+        return 'pendente'
+    if layer.isEditable(): layer.rollBack()
+    layer.setReadOnly(True)
+    return 'travada'
+
+
+def regain_write(layer):
+    """A classe da camada voltou à permissão da etapa: a marca sai e a camada volta a
+    aceitar edição. Só a camada que `lose_write` travou; True quando liberou."""
+    if layer is None or not has_lost_write(layer): return False
+    layer.removeCustomProperty(NO_WRITE_PROPERTY)
+    provider=layer.dataProvider()
+    if provider is not None: provider._no_write=None
+    if getattr(provider,'read_only',False): return False
+    return bool(layer.setReadOnly(False))
+
+
+def reapply_lost_write(layer):
+    """A marca da escrita perdida volta a valer no provedor novo (projeto reaberto, camada
+    reconectada ou que passou a outro endereço) e, sem edição aberta, trava a camada."""
+    if not has_lost_write(layer): return False
+    provider=layer.dataProvider()
+    text=layer.customProperty(NO_WRITE_PROPERTY)
+    if provider is not None: provider._no_write=str(text) if text and str(text)!='1' else 'A classe desta camada ficou somente leitura neste clone.'
+    if not layer.isEditable(): layer.setReadOnly(True)
+    return True
+
+
+def settle_lost_write(layer):
+    """Ao sair do modo de edição (a edição pendente descartada): a camada marcada trava."""
+    try:
+        if has_lost_write(layer) and not layer.isEditable() and not layer.isReadOnly(): layer.setReadOnly(True)
+    except RuntimeError:
+        pass
 
 
 def quantize_coordinate(value):
@@ -1672,6 +1738,9 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         # Fase 4: a classe que saiu do modelo com a camada ainda aberta e com edição não
         # salva (`_gone`, nada se grava nela) e o tipo geométrico de abertura da camada.
         self._gone=None
+        # 4.14.0 (linha de produção editável): a classe que perdeu a escrita no clone com a
+        # camada aberta e com edição não salva (`_no_write`, a saída dita; `lose_write`).
+        self._no_write=None
         # Layer filter (setSubsetString), evaluated over the cache; the count
         # of what passes it is kept for the generation it was counted at.
         self._subset=''; self._counted=None
@@ -2134,6 +2203,12 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             self._refusal=('local',text)
             events.saveReport.emit(self._uri,'local',text)
             return
+        if self._no_write:
+            # 4.14.0: a classe da camada perdeu a escrita no clone; recusa antes de enviar, com a saída.
+            text=NO_WRITE_PREFIX+self._no_write
+            self._refusal=('local',text)
+            events.saveReport.emit(self._uri,'local',text)
+            return
         buffer=layer.editBuffer()
         if buffer is None: return
         try:
@@ -2508,6 +2583,9 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             self._report('local','Salvamento recusado antes de enviar; nada foi gravado. '+texto_classe_saiu_pendente(
                 self._gone.get('de') or self._parts['dataset'],self._gone.get('de') or self._parts['dataset'],
                 self._gone,self._gone.get('para_rev')))
+            return False
+        if self._no_write:
+            self._report('local',NO_WRITE_PREFIX+self._no_write)
             return False
         connection,actor=self._begin_call()
         try:
@@ -3009,4 +3087,8 @@ def attach_layer(layer):
     layer.afterRollBack.connect(after)
     layer.attributeValueChanged.connect(edited)
     layer.geometryChanged.connect(edited)
+    # 4.14.0: a camada cuja classe perdeu a escrita trava quando sai do modo de edição
+    # (a edição pendente descartada), e a do projeto salvo volta travada.
+    layer.editingStopped.connect(lambda layer=layer:settle_lost_write(layer))
+    reapply_lost_write(layer)
     layer.setProperty('dsg_versioning_attached',True)

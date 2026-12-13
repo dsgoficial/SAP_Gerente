@@ -2006,6 +2006,90 @@ def texto_classe_saiu_pendente(camada,classe,destino,rev=None):
             'as edições desta camada e recarregue-a, e ela sai do projeto; nada foi gravado.')
 
 
+# A classe que perde a escrita (linha de produção editável, SAP 3.67.0) ------------
+# O gerente tira a camada da subfase com o lote rodando. A classe não sai do modelo:
+# sai da permissão da etapa. Depois da ampliação, o Atualizar e o Finalizar regravam a
+# permissão do clone com a da etapa (tarefa `clone_permissions` do motor) e dizem em
+# `permissoes = {mudou, somente_leitura, aviso}` (no topo de `dados` no Atualizar e em
+# `dados.versionamento` no Finalizar) as classes que tinham escrita e não têm mais. O
+# já salvo continua e integra (o merge não confere permissão); nada mais se grava na
+# classe. É o simétrico da ampliação (4.11.0): lá a classe chega, aqui a escrita sai.
+
+def permissoes_da_resposta(dados):
+    """O `permissoes` da resposta do SAP ({mudou, somente_leitura, aviso}), em `dados` ou
+    em `dados.versionamento`; None sem a chave (SAP anterior à 3.67.0, ou nada a dizer)."""
+    for lugar in _lugares(dados):
+        if isinstance(lugar.get('permissoes'),dict): return lugar['permissoes']
+    return None
+
+
+def classes_sem_escrita(permissoes):
+    """As classes que perderam a escrita (`somente_leitura`), só quando a permissão do
+    clone mudou neste pedido (`mudou`); [] sem nenhuma."""
+    permissoes=permissoes if isinstance(permissoes,dict) else {}
+    if not permissoes.get('mudou'): return []
+    return _lista_classes(permissoes.get('somente_leitura'))
+
+
+def classe_da_lista(classe,lista):
+    """A classe (com ou sem o schema) numa lista de nomes de classe ou de dataset."""
+    return _no_clone(str(classe),[str(c) for c in lista or [] if c])
+
+
+def texto_sem_escrita_pendente(camada):
+    """A recusa do salvamento da camada com edição não salva cuja classe perdeu a escrita
+    no clone: a camada fica com a edição, e a saída é do operador."""
+    return ('A classe da camada '+camada+' ficou somente leitura neste clone: o gerente a tirou desta subfase da '
+            'linha de produção, e nada mais se grava nela. O que você já tinha salvo nela continua e integra. Saída: '
+            'copie para outra camada o que quiser aproveitar e descarte a edição desta; descartada, ela fica somente '
+            'leitura.')
+
+
+def _nomes(classes):
+    return ', '.join(str(c).split('.')[-1] for c in classes)
+
+
+def texto_somente_leitura(classes,travadas=(),pendentes=(),liberadas=(),aviso=None,quando='atualizar'):
+    """A frase da escrita perdida (e da devolvida) depois do Atualizar ou do Finalizar:
+    quais classes ficaram somente leitura e por quê, as camadas abertas que saíram do modo
+    de edição e travaram (`travadas`), as que têm edição não salva e esperam a decisão do
+    operador (`pendentes`) e as que voltaram a aceitar edição (`liberadas`). O `aviso` do
+    SAP vem no fim, quando diz algo que a frase não diz. '' sem nada a dizer."""
+    classes=[c for c in classes or [] if c]
+    partes=[]
+    if classes:
+        um=len(classes)==1
+        alvo=('A classe '+_nomes(classes)) if um else ('As classes '+_nomes(classes))
+        if quando=='finalizar':
+            partes.append(alvo+(' ficou' if um else ' ficaram')+' somente leitura no clone antes de integrar: o gerente '+
+                          ('a' if um else 'as')+' tirou desta subfase da linha de produção. O que você já tinha salvo '+
+                          ('nela' if um else 'nelas')+' integrou.')
+        else:
+            partes.append(alvo+(' ficou' if um else ' ficaram')+' somente leitura neste clone: o gerente '+
+                          ('a' if um else 'as')+' tirou desta subfase da linha de produção, e nada mais se grava '+
+                          ('nela' if um else 'nelas')+'. O que você já tinha salvo continua e integra no Finalizar.')
+    travadas=[c for c in travadas or [] if c]
+    if travadas:
+        um=len(travadas)==1
+        partes.append(('A camada '+', '.join(travadas)+' saiu' if um else 'As camadas '+', '.join(travadas)+' saíram')+
+                      ' do modo de edição e '+('está' if um else 'estão')+' somente leitura no QGIS.')
+    pendentes=[c for c in pendentes or [] if c]
+    if pendentes:
+        um=len(pendentes)==1
+        partes.append(('A camada '+', '.join(pendentes)+' tem' if um else 'As camadas '+', '.join(pendentes)+' têm')+
+                      ' edição não salva, que não se grava mais: '+('ela fica' if um else 'elas ficam')+' na tela, e o '
+                      'salvamento recusa antes de enviar. Copie para outra camada o que quiser aproveitar e descarte a '
+                      'edição; descartada, a camada fica somente leitura.')
+    liberadas=[c for c in liberadas or [] if c]
+    if liberadas:
+        um=len(liberadas)==1
+        partes.append(('A camada '+', '.join(liberadas)+' voltou' if um else 'As camadas '+', '.join(liberadas)+' voltaram')+
+                      ' a aceitar edição: o gerente pôs a classe de novo nesta subfase.')
+    aviso=str(aviso or '').strip()
+    if aviso and partes and aviso not in ' '.join(partes): partes.append(aviso)
+    return ' '.join(partes)
+
+
 # O arquivo de campo que atravessa a revisão (fase 4) ---------------------------
 # O arquivo vai a campo numa revisão do modelo e volta depois de o lote subir. O
 # QGIS não roda o motor: em campo, Abrir e Salvar trabalham na revisão do arquivo,
