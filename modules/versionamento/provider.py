@@ -616,7 +616,7 @@ def reapply_lost_write(layer):
 def settle_lost_write(layer):
     """Ao sair do modo de edição (a edição pendente descartada): a camada marcada trava."""
     try:
-        if has_lost_write(layer) and not layer.isEditable() and not layer.isReadOnly(): layer.setReadOnly(True)
+        if has_lost_write(layer) and not layer.isEditable() and not layer.readOnly(): layer.setReadOnly(True)
     except RuntimeError:
         pass
 
