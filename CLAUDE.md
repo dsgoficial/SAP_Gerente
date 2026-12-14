@@ -370,3 +370,7 @@ em uso, pede confirmação explícita (`contrato.avisoPisoDoGerente` e `contrato
   cada camada e pede as feições pelo retângulo dela (`mapTools/edicaoEmArea.py`). Prova:
   `item3_remover_feicoes_so_em_camada_editavel_e_na_area`.
 - `functionsSettings.py` registra todas as funções de workflow — atualizar ao criar novas
+
+## Painel lateral
+
+Os grupos e a ordem das ferramentas de cada aba ficam em `factories/dockOrganizacao.py` (`ORGANIZACAO`). Ferramenta nova registrada no `DockDirector` deve ser incluída ali; sem isso ela aparece no fim, em "Outras" (o `tests/test_dock.py` falha se faltar).
