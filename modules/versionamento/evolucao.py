@@ -88,6 +88,11 @@ RECUSAS={
                            'Nada foi publicado; o caminho é classe nova no SRID novo e a transferência da antiga.'),
     'rules_out_of_model':('Regra de topologia que bloqueia cita classe, campo ou valor que a revisão nova tira. Nada foi '
                           'publicado; ajuste as regras antes de publicar.'),
+    # Uma parte por feição (decisão do chefe da DGEO de 2026-12-16): a publicação que liga
+    # `single_part` numa base com feição de mais de uma parte, também na simulação.
+    'multipart_existing':('A revisão nova do modelo liga a regra de uma parte por feição, e a base ainda tem feição de '
+                          'mais de uma parte{detalhe}. Nada foi publicado; o gerente divide cada uma em uma feição por '
+                          'parte (lineage/split; "producao dividir_multipartes" no CLI do SAP) e publica de novo.'),
     CODIGO_ATRASADO:('O lote está atrás da base na revisão do modelo{detalhe}, e a integração na base espera. Nada foi '
                      'integrado; o gerente atualiza o modelo do lote ("Atualizar modelo do lote") e a integração segue.'),
     CODIGO_PERDA:('A atualização do modelo do clone perderia valores de edições ainda não integradas{detalhe}. Nada mudou: '
@@ -164,6 +169,10 @@ MUDANCAS={
     'precision_changed':('geometria com a precisão trocada','geometrias com a precisão trocada'),
     'srid_changed':('geometria com o sistema de referência trocado','geometrias com o sistema de referência trocado'),
     'model_relabeled':('rótulo do modelo trocado','rótulos do modelo trocados'),
+    # Uma parte por feição (decisão do chefe da DGEO de 2026-12-16; fase 1): o motor passa a
+    # recusar, ou deixa de recusar, a geometria de várias partes.
+    'single_part_required':('modelo que passa a aceitar uma parte por feição','modelos que passam a aceitar uma parte por feição'),
+    'single_part_released':('modelo que deixa de exigir uma parte por feição','modelos que deixam de exigir uma parte por feição'),
     # Campo ou classe que a tabela já tem e que o modelo passa a reger (fase 1, não mexe nos dados).
     'rule_added':('regra nova para campo ou classe que o repositório já tem','regras novas para campos ou classes que o repositório já tem'),
     # Só no detalhe do `phase_unsupported` (o motor não os põe na diferença entre revisões).
@@ -489,7 +498,7 @@ MODOS_SESSAO={'pull':'atualização com o pai','merge':'integração no pai'}
 # Os códigos do motor cujo resultado traz o detalhe (achado 2 da revisão cruzada): sem
 # ele, a frase vem seguida da mensagem do motor, nunca de uma lista vazia.
 COM_DETALHE=('open_session','phase_unsupported','label_reused','model_behind','model_ahead','class_unknown',
-             'script_missing','script_extra','script_mismatch','script_invalid')
+             'script_missing','script_extra','script_mismatch','script_invalid','multipart_existing')
 
 
 def _alvo_do_passo(passo):
@@ -609,6 +618,14 @@ def _detalhe(codigo,dados):
     if codigo=='class_unknown':
         classes=_lista_classes(dados.get('classes'))
         return ' ('+', '.join(classes)+')' if classes else ''
+    if codigo=='multipart_existing':
+        listadas=[l for l in (dados.get('listed') or []) if isinstance(l,dict)]
+        total=dados.get('total')
+        if not isinstance(total,int) or total<1: return ''
+        nomes=[str(l.get('class'))+'/'+str(l.get('id'))+' ('+str(l.get('parts'))+' partes)' for l in listadas[:5]]
+        resto=total-len(nomes)
+        return (' ('+str(total)+(' feição' if total==1 else ' feições')+(': '+'; '.join(nomes) if nomes else '')+
+                ('; e mais '+str(resto) if nomes and resto>0 else '')+')')
     if codigo=='label_reused':
         rotulo_usado=dados.get('label'); usada=rev_int(dados.get('model_rev'))
         if not rotulo_usado: return ''

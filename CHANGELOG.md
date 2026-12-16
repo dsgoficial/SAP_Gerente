@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2.16.0
+
+Uma parte por feição (decisão do chefe da DGEO de 2026-12-16). Vale com o SAP 3.71.0.
+
+- A cópia do versionamento sai do SAP Operador 4.16.0: ao salvar, a feição de várias partes é dividida (a nova em feições novas, a existente pelo `lineage/split`), a recusa `multipart_not_allowed` diz o que fazer, e o desfazer recusa depois de um salvamento que dividiu. As multipartes que já estão numa base se dividem pelo SAP (`producao dividir_multipartes`, do CLI do SAP 3.0), que grava a qualidade de cada divisão.
+
 ## 2.15.0
 
 A linha de produção editável com o lote rodando. Requer o SAP 3.67.0.

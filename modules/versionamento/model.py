@@ -34,6 +34,10 @@ from urllib.parse import quote
 # Capabilities of /api/info: the model route, and `violations` in a refused save.
 CAPABILITY='repository_model'
 VIOLATIONS='save_violations'
+# Uma parte por feição (decisão do chefe da DGEO de 2026-12-16): a capacidade do serviço
+# e o código da recusa da geometria de várias partes num modelo com `single_part`.
+SINGLE_PART='single_part'
+MULTIPART='multipart_not_allowed'
 # Codes of a refusal, as the service names them.
 DOMAIN='domain'; CHECK='check'; MAX_LENGTH='max_length'; OUT_OF_RANGE='out_of_range'; LIST='list'; IDENTITY='identity_form'
 # Accepted values listed in a `check` reason (LISTED_CODES of the service).
@@ -161,6 +165,9 @@ class ClassRules:
         self.domains=document.get('domains') or {}
         self.required=frozenset(required or ())
         self.digest=document.get('digest')
+        # O modelo aceita uma parte por feição (`single_part`, 2026-12-16): o provedor divide a
+        # geometria de várias partes antes de enviar (`split_parts`).
+        self.single_part=document.get('single_part') is True
         self._sets={}
 
     def rule(self,name):
@@ -365,6 +372,48 @@ class ClassRules:
         if self.identity and self.identity.get('kind')=='uuid':
             lines.append('Identidade: UUID em texto canônico (minúsculas, com hífens).')
         return lines
+
+
+# Uma parte por feição ------------------------------------------------------------------
+
+MULTI_TYPES=('MultiPoint','MultiLineString','MultiPolygon')
+
+
+def split_parts(geometry):
+    """As partes de uma geometria GeoJSON de várias partes, cada uma no MESMO tipo (o
+    `Multi*` de uma parte, a coleção de um membro), na ordem; None quando ela tem uma
+    parte ou nenhuma (a simples, o `Multi*` de uma parte, a nula). É a divisão que o
+    salvamento faz num modelo com `single_part` (decisão do chefe da DGEO de 2026-12-16)."""
+    if not isinstance(geometry,dict): return None
+    kind=geometry.get('type')
+    if kind in MULTI_TYPES:
+        coordinates=geometry.get('coordinates') or []
+        if len(coordinates)<2: return None
+        return [{'type':kind,'coordinates':[part]} for part in coordinates]
+    if kind=='GeometryCollection':
+        members=geometry.get('geometries') or []
+        if len(members)<2: return None
+        return [{'type':kind,'geometries':[m]} for m in members]
+    return None
+
+
+def split_reason(parts):
+    """O motivo, registrado na linhagem, da divisão que o salvamento faz numa feição que já
+    existe e foi editada em `parts` partes. Fixo para o mesmo número de partes: a tentativa
+    repetida depois de resposta perdida se reconhece pelo motivo (`lineage_already_saved`)."""
+    return ('Divisão ao salvar: a geometria editada tinha '+str(parts)+' partes, e o modelo do repositório aceita '
+            'uma parte por feição; cada parte virou uma feição sucessora com os mesmos atributos.')
+
+
+# O que fazer quando o serviço recusa a geometria de várias partes (o plugin divide antes de
+# enviar, então a recusa vem de quem escreveu sem dividir ou de um plugin anterior).
+MULTIPART_HINT=('A classe aceita uma parte por feição (modelo do repositório): divida a feição numa por parte '
+                '("Dividir feição" no painel de versionamento) ou apague as partes a mais, e salve de novo.')
+
+
+def is_multipart_refusal(code,violations=()):
+    """A recusa é da regra de uma parte por feição: o código do erro ou o de uma violação."""
+    return code==MULTIPART or any((v or {}).get('code')==MULTIPART for v in violations or ())
 
 
 def violation_text(violation):

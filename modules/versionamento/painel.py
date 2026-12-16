@@ -1245,7 +1245,10 @@ def undo_last_save(client,serviceBase,repo):
     if unsaved_layers(layers):
         raise ValueError('Salve ou descarte as edições pendentes das camadas antes de desfazer.')
     status=client.request('/repos/'+repo+'/status')
-    result=versioning.undo_save(client,serviceBase,repo,{'expected_generation':status['generation']})
+    # O salvamento que dividiu feições ao salvar (uma parte por feição) não se desfaz
+    # pela metade: o desfazer recusa enquanto o alvo dele for pedaço desse salvamento.
+    result=versioning.undo_save(client,serviceBase,repo,{'expected_generation':status['generation']},
+                                providers=[layer.dataProvider() for layer in layers])
     reload_layers(layers)
     # As marcas de revisão pendentes não foram salvas nem desfeitas: continuam no buffer.
     result['marcas_pendentes']=sorted(layer.name() for layer in layers if review_marks_pending(layer))

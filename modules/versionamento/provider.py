@@ -117,7 +117,7 @@ import tempfile
 import threading
 import time
 from urllib.parse import parse_qsl
-from uuid import uuid4
+from uuid import UUID,uuid4,uuid5
 import weakref
 
 from qgis.PyQt.QtCore import QObject,QTimer,pyqtSignal
@@ -859,15 +859,19 @@ def drop_pending_undo(service,repo):
     except OSError: pass
 
 
-def undo_save(client,service,repo,body):
+def undo_save(client,service,repo,body,providers=()):
     """POST /repos/{repo}/undo nomeando o salvamento a desfazer: o de um desfazer
     que ficou sem resposta, senão o `undoable` de GET /saves. Devolve a resposta do
     serviço (com `replayed` quando o desfazer daquele salvamento já tinha chegado).
-    Sem salvamento a desfazer, vai sem nome e o serviço diz por quê."""
+    Sem salvamento a desfazer, vai sem nome e o serviço diz por quê. O alvo que é
+    pedaço de um salvamento que dividiu feições (`split_save_refusal`, nos registros
+    de `providers`) é recusado com ValueError antes de qualquer pedido de escrita."""
     path='/repos/'+str(repo)
     target=pending_undo(service,repo)
     if target is None:
         target=(client.request(path+'/saves') or {}).get('undoable')
+        refusal=split_save_refusal(providers,target)
+        if refusal: raise ValueError(refusal)
     if target:
         body=dict(body,revision=str(target))
         write_pending_undo(service,repo,target)
@@ -1679,6 +1683,42 @@ class SaveRecord:
     sent: bool=False
     finished: bool=False
     revision: str=None
+    # The features divided at this save in a model of one part per feature
+    # (`_split_existing`): (original dsg_id, [successor ids], revision of the split).
+    # Each split is a save of its own in the service, after the batch.
+    splits: list=field(default_factory=list)
+
+    def revisions(self):
+        """Every service revision this save wrote: the batch and each split."""
+        found={str(self.revision)} if self.revision else set()
+        return found|{str(revision) for _,_,revision in self.splits if revision}
+
+
+# O desfazer do salvamento que dividiu (uma parte por feição, decisão do chefe da DGEO
+# de 2026-12-16): o salvamento no QGIS virou o lote e uma divisão (lineage/split) por
+# feição editada em várias partes, cada uma um salvamento próprio no serviço. O
+# desfazer do serviço volta UM deles (a última divisão primeiro, e o lote só no fim),
+# e o operador que pediu "desfazer o último salvamento" ficaria com parte dele
+# desfeita e parte não. Por isso o desfazer é recusado enquanto o alvo dele for um
+# pedaço desse salvamento.
+SPLIT_UNDO_REFUSAL=('O último salvamento dividiu {lista} em uma feição por parte (o modelo do repositório aceita uma '
+                    'parte por feição), e cada divisão é um salvamento próprio no serviço: o desfazer voltaria só '
+                    'um pedaço dele (a última divisão), e não o salvamento inteiro. Nada foi desfeito. Para voltar '
+                    'atrás, corrija as feições sucessoras (edite ou apague as partes a mais) e salve de novo.')
+
+
+def split_save_refusal(providers,target):
+    """A frase da recusa do desfazer quando `target` (a revisão que o desfazer atingiria) é
+    de um salvamento que dividiu feições ao salvar, em algum dos `providers`; None quando não
+    é (o desfazer segue)."""
+    if not target: return None
+    for provider in providers:
+        for record in getattr(provider,'save_log',None) or []:
+            if record.splits and str(target) in record.revisions():
+                originals=[original for original,_,_ in record.splits]
+                lista=('a feição '+originals[0]) if len(originals)==1 else ('as feições '+', '.join(originals))
+                return SPLIT_UNDO_REFUSAL.format(lista=lista)
+    return None
 
 
 class LocalRefusal(ValueError):
@@ -1726,6 +1766,12 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         # whether the buffer is checked against them before a save (a test
         # turns it off to see the refusal of the service).
         self.rules=None; self.model_check=True; self._violations=[]
+        # Uma parte por feição (2026-12-16): as tentativas de `lineage/split` do salvamento
+        # (`_split_existing`), para a repetida depois de resposta perdida levar o mesmo pedido.
+        self._split_attempts={}
+        # A feição dividida no salvamento -> a primeira sucessora: o redesenho que virou a
+        # alteração dela (`_plan_redraw`) confirma a inclusão no fid da sucessora.
+        self._split_successors={}
         # Recarga dos campos (fase 2 da evolução do modelo): a chave (revisão, digest)
         # do modelo com que os campos foram montados, o relato da última recarga, os
         # caches trocados (fechados com o provedor: um iterador pode estar lendo) e se
@@ -2373,13 +2419,16 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             # again carries the same request_id and is not written twice.
             return (self._service_message(error).rstrip().rstrip('.')+'. Sem resposta, não se sabe se o salvamento foi '
                     'gravado. Salve de novo sem mudar as edições: o mesmo pedido não é gravado duas vezes.')
+        # Uma parte por feição (2026-12-16): a recusa diz o que fazer.
+        hint=(' '+model_rules.MULTIPART_HINT if model_rules.is_multipart_refusal(getattr(error,'code',None),
+                                                                               getattr(error,'violations',None)) else '')
         if getattr(error,'violations',None):
             # Refused by the repository model: one line per feature and field.
-            return (model_rules.refusal_text(error.violations)+' As edições continuam no buffer e podem ser '
+            return (model_rules.refusal_text(error.violations)+hint+' As edições continuam no buffer e podem ser '
                     'corrigidas e salvas de novo.')
         message=self._service_message(error).rstrip()
         if not message.endswith(('.','!','?')): message+='.'
-        return (message+' Nada foi gravado neste salvamento; as edições continuam no buffer e podem ser '
+        return (message+hint+' Nada foi gravado neste salvamento; as edições continuam no buffer e podem ser '
                 'corrigidas e salvas de novo.')
 
     def _label(self,dsg_id):
@@ -2601,6 +2650,89 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         return True
 
     def _send_batch(self,connection,actor,operations):
+        """The save of `operations`, with a geometry of several parts divided first when the
+        repository model holds one part per feature (`_divide_multiparts`): the batch, all or
+        nothing (D026), and then one `lineage/split` per existing feature edited into parts."""
+        operations,splits=self._divide_multiparts(operations)
+        result=self._send_whole(connection,actor,operations)
+        if not splits: return result
+        answer=self._split_existing(connection,splits,result is not None)
+        return result if result is not None else answer
+
+    # Uma parte por feição (decisão do chefe da DGEO de 2026-12-16) -----------------
+
+    def _divide_multiparts(self,operations):
+        """(operações, divisões) do salvamento num modelo com `single_part`: a feição NOVA
+        de N partes vira N feições novas com os mesmos atributos (a primeira fica com a
+        identidade e o fid do buffer; as outras, com identidade derivada dela, a mesma em
+        toda tentativa); a feição que JÁ EXISTE e foi editada em N partes sai do lote e vai
+        a `lineage/split` (`_split_existing`): N sucessoras, a original depreciada."""
+        if self.rules is None or not getattr(self.rules,'single_part',False): return operations,[]
+        kept=[]; splits=[]
+        for operation in operations:
+            parts=model_rules.split_parts((operation.feature or {}).get('geometry')) if operation.verb=='put' else None
+            if not parts:
+                kept.append(operation); continue
+            if self._cache.by_id(operation.dsg_id) is not None:
+                splits.append((operation,parts)); continue
+            for index,geometry in enumerate(parts):
+                dsg_id=operation.dsg_id if index==0 else str(uuid5(UUID(operation.dsg_id),'parte '+str(index)))
+                feature={'id':dsg_id,'properties':dict(operation.feature.get('properties') or {}),'geometry':geometry}
+                kept.append(Operation('put',dsg_id,feature,added_fid=operation.added_fid if index==0 else None,
+                                      changed=operation.changed))
+            QgsMessageLog.logMessage('Feição nova '+operation.dsg_id+' com '+str(len(parts))+' partes: salva em '+
+                                     str(len(parts))+' feições, uma por parte (modelo com uma parte por feição).',
+                                     LOG_TAG,Qgis.MessageLevel.Info)
+        return kept,splits
+
+    def _split_existing(self,connection,splits,saved):
+        """`lineage/split` de cada feição existente editada em várias partes, com os atributos
+        editados em todas as partes e o motivo fixo (`model.split_reason`); a original sai do
+        cache e as sucessoras entram. A recusa diz o que foi gravado (`saved`: o lote antes
+        dela) e o que fazer."""
+        from .painel import lineage_post
+        answer=None; done=[]
+        for operation,parts in splits:
+            properties=dict(operation.feature.get('properties') or {})
+            body={'id':operation.dsg_id,'parts':[{'properties':properties,'geometry':g} for g in parts],
+                  'reason':model_rules.split_reason(len(parts))}
+            try:
+                answer=lineage_post(connection.client,self._parts,'split',body,self._split_attempts)
+            except ServiceError as error:
+                text=self._label(operation.dsg_id)+': a geometria editada tem '+str(len(parts))+' partes, e a divisão '
+                text+='em uma feição por parte (lineage/split) foi recusada: '+self._service_message(error).rstrip().rstrip('.')+'. '
+                if saved or done:
+                    text+='As demais edições deste salvamento foram gravadas'+(' (divididas: '+', '.join(done)+')' if done else '')+'; '
+                    text+='esta feição continua no buffer, com a geometria de várias partes. '
+                else:
+                    text+='Nada foi gravado; as edições continuam no buffer. '
+                text+=model_rules.MULTIPART_HINT
+                raise LocalRefusal(text,violations=getattr(error,'violations',None)) from None
+            ids=[str(i) for i in (answer.get('parts') or [])] if isinstance(answer,dict) else []
+            # O desfazer recusa enquanto o alvo dele for esta divisão ou o lote deste
+            # salvamento (`split_save_refusal`).
+            if self._save is not None:
+                self._save.splits.append((operation.dsg_id,ids,answer.get('revision') if isinstance(answer,dict) else None))
+            before=answer.get('expected_generation') if isinstance(answer,dict) else None
+            after=answer.get('generation') if isinstance(answer,dict) else None
+            if before is not None and after is not None:
+                # Escrita desta camada: a geração segue por ela, como num salvamento.
+                repository_state(self._parts['service'],self._parts['repo']).record(int(before),int(after),self._parts['dataset'],self._writer)
+                with self._loader.lock:
+                    self._loader.generation=int(after)
+            self._edit_bases.pop(operation.dsg_id,None)
+            self._cache.remove(operation.dsg_id)
+            if ids: self._split_successors[operation.dsg_id]=ids[0]
+            self._count+=len(ids)-1
+            self._refresh_many(connection,[{'id':dsg_id,'properties':properties,'geometry':parts[k]}
+                                           for k,dsg_id in enumerate(ids) if k<len(parts)])
+            done.append(operation.dsg_id)
+            QgsMessageLog.logMessage('Feição '+operation.dsg_id+' editada em '+str(len(parts))+' partes: dividida '
+                                     '(lineage/split) em '+', '.join(ids)+'; a original foi depreciada.',
+                                     LOG_TAG,Qgis.MessageLevel.Info)
+        return answer
+
+    def _send_whole(self,connection,actor,operations):
         """One POST /features for every operation: all written, or nothing (D026)."""
         record=self._save
         inserts=[]; updates=[]; deletes=[]; before={}
@@ -2905,6 +3037,9 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                     redirected=adjust.redirected(feature.id())
                     dsg_id=adjust.merged(feature.id()) or (redirected[0] if redirected is not None else dsg_id)
                 row=self._cache.by_id(str(dsg_id)) if dsg_id is not None else None
+                if row is None and str(dsg_id) in self._split_successors:
+                    # Dividida no salvamento (uma parte por feição): a primeira sucessora.
+                    dsg_id=self._split_successors[str(dsg_id)]; row=self._cache.by_id(dsg_id)
                 if row is None:
                     self.pushError('Feição adicionada sem leitura de volta do serviço; recarregue a camada.')
                     return False,features
@@ -2952,7 +3087,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         connection=self._connection()
         body={'expected_generation':self._effective_generation()}
         if connection.actor(): body['actor']=connection.actor()
-        result=undo_save(connection.client,self._parts['service'],self._parts['repo'],body)
+        result=undo_save(connection.client,self._parts['service'],self._parts['repo'],body,providers=(self,))
         self.reload_from_service()
         return result
 
