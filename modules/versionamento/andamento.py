@@ -49,7 +49,7 @@ OPERATION_ROUTES={
                 r'/versionamento/atividade/[^/]+/campo/finalizar_com_servidor'),
     'atualizar':(r'/versionamento/atividade/[^/]+/atualizar',),
     'concluir_merge_com_perda':(r'/versionamento/atividade/[^/]+/concluir_merge_com_perda',),
-    'inicia':(r'/distribuicao/inicia',),
+    'inicia':(r'/distribuicao/inicia',r'/distribuicao/proximo'),
     'iniciar_modo_local':(r'/gerencia_producao/iniciar_modo_local',),
     'descarte':(r'/versionamento/repositorio/[^/]+/descartar',),
     'soltar_atividades_do_usuario':(r'/perigo/atividades/usuario/[^/]+',),

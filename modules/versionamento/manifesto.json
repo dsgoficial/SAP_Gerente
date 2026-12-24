@@ -2,7 +2,7 @@
  "alteracoes_nao_commitadas": [],
  "arquivos": {
   "__init__.py": "e375e3b3ef805a33c950bafe96f3585f81774d2945c5394e94abd9d20e19128c",
-  "andamento.py": "b3d301616ce0ec239799c6bb581ba468b02c26e992f06e4b125cc83c06147094",
+  "andamento.py": "e7987abd14045766062235ff744e85c0bde1ca16feccff8ebdc4c53ccb621e0e",
   "camadas.py": "adf30867474605a2e73e4f9545c17f01e800d90c37a14dc4973c7630a4cb9419",
   "campo.py": "54a33018f5981fb2523a4ad1300a8197f2f0b8dc31a3d45f18e5c33d1f863926",
   "client.py": "ece597ef6498570a6ab9331c9d52c8c9c0c2792b0421c3f425d59c0a3d8c963b",
@@ -28,6 +28,6 @@
   "validation.py": "72adbc1396290ead1cc3035e72580797e42de46af28d10b307a1201762a902f4",
   "values.py": "f936ef3bfa0c9f479b37382051cb660c7b9b5318d2b535486c056313c7b3189d"
  },
- "commit_operador": "d08981decb005d89def9a46b115464a9276a35d2",
+ "commit_operador": "8d03a4d6d964962ef1aa108b74a421cc8da95a67",
  "origem": "SAP_Operador/modules/versionamento"
 }

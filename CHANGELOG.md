@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2.17.0
+
+O próximo trabalho entre todos os modos (SAP 3.0 3.81.0). O SAP não passa a exigir esta versão.
+
+- A cópia do versionamento sai do SAP Operador 4.17.0: o acompanhamento reconhece o `/distribuicao/proximo` como o início da atividade. No SAP Gerente nada muda na tela; a versão sobe porque a cópia é a mesma do SAP Operador.
+
 ## 2.16.0
 
 Uma parte por feição (decisão do chefe da DGEO de 2026-12-16). Vale com o SAP 3.71.0.
