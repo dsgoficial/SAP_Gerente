@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2.18.0
+
+- A cópia do versionamento do SAP Operador 4.18.0 reaproveita o catálogo e o modelo ao abrir as camadas, negocia páginas DSGP1 de até 5.000 feições e aceita shuffle-v1 e Zstandard. O acompanhamento continua em modo de consulta.
+- A cópia incorpora também o aviso do Operador 4.17.1 ao sair da fila de finalização do lote.
+
 ## 2.17.0
 
 O próximo trabalho entre todos os modos (SAP 3.0 3.81.0). O SAP não passa a exigir esta versão.

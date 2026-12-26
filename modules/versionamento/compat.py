@@ -42,6 +42,7 @@ REQUIRED_CAPABILITIES=(
 # classes) and the refusals of a save listed per feature and field.
 OPTIONAL_CAPABILITIES=(
     'features_dsgp1',
+    'features_dsgp1_shuffle_v1',
     'repository_model',
     'save_violations',
 )

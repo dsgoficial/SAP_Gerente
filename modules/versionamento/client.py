@@ -14,10 +14,15 @@ O JSON do Python preserva os inteiros de 64 bits com sinal.
 import json
 import gzip
 import io
+from functools import lru_cache
+from http.client import IncompleteRead
+import sys
 import zlib
 from urllib.error import HTTPError
-from urllib.parse import quote,urlencode,urlsplit
+from urllib.parse import parse_qs,quote,urlencode,urlsplit
 from urllib.request import Request,urlopen
+
+from .feature_page import FEATURE_BYTES,FEATURE_VERTICES,LEGACY_LIMIT,PAGE_BYTES,PAGE_LIMIT,PAGE_VERTICES
 
 # Rota do repasse no SAP (contrato-sap.md, seção 5).
 SERVICE_ROUTE='/api/versionamento/servico'
@@ -103,16 +108,70 @@ def _refusal(error,limit=1024*1024):
     return message,code,violations,(answer if isinstance(answer,dict) else None)
 
 
+@lru_cache(maxsize=1)
+def _zstd():
+    """Usa a biblioteca do QGIS, sem instalar pacote Python ou procurar DLL na pasta do projeto."""
+    try:
+        import ctypes
+        if sys.platform=='win32':
+            from pathlib import Path
+            executable=Path(sys.executable)
+            paths=[executable.with_name('zstd.dll')] if executable.is_absolute() else []
+            core=sys.modules.get('qgis.core')
+            if core is not None:
+                prefix=Path(core.QgsApplication.prefixPath())
+                if prefix.is_absolute() and prefix.parent.name.lower()=='apps':
+                    paths.append(prefix.parent.parent/'bin'/'zstd.dll')
+            path=next((str(p) for p in paths if p.is_file()),None)
+            if not path: return None
+        else:
+            from ctypes.util import find_library
+            path=find_library('zstd')
+            if not path: return None
+        lib=ctypes.CDLL(path)
+        lib.ZSTD_decompressBound.argtypes=[ctypes.c_char_p,ctypes.c_size_t]
+        lib.ZSTD_decompressBound.restype=ctypes.c_ulonglong
+        lib.ZSTD_decompress.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.c_char_p,ctypes.c_size_t]
+        lib.ZSTD_decompress.restype=ctypes.c_size_t
+        lib.ZSTD_isError.argtypes=[ctypes.c_size_t]
+        lib.ZSTD_isError.restype=ctypes.c_uint
+    except (ImportError,AttributeError,OSError):
+        return None
+    return lib
+
+
+def _decompress(content,coding,budget):
+    """O teto vale sobre o DSGP/1 descomprimido, inclusive quando o quadro omite o tamanho."""
+    if coding=='gzip':
+        with gzip.GzipFile(fileobj=io.BytesIO(content)) as stream: content=stream.read(budget+1)
+    elif coding=='zstd' and _zstd() is not None:
+        import ctypes
+        lib=_zstd()
+        bound=lib.ZSTD_decompressBound(content,len(content))
+        if not bound or bound==2**64-1: raise ValueError('Quadro Zstandard inválido.')
+        buffer=ctypes.create_string_buffer(min(bound,budget+1))
+        size=lib.ZSTD_decompress(buffer,len(buffer),content,len(content))
+        if lib.ZSTD_isError(size): raise ValueError('Página Zstandard inválida ou acima do limite.')
+        content=buffer[:size]
+    elif coding!='identity': raise ServiceError('Codificação HTTP não suportada pelo cliente.')
+    if len(content)>budget: raise ServiceError('Página descomprimida excede orçamento do cliente.')
+    return content
+
+
 class Client:
     def __init__(self,url,token='',reauth=None):
         self.url=check_url(url)
         self._token=token
         self._reauth=reauth
+        self.renewals=0
         self.binary_features=False
+        self.shuffle_features=False
+        self.page_features=LEGACY_LIMIT
+        self.page_vertices=PAGE_VERTICES
         # Orçamento da página binária (decisão de 2026-12-05): a de várias
         # feições e a de uma feição só, no teto de uma geometria, como o
         # `/info` anuncia; sem anúncio (serviço anterior), 2 MiB nas duas.
-        self.page_bytes=self.feature_page_bytes=2097152
+        self.page_bytes=self.feature_page_bytes=PAGE_BYTES
         self.feature_vertices=None
 
     @property
@@ -129,8 +188,11 @@ class Client:
     def _retry(self,error):
         """Um 401 com renovação de login disponível: renova e diz se vale repetir."""
         if error.code!=401 or not callable(self._reauth): return False
-        try: return bool(self._reauth())
+        try:
+            if not self._reauth(): return False
         except Exception: return False
+        self.renewals+=1
+        return True
 
     def sap_base(self):
         """Base das rotas do SAP (`<servidor SAP>/api`), tirada do endereço do repasse: as
@@ -200,49 +262,65 @@ class Client:
         text=None if body is None else json.dumps(body,ensure_ascii=False,allow_nan=False)
         result=json.loads(self.request_text(path,text,method))
         if path=='/info':
-            self.binary_features='features_dsgp1' in result.get('capabilities',[])
+            capabilities=result.get('capabilities')
+            if not isinstance(capabilities,list): capabilities=[]
+            self.binary_features='features_dsgp1' in capabilities
+            self.shuffle_features=self.binary_features and 'features_dsgp1_shuffle_v1' in capabilities
             limits=result.get('limits') if isinstance(result.get('limits'),dict) else {}
-            def positive(key,default):
+            def positive(key,default,ceiling):
                 value=limits.get(key)
-                return value if type(value) is int and value>0 else default
-            self.page_bytes=positive('binary_page_bytes',2097152)
-            self.feature_page_bytes=max(self.page_bytes,positive('binary_feature_bytes',self.page_bytes))
-            self.feature_vertices=positive('geometry_vertices',None)
+                return min(value,ceiling) if type(value) is int and value>0 else default
+            self.page_features=positive('page_features_max',LEGACY_LIMIT,PAGE_LIMIT if self.binary_features else LEGACY_LIMIT)
+            self.page_bytes=positive('binary_page_bytes',PAGE_BYTES,PAGE_BYTES)
+            self.page_vertices=positive('binary_page_vertices',PAGE_VERTICES,PAGE_VERTICES)
+            self.feature_page_bytes=positive('binary_feature_bytes',self.page_bytes,FEATURE_BYTES)
+            self.feature_vertices=positive('geometry_vertices',self.page_vertices,FEATURE_VERTICES)
         return result
 
     def feature_page(self,path,materialize_geometry=True):
         from . import values
+        params=parse_qs(urlsplit(path).query)
+        limit=min(self.page_features,int(params.get('limit',[self.page_features])[0]))
         if not self.binary_features:
-            try:return values.loads(self.request_text(path))
+            try:
+                page=values.loads(self.request_text(path))
+                if not isinstance(page,dict) or not isinstance(page.get('items'),list) or len(page['items'])>limit:
+                    raise ValueError('Quantidade de feições inválida.')
+                return page
             except ServiceError:raise
             except (ValueError,RecursionError) as error:
                 raise ServiceError('Página JSON recebida inválida ou incompleta: '+str(error)) from None
         from .feature_page import decode,MEDIA_TYPE
+        shuffle=self.shuffle_features and params.get('map_geometry')==['false']
+        suffix='format=dsgp1'+('&packing=shuffle-v1' if shuffle else '')
+        encodings='gzip, zstd' if _zstd() is not None else 'gzip'
         for attempt in (0,1):
-            request=Request(self.url+path+('&' if '?' in path else '?')+'format=dsgp1',
-                            headers=self._headers({'Accept':MEDIA_TYPE,'Accept-Encoding':'gzip'}))
+            request=Request(self.url+path+('&' if '?' in path else '?')+suffix,
+                            headers=self._headers({'Accept':MEDIA_TYPE,'Accept-Encoding':encodings}))
             try:
                 with urlopen(request,timeout=READ_TIMEOUT) as response:
                     if response.headers.get_content_type()!=MEDIA_TYPE:
                         raise ServiceError('Tipo de página incompatível com o serviço.')
                     # Uma feição acima do orçamento da página vem sozinha, até o teto anunciado.
-                    budget=self.feature_page_bytes
-                    content=response.read(budget+1)
-                    if len(content)>budget: raise ServiceError('Página binária excede orçamento do cliente.')
-                    coding=response.headers.get('Content-Encoding','identity')
-                    if coding=='gzip':
-                        with gzip.GzipFile(fileobj=io.BytesIO(content)) as stream: content=stream.read(budget+1)
-                    elif coding!='identity': raise ServiceError('Codificação HTTP não suportada pelo cliente.')
-                    if len(content)>budget: raise ServiceError('Página descomprimida excede orçamento do cliente.')
+                    budget=max(self.page_bytes,self.feature_page_bytes)
+                    coding=response.headers.get('Content-Encoding','identity').strip().lower()
+                    # Fluxos incompressíveis podem crescer um pouco no transporte.
+                    wire=budget if coding=='identity' else budget+budget//128+1024
+                    content=response.read(wire+1)
+                    if len(content)>wire: raise ServiceError('Página binária excede orçamento do cliente.')
+                    length=response.headers.get('Content-Length')
+                    if length is not None and int(length)!=len(content): raise ValueError('Tamanho HTTP divergente.')
+                    content=_decompress(content,coding,budget)
                     return decode(content,values.loads,materialize_geometry,self.page_bytes,
-                                  self.feature_page_bytes,self.feature_vertices)
+                                  self.feature_page_bytes,self.feature_vertices,max_features=limit,
+                                  max_vertices=self.page_vertices,allow_shuffle=shuffle,dataset=params.get('dataset',[None])[0])
             except HTTPError as error:
                 if attempt==0 and self._retry(error): continue
                 message,code,_,_=_refusal(error)
                 raise ServiceError(message,error.code,None,code) from None
             except ServiceError:
                 raise
-            except (EOFError,gzip.BadGzipFile,zlib.error,ValueError) as error:
+            except (EOFError,IncompleteRead,gzip.BadGzipFile,zlib.error,ValueError) as error:
                 raise ServiceError('Página recebida inválida ou incompleta: '+str(error)) from None
             except OSError as error:
                 raise ServiceError('Servidor SAP inacessível: '+str(getattr(error,'reason',error))) from None

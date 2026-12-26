@@ -1,8 +1,8 @@
 """Vector data provider `dsgversioning`: one dataset of a repository served by DSG Versioning.
 
 SAP 3.0 (contrato-sap.md, seção 7): portado de
-`versionamento/qgis_plugin/dsg_versioning_qgis/provider.py` com o cache local e
-o canal DSGP/1 intactos. O que mudou: o cliente fala com o repasse do SAP
+`versionamento/qgis_plugin/dsg_versioning_qgis/provider.py` com cache local e
+DSGP/1 negociado por serviço. O cliente fala com o repasse do SAP
 (`<servidor SAP>/api/versionamento/servico`) com o token do SAP e sem `actor`
 (o SAP põe o `X-Dsg-Actor`); o endereço da camada passa a ser lido pelo
 `QgsDataSourceUri` do QGIS, com `schema` e `table` da camada do pacote, para
@@ -106,6 +106,7 @@ atrás do modelo cai na recusa de geração vencida, e a releitura a põe em dia
 """
 import atexit
 import base64
+from contextvars import ContextVar
 from dataclasses import dataclass,field
 from datetime import datetime,timedelta,timezone
 import hashlib
@@ -129,12 +130,12 @@ from qgis.core import (Qgis,QgsAbstractFeatureIterator,QgsAbstractFeatureSource,
 from qgis.PyQt.QtCore import QMetaType
 
 from .client import REQUEST_REUSED,Client,ServiceError,check_url,query,refusal_message
+from .feature_page import PAGE_LIMIT
 from . import compat
 from . import model as model_rules
 from . import values
 
 PROVIDER_KEY='dsgversioning'
-PAGE_LIMIT=500
 ID_FIELD='dsg_id'
 CACHE_DIRECTORY=Path(tempfile.gettempdir())/'sap_versionamento_qgis'
 LOAD_ATTEMPTS=3
@@ -411,6 +412,72 @@ def fill_born_before(layer,provider):
 
 def connection_for(url):
     with _connections_lock: return _connections.get(check_url(url))
+
+
+# O QGIS instancia o provedor dentro do construtor de QgsVectorLayer. Só essa
+# chamada síncrona enxerga os metadados, nunca uma recarga ou uma leitura.
+_opening=ContextVar('sap_versionamento_opening',default=None)
+
+
+class LoginRenewed(ServiceError):
+    """A autenticação foi renovada durante a abertura do conjunto."""
+
+
+class _OpeningBatch:
+    def __init__(self,connection,repo,readOnly):
+        self.connection=connection
+        self.repo=str(repo)
+        self.readOnly=bool(readOnly)
+        self.path='/repos/'+self.repo
+        self.failed=None
+        connection.capabilities()
+        self.status=self._status()
+        client=connection.client
+        self.renewals=client.renewals
+        self.login=hashlib.sha256(client.token.encode()).digest()
+        datasets=values.loads(client.request_text(self.path+'/datasets'))['datasets']
+        self.specs={item['name']:item for item in datasets if not item.get('retired')}
+        self.document,self.required=connection.repository_model(self.repo)
+        self.key=connection.models.key(self.repo)
+
+    def _status(self):
+        status=self.connection.client.request(self.path+'/status')
+        if status.get('repo_id',self.repo)!=self.repo or type(status.get('generation')) is not int:
+            raise ServiceError('Identidade ou geração do clone inválida.')
+        return {k:status.get(k) for k in ('generation','parent_id','closed','clone_seq','model_rev',
+                                          'model_digest','model_behind','responsible')}
+
+    def _check(self):
+        client=self.connection.client
+        if client.renewals!=self.renewals:
+            raise LoginRenewed('O acesso mudou ao abrir as camadas. Abra a atividade novamente.')
+        if (connection_for(client.url) is not self.connection or
+            hashlib.sha256(client.token.encode()).digest()!=self.login or
+            self.connection.models.key(self.repo)!=self.key):
+            raise ServiceError('A conexão, o acesso ou o modelo mudou ao abrir as camadas. Abra a atividade novamente.')
+
+    def create(self,constructor,uri,name):
+        self._check()
+        token=_opening.set(self)
+        try:
+            layer=constructor(uri,name,PROVIDER_KEY)
+        finally:
+            _opening.reset(token)
+        if self.failed: raise self.failed
+        return layer
+
+    def finish(self):
+        self._check()
+        if self._status()!=self.status:
+            raise ServiceError('O clone ou o modelo mudou ao abrir as camadas. Abra a atividade novamente.')
+        self._check()
+
+
+def openingBatch(service,repo,readOnly):
+    """Uma abertura do pacote. O catálogo e as regras valem apenas nesta geração."""
+    connection=connection_for(service)
+    if connection is None: return None
+    return _OpeningBatch(connection,repo,readOnly)
 
 
 def make_uri(service,repo,dataset,schema='',table=None,subset='',read_only=False):
@@ -1360,7 +1427,7 @@ class Loader:
                         while True:
                             check_cancelled(feedback)
                             page=client.feature_page('/repos/'+self.parts['repo']+'/features'+query(
-                                dataset=self.parts['dataset'],ids=json.dumps(chunk),after=after,limit=500,map_geometry='false'),
+                                dataset=self.parts['dataset'],ids=json.dumps(chunk),after=after,limit=client.page_features,map_geometry='false'),
                                 materialize_geometry=not getattr(self.cache,'native',False))
                             check_cancelled(feedback)
                             generation=int(page['generation'])
@@ -1387,7 +1454,7 @@ class Loader:
             try:
                 while True:
                     check_cancelled(feedback)
-                    parameters=dict(dataset=self.parts['dataset'],after=after,limit=PAGE_LIMIT,map_geometry='false')
+                    parameters=dict(dataset=self.parts['dataset'],after=after,limit=client.page_features,map_geometry='false')
                     if rect is not None: parameters['bbox']=','.join(repr(float(v)) for v in rect)
                     page=client.feature_page('/repos/'+self.parts['repo']+'/features'+query(**parameters),
                         materialize_geometry=not getattr(self.cache,'native',False))
@@ -1805,6 +1872,8 @@ class DsgVersioningProvider(QgsVectorDataProvider):
             # dataChanged: that signal is what brings the service state back.
             self.dataChanged.connect(self._data_changed)
         except (ServiceError,ValueError,KeyError,sqlite3.Error) as error:
+            batch=_opening.get()
+            if batch is not None and isinstance(error,ServiceError): batch.failed=error
             message=str(error) or type(error).__name__
             self.setError(QgsError('Versionamento do SAP: '+message,PROVIDER_KEY))
             self.open_error=message
@@ -1825,11 +1894,21 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         connection=self._connection(); client=connection.client
         # Refuses a service without the capabilities this plugin needs.
         connection.capabilities()
-        spec=self._read_spec(client)
+        batch=_opening.get()
+        if batch is None:
+            spec=self._read_spec(client)
+            self.rules=self._read_rules(connection,spec)
+            self._model_key=self._probe_key(connection)
+        else:
+            if (batch.connection is not connection or batch.repo!=self._parts['repo'] or
+                    batch.readOnly!=self._read_only):
+                raise ServiceError('A conexão, o clone ou a permissão mudou ao abrir as camadas.')
+            spec=batch.specs.get(self._parts['dataset'])
+            if spec is None: raise ValueError('Classe '+self._parts['dataset']+' ausente no repositório.')
+            self.rules=None if batch.document is None else model_rules.class_rules(batch.document,batch.required,spec)
+            self._model_key=batch.key
         self._dataset=spec
         self._specs=normal_specs(spec)
-        self.rules=self._read_rules(connection,spec)
-        self._model_key=self._probe_key(connection)
         self._fields=self._build_fields(self._specs,self.rules)
         if spec.get('geometry_type'):
             self._geometry_type=spec['geometry_type']; self._z=bool(spec.get('z'))
@@ -1844,6 +1923,8 @@ class DsgVersioningProvider(QgsVectorDataProvider):
         self._loader=Loader(self._parts,self._cache,self._z,self._writer)
         self._loader.resets=1
         self._fill_initial(client)
+        if batch is not None and self._loader.generation!=batch.status['generation']:
+            raise ServiceError('A geração do clone mudou ao abrir as camadas. Abra a atividade novamente.')
         self.open_stats['seconds']=time.perf_counter()-started
 
     def _read_spec(self,client):
@@ -2952,7 +3033,7 @@ class DsgVersioningProvider(QgsVectorDataProvider):
                 after=''
                 while True:
                     page=connection.client.feature_page(self._path('/features')+query(
-                        dataset=self._parts['dataset'],ids=json.dumps(chunk),after=after,limit=500,map_geometry='false'),
+                        dataset=self._parts['dataset'],ids=json.dumps(chunk),after=after,limit=connection.client.page_features,map_geometry='false'),
                         materialize_geometry=not native)
                     for item in page['items']: stored[str(item['feature']['id'])]=item
                     following=page.get('next')

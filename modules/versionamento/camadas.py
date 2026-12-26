@@ -111,7 +111,7 @@ def abrirCamadas(serviceBase,versionamento,camadas,addToProject=True,somenteLeit
     byName={}
     for item in (versionamento or {}).get('datasets') or []:
         byName.setdefault(item.get('nome'),item.get('dataset'))
-    loaded=[];missing=[];opened=[]
+    loaded=[];missing=[];targets=[]
     project=QgsProject.instance()
     for camada in camadas:
         schema=camada.get('schema') or ''; nome=camada.get('nome')
@@ -120,16 +120,35 @@ def abrirCamadas(serviceBase,versionamento,camadas,addToProject=True,somenteLeit
             missing.append((nome,'sem dataset no repositório da atividade'))
             continue
         uri=versioning.make_uri(serviceBase,versionamento['repo_id'],dataset,schema,nome,read_only=somenteLeitura)
-        layer=QgsVectorLayer(uri,nome,versioning.PROVIDER_KEY)
-        if not layer.isValid():
-            reason=getattr(layer.dataProvider(),'open_error',None) or layer.error().summary() or 'camada inválida'
-            missing.append((nome,reason))
-            QgsMessageLog.logMessage('Camada '+str(nome)+' não abriu pelo versionamento: '+str(reason),LOG_TAG,Qgis.MessageLevel.Warning)
-            continue
+        targets.append((uri,nome))
+    def openTargets():
+        opened=[]; errors=[]
+        batch=versioning.openingBatch(serviceBase,versionamento['repo_id'],somenteLeitura) if len(targets)>1 else None
+        for uri,nome in targets:
+            layer=batch.create(QgsVectorLayer,uri,nome) if batch else QgsVectorLayer(uri,nome,versioning.PROVIDER_KEY)
+            if not layer.isValid():
+                reason=getattr(layer.dataProvider(),'open_error',None) or layer.error().summary() or 'camada inválida'
+                errors.append((nome,reason))
+                QgsMessageLog.logMessage('Camada '+str(nome)+' não abriu pelo versionamento: '+str(reason),LOG_TAG,Qgis.MessageLevel.Warning)
+                continue
+            opened.append(layer)
+        if batch: batch.finish()
+        return opened,errors
+
+    try:
+        try: opened,errors=openTargets()
+        except versioning.LoginRenewed:
+            # Descartar tudo da sessão anterior, inclusive o catálogo já lido.
+            opened,errors=openTargets()
+    except (ValueError,KeyError,TypeError) as error:
+        return [],missing+[(nome,str(error)) for _,nome in targets]
+    # A primeira camada só entra no projeto após conferir o conjunto inteiro.
+    missing.extend(errors)
+    for layer in opened:
         versioning.attach_layer(layer)
         if addToProject:
             project.addMapLayer(layer)
-        loaded.append(layer.id()); opened.append(layer)
+        loaded.append(layer.id())
     if loaded and not somenteLeitura:
         reports=conferirSalvamentosPendentes(serviceBase,versionamento['repo_id'])
         # O salvamento em partes concluído agora entrou no clone depois de as

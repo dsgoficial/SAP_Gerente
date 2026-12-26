@@ -30,6 +30,10 @@ import time
 
 IN_PROGRESS='operacao_em_andamento'
 REFUSAL='recusa_versionamento'
+# A FILA DO LOTE (decisão do chefe da DGEO de 2026-12-24): o SAP leva ao lote uma
+# conclusão de cada vez. Quem espera ouve o mesmo 409, com esta etapa e sem tarefa
+# nenhuma no serviço: quem para de esperar sai da fila, e a atividade continua aberta.
+QUEUE_STAGE='espera_da_vez'
 
 FIRST_INTERVAL=2.0
 MAX_INTERVAL=10.0
@@ -72,6 +76,7 @@ STAGE_LABELS={
     'merge_aplicacao':'aplicação da integração no lote',
     'clone':'criação do clone da atividade',
     'descarte':'descarte do clone',
+    QUEUE_STAGE:'espera da vez no lote',
 }
 
 # A INTEGRAÇÃO DO LOTE NA BASE (decisão do chefe da DGEO de 2026-12-07): na
@@ -128,7 +133,7 @@ def is_integration(data=None):
 
 class WaitStopped(Exception):
     """A espera parou (o operador clicou em "Parar de esperar", ou o teto de horas
-    passou) e a operação continua no servidor. O aviso já saiu (`warned`): quem
+    passou) e a operação continua no servidor, ou saiu da fila do lote. O aviso já saiu (`warned`): quem
     chama não mostra outra caixa. `data` são os dados do último 409."""
     def __init__(self,message,data=None,reason='parou'):
         super().__init__(message)
@@ -196,6 +201,11 @@ def ceiling_hours():
     return hours if hours>0 else DEFAULT_CEILING_HOURS
 
 
+def in_queue(data):
+    """True quando a operação só espera a vez na fila do lote: nada dela corre no servidor."""
+    return (data or {}).get('etapa')==QUEUE_STAGE
+
+
 def operation_label(data):
     operation=(data or {}).get('operacao')
     label=(INTEGRATION_OPERATION_LABELS.get(operation) if is_integration(data) else None) or OPERATION_LABELS.get(operation)
@@ -243,6 +253,9 @@ def stopped_text(data,reason='parou',hours=None):
         head='A espera passou de {0} h e parou.'.format(_hours(hours))
     else:
         head='Você parou de esperar.'
+    if in_queue(data):
+        return ('{0} A vez da sua atividade no lote ainda não tinha chegado: ela sai da fila e continua aberta. '
+                'Para finalizar, clique de novo no mesmo botão.').format(head)
     return ('{0} {1} continua no servidor ({2}). Para retomar a espera, clique de novo no mesmo botão: '
             'o servidor confere a mesma tarefa, sem refazer o que já fez.').format(head,what,where[0].lower()+where[1:])
 
@@ -253,14 +266,17 @@ def _hours(hours):
 
 
 def label_text(data,elapsed,next_in=None,note=None):
-    lines=['{0} continua no servidor.'.format(operation_label(data)),stage_text(data)]
+    queue=in_queue(data)
+    lines=(['Outra atividade do mesmo lote está sendo finalizada, e a sua vez vem depois.'] if queue else
+           ['{0} continua no servidor.'.format(operation_label(data)),stage_text(data)])
     phase=phase_text(data)
     if phase: lines.append(phase)
     waiting='Esperando há '+elapsed_text(elapsed)+'.'
     if next_in is not None: waiting+=' Nova consulta em '+elapsed_text(next_in)+'.'
     lines.append(waiting)
     if note: lines.append(note)
-    lines.append('Parar de esperar não cancela a operação: ela segue no servidor.')
+    lines.append('Parar de esperar tira a sua atividade da fila, e ela continua aberta.' if queue else
+                 'Parar de esperar não cancela a operação: ela segue no servidor.')
     return '\n'.join(lines)
 
 
@@ -362,7 +378,8 @@ class _Waiter:
             self.manager.deleteLater()
             _state['active']=None; _state['last']=self
         if isinstance(self.error,WaitStopped):
-            QtWidgets.QMessageBox.warning(self.parent,'Operação continua no servidor',self.error.message)
+            title='Atividade fora da fila' if in_queue(self.error.data) else 'Operação continua no servidor'
+            QtWidgets.QMessageBox.warning(self.parent,title,self.error.message)
         if self.error is not None: raise self.error
         return self.result
 

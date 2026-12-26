@@ -25,6 +25,11 @@ TYPES = [None, 'Point', 'LineString', 'Polygon', 'MultiPoint', 'MultiLineString'
 # service announces no ceiling (an earlier service: the same budget).
 PAGE_BYTES = 2097152
 PAGE_VERTICES = 100000
+PAGE_LIMIT = 5000
+LEGACY_LIMIT = 500
+FEATURE_BYTES = 66 * 1024 * 1024
+FEATURE_VERTICES = 2000000
+SHUFFLE = 'delta-i32-shuffle-v1'
 
 
 def _strict_json(text):
@@ -34,15 +39,21 @@ def _strict_json(text):
 
 
 def decode(data, parse_attributes=_strict_json, materialize_geometry=True, max_bytes=PAGE_BYTES,
-           max_feature_bytes=None, max_feature_vertices=None):
+           max_feature_bytes=None, max_feature_vertices=None, *, max_features=LEGACY_LIMIT,
+           max_vertices=PAGE_VERTICES, allow_shuffle=False, dataset=None):
     try:
-        return _decode(data,parse_attributes,materialize_geometry,max_bytes,
-                       max(max_bytes,max_feature_bytes or max_bytes),max(PAGE_VERTICES,max_feature_vertices or PAGE_VERTICES))
+        page_bytes=min(PAGE_BYTES,max_bytes)
+        page_vertices=min(PAGE_VERTICES,max_vertices)
+        return _decode(data,parse_attributes,materialize_geometry,page_bytes,
+                       min(FEATURE_BYTES,max_feature_bytes or page_bytes),
+                       min(FEATURE_VERTICES,max_feature_vertices or page_vertices),
+                       min(PAGE_LIMIT,max_features),page_vertices,allow_shuffle,dataset)
     except (KeyError,TypeError,IndexError,OverflowError,struct.error,AttributeError,RecursionError) as error:
         raise ValueError('Página binária inválida ou incompatível.') from error
 
 
-def _decode(data, parse_attributes, materialize_geometry, max_bytes, max_feature_bytes, max_feature_vertices):
+def _decode(data, parse_attributes, materialize_geometry, max_bytes, max_feature_bytes, max_feature_vertices,
+            max_features, max_vertices, allow_shuffle, dataset):
     def require(condition):
         if not condition:
             raise ValueError('Página binária inválida ou incompatível.')
@@ -53,12 +64,13 @@ def _decode(data, parse_attributes, materialize_geometry, max_bytes, max_feature
     require(length % 8 == 0 and base <= len(data))
     head = _strict_json(data[8:base].decode('utf-8-sig'))
     n = head.get('count')
-    require(type(head.get('version')) is int and head['version'] == 1 and type(n) is int and 0 <= n <= 500)
+    require(type(head.get('version')) is int and head['version'] == 1 and type(n) is int and 0 <= n <= max_features)
     # Above the page budget only a page of one feature.
     require(len(data) <= max_bytes or n == 1)
-    vertex_budget = max_feature_vertices if n == 1 else PAGE_VERTICES
+    vertex_budget = max_feature_vertices if n == 1 else max_vertices
     require(type(head.get('generation')) is int and head['generation'] >= 0)
     require(isinstance(head.get('dataset'), str) and (head.get('next') is None or isinstance(head['next'], str)))
+    require(dataset is None or head['dataset']==dataset)
     require(isinstance(head.get('schema'),str) and re.fullmatch('[0-9a-f]{64}',head['schema']) is not None)
     ranges = []
 
@@ -79,19 +91,40 @@ def _decode(data, parse_attributes, materialize_geometry, max_bytes, max_feature
     def geometry(g):
         require(isinstance(g, dict))
         kind, dims, encoding = g.get('type'), g.get('dimensions'), g.get('encoding')
-        require(type(kind) is int and 0 <= kind <= 6 and dims in (2, 3) and type(g.get('srid')) is int)
+        require(type(kind) is int and 0 <= kind <= 6 and type(dims) is int and dims in (2, 3) and type(g.get('srid')) is int)
+        shuffled = encoding == SHUFFLE
+        if shuffled:
+            require(allow_shuffle and head.get('map') is None)
+            encoding = 'delta-i32'
         require(encoding in ('f64', 'delta-i32', 'delta-i64'))
         require(encoding == 'f64' or (dims == 2 and g['srid'] in (4326, 4674)))
         fmt = {'f64': '<d', 'delta-i32': '<i', 'delta-i64': '<q'}[encoding]
-        raw = section(g['coordinates'], struct.calcsize(fmt))
-        values = list(struct.unpack('<'+str(len(raw)//struct.calcsize(fmt))+fmt[-1],raw))
-        require(len(values) % dims == 0 and len(values)//dims <= vertex_budget)
-        ring, part, feature = [[v[0] for v in struct.iter_unpack('<I', section(g[key], 4))] for key in ('rings','parts','features')]
-        for offsets, end in ((ring,len(values)//dims),(part,len(ring)-1),(feature,len(part)-1)):
-            require(bool(offsets) and offsets[0] == 0 and offsets[-1] == end)
-            require(all(a <= b for a,b in zip(offsets,offsets[1:])))
-        require(len(feature) == n+1)
-        require(all(a < b for a,b in zip(ring,ring[1:])) and all(a < b for a,b in zip(part,part[1:])))
+        stride = struct.calcsize(fmt)*dims
+        raw = section(g['coordinates'], stride)
+        vertices = len(raw)//stride
+        require(vertices <= vertex_budget)
+
+        def indices(key,end):
+            view=section(g[key],4)
+            # Só feições admitem intervalo vazio (geometria nula).
+            require(len(view)==4*(n+1) if key=='features' else 4<=len(view)<=4*(end+1))
+            offsets=struct.unpack('<'+str(len(view)//4)+'I',view)
+            if shuffled: offsets=list(accumulate(offsets))
+            require(offsets[0]==0 and offsets[-1]==end)
+            if key=='features': require(all(a<=b for a,b in zip(offsets,offsets[1:])))
+            else: require(all(a<b for a,b in zip(offsets,offsets[1:])))
+            return offsets
+
+        ring=indices('rings',vertices)
+        part=indices('parts',len(ring)-1)
+        feature=indices('features',len(part)-1)
+        if shuffled:
+            # Cada plano contém o mesmo byte de todos os inteiros XY intercalados.
+            size=vertices*dims
+            restored=bytearray(len(raw))
+            for i in range(4): restored[i::4]=raw[i*size:(i+1)*size]
+            raw=restored
+        values = list(struct.unpack('<'+str(vertices*dims)+fmt[-1],raw))
         if encoding != 'f64':
             # Deltas from zero at each ring, per axis; every running value
             # within +-180 degrees (a C loop: a ring of a million vertices
